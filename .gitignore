@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+
+# Environment files and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Logs and runtime data
+logs/
+*.log
+npm-debug.log*
+
+# Generated artifacts
+coverage/
+dist/
+build/
+.cache/
+
+# Editor and operating-system files
+.DS_Store
+.idea/
+.vscode/
