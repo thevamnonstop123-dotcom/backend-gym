@@ -12,14 +12,17 @@
     "db:check": "node src/scripts/check-db-connection.js",
     "db:migrate": "sequelize-cli db:migrate",
     "db:migrate:status": "sequelize-cli db:migrate:status",
-    "db:seed": "sequelize-cli db:seed:all"
+    "db:seed": "sequelize-cli db:seed:all",
+    "admin:create": "node src/scripts/create-admin.js"
   },
   "engines": {
     "node": ">=24.0.0"
   },
   "dependencies": {
+    "argon2": "^0.44.0",
     "dotenv": "^16.6.1",
     "express": "^5.1.0",
+    "jsonwebtoken": "^9.0.3",
     "mysql2": "^3.26.0",
     "sequelize": "^6.37.8"
   },

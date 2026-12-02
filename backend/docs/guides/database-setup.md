@@ -75,6 +75,16 @@ npm run db:seed
 
 Do not use `sequelize.sync()` or manually change shared schema. The role seeder adds only missing predefined roles and does not overwrite existing roles.
 
+## 6. Create the initial Admin account
+
+After migrations and system-role seeding, use an interactive local-development terminal:
+
+```bash
+npm run admin:create
+```
+
+The command securely prompts for the Admin email and an 8 to 128 character password. It refuses non-local environments, missing Admin roles, duplicate email addresses, and any existing Admin account.
+
 ## Optional: run database integration tests
 
 Only run this after configuring the separate, empty `TEST_DB_NAME` database:

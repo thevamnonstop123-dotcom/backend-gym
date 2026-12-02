@@ -27,6 +27,14 @@ Migrations in `src/database/migrations/` define four tables in dependency order.
 
 `created_at` and `updated_at` in users and staff use `DATETIME(3)`. MySQL initializes both, and automatically updates `updated_at` on row update. `auth_sessions.created_at` uses `DATETIME(3)` with a current-time default; it has no `updated_at` column.
 
+## Planned account and staff state policy
+
+`users.status` and `staff.status` are separate states. The nullable `staff.user_id` permits active user accounts without staff records, including the initial Admin account. Future authentication will allow a user without a staff record to proceed when the user is active, but will reject login, refresh, and protected requests when a linked staff record is inactive.
+
+Future staff deactivation will keep the user account and historical data, set the staff employment state inactive, revoke existing auth sessions, and increment the linked user's `auth_version`. Reactivation will not restore revoked sessions or reset `auth_version`; a new login will be required and will depend on the user account still being active. Future protected-route authorization will read the current role so role changes take effect immediately.
+
+This policy is not application behavior yet; it documents the intended implementation for later authentication and staff-management work.
+
 ## Migration and seed strategy
 
 Sequelize CLI finds migrations and seeders through `.sequelizerc`. It records applied migrations in `SequelizeMeta` and persistent seed history in `SequelizeData`. Run migrations through `npm run db:migrate`; do not use `sequelize.sync()`.
@@ -37,6 +45,6 @@ MySQL DDL can auto-commit. If a migration fails, inspect the actual schema state
 
 ## Current scope and limitations
 
-The database schema foundation is present, but Sequelize model files, authentication behavior, RBAC authorization, token rotation, user lifecycle workflows, and feature CRUD endpoints are not implemented. The auth_sessions design stores token hashes rather than plaintext refresh tokens; session ownership validation, rotation, revocation, concurrency control, and retention policy remain future service work.
+The database schema foundation and Sequelize models are present. Login creates an auth_sessions record containing a refresh-token hash, but RBAC authorization, refresh rotation, user lifecycle workflows, and feature CRUD endpoints are not implemented. The auth_sessions design stores token hashes rather than plaintext refresh tokens; session ownership validation, rotation, revocation, concurrency control, and retention policy remain future service work.
 
 For database test isolation and coverage, see the [testing strategy](testing-strategy.md). For implementation boundaries, dependency-audit findings, and local-only limitations, see [known limitations](known-limitations.md).
