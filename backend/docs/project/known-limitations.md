@@ -4,7 +4,13 @@
 
 The database foundation is complete: four migrations define `roles`, `users`, `staff`, and `auth_sessions`, and a seeder initializes the four system roles. DB-008 recorded verified database connectivity, 20 passing base tests, and 11 passing database integration tests.
 
-Authentication, RBAC application logic, Sequelize model modules, token rotation, user lifecycle workflows, and feature CRUD endpoints are not implemented. The auth_sessions table stores token hashes only; session ownership validation, reuse detection, concurrency handling, revocation policy, and retention policy remain future work.
+The authentication foundation is implemented: login, access-token verification, refresh-token rotation and reuse detection, logout, logout-all, current-user lookup, fixed-role authorization, and Admin-only account creation. Sequelize models exist for all four database tables. The `auth_sessions` table stores token hashes only.
+
+User account status and staff employment status are independent. Authentication currently blocks login, refresh, and protected access for an inactive linked staff record. Staff deactivation/reactivation workflows are not implemented: the planned deactivation workflow will revoke sessions and increment `authVersion`; reactivation will require a fresh login and will not restore revoked sessions. Module-specific role rules and record-level restrictions from the [Role-Permission Matrix](role-permission-matrix.md) remain planned.
+
+Authentication unit tests use mocked Sequelize dependencies. The guarded MySQL integration suite verifies migrations and database constraints, but real-MySQL refresh/logout concurrency testing remains outstanding.
+
+Refresh and logout use an HttpOnly, `SameSite=Lax`, `/api/auth`-scoped cookie, with `Secure` enabled in production. Before deploying a cross-site frontend, define and implement an origin/CSRF protection strategy; frontend authentication integration is not implemented.
 
 The roles seeder is intentionally non-reversible because it cannot reliably identify only the role records it created while preserving foreign-key safety. MySQL DDL can auto-commit, so a failed migration must be inspected rather than assumed to have rolled back fully.
 

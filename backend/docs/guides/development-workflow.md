@@ -32,7 +32,16 @@ For a future member-management feature:
 5. Add or update a model only after its database table and migration are approved.
 6. Add tests and update the relevant documentation.
 
-The `services`, `models`, `validators`, and `utils` directories currently contain only `.gitkeep` files. They are reserved for future modules, not implemented feature layers. Their responsibilities are described in the [architecture reference](../project/architecture.md).
+The `services`, `models`, `validators`, and `utils` directories contain the implemented authentication and account-creation modules. Add future modules only when a feature needs their responsibility; see the [architecture reference](../project/architecture.md).
+
+Use application-level middleware for shared configuration. Apply `router.use(authenticate)` once for a protected module. Use router-level authorization only when every route shares a policy, for example `router.use(authorize(...PERMISSIONS.STAFF_MANAGEMENT))`. When operations differ, keep the policy on each route:
+
+```javascript
+router.get('/', authorize(...PERMISSIONS.MEMBER_READ), listMembers);
+router.post('/', authorize(...PERMISSIONS.MEMBER_CREATE), createMember);
+```
+
+Policies enforce role-level access. Services must still enforce Limited record ownership and business rules.
 
 ## 4. Handle schema changes deliberately
 

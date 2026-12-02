@@ -1,10 +1,10 @@
 # OTM Gym Subscription Management System
 
-OTM Gym is a final-year project for managing gym subscriptions and related operations. This repository currently contains the backend foundation.
+OTM Gym is a final project for managing gym subscriptions and related operations. This repository currently contains the backend foundation.
 
 ## Current status
 
-Implemented: an Express health endpoint, validated Sequelize/MySQL configuration, four database migrations (`roles`, `users`, `staff`, and `auth_sessions`), and a system-roles seeder. Authentication, RBAC application logic, Sequelize models, and feature workflows are not implemented yet.
+Implemented: health, login, refresh, logout, logout-all, current-user, and Admin-only account-creation endpoints; validated Sequelize/MySQL configuration; four database migrations (`roles`, `users`, `staff`, and `auth_sessions`); Sequelize models; and fixed-role authentication and authorization middleware. Staff workflows, module-specific record-level authorization, frontend authentication, and other feature workflows remain planned.
 
 ## Technology
 

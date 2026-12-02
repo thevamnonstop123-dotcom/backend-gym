@@ -43,7 +43,7 @@ function parseDatabasePort(value) {
 function requireValue(name) {
   const value = process.env[name];
   if (value === undefined || value.trim() === '') {
-    throw new Error(`${name} is required for database configuration.`);
+    throw new Error(`${name} is required.`);
   }
 
   return value;
@@ -126,4 +126,60 @@ function getDatabaseEnvironment() {
   return env.nodeEnv;
 }
 
-module.exports = { ...env, getDatabaseConfig, getDatabaseEnvironment };
+function parseTokenLifetime(name, value, defaultValue) {
+  const lifetime = value === undefined || value === '' ? defaultValue : value;
+  const match = /^(\d+)([smhd])$/.exec(lifetime);
+
+  if (!match || Number(match[1]) < 1) {
+    throw new Error(`${name} must use a positive whole number followed by s, m, h, or d.`);
+  }
+
+  const unitsInSeconds = { s: 1, m: 60, h: 3600, d: 86400 };
+  const seconds = Number(match[1]) * unitsInSeconds[match[2]];
+  if (!Number.isSafeInteger(seconds)) {
+    throw new Error(`${name} is too large.`);
+  }
+
+  return Object.freeze({ lifetime, seconds });
+}
+
+function getAuthConfig() {
+  const jwtSecret = requireValue('JWT_SECRET');
+  if (Buffer.byteLength(jwtSecret, 'utf8') < 32) {
+    throw new Error('JWT_SECRET must be at least 32 bytes long.');
+  }
+
+  const accessToken = parseTokenLifetime(
+    'JWT_ACCESS_TOKEN_LIFETIME',
+    process.env.JWT_ACCESS_TOKEN_LIFETIME,
+    '15m'
+  );
+  const refreshToken = parseTokenLifetime(
+    'REFRESH_TOKEN_LIFETIME',
+    process.env.REFRESH_TOKEN_LIFETIME,
+    '7d'
+  );
+
+  return Object.freeze({
+    jwtSecret,
+    jwtIssuer: requireValue('JWT_ISSUER'),
+    jwtAudience: requireValue('JWT_AUDIENCE'),
+    accessTokenLifetime: accessToken.lifetime,
+    refreshTokenLifetime: refreshToken.lifetime,
+    refreshTokenLifetimeSeconds: refreshToken.seconds,
+    refreshCookie: Object.freeze({
+      httpOnly: true,
+      secure: env.nodeEnv === 'production',
+      sameSite: 'lax',
+      path: '/api/auth',
+      maxAge: refreshToken.seconds * 1000
+    })
+  });
+}
+
+module.exports = {
+  ...env,
+  getAuthConfig,
+  getDatabaseConfig,
+  getDatabaseEnvironment
+};
