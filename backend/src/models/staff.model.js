@@ -30,12 +30,14 @@ module.exports = function initializeStaff(sequelize, DataTypes) {
       },
       phone: {
         type: DataTypes.STRING(30),
-        allowNull: true
+        allowNull: true,
+        unique: 'staff_phone_unique'
       },
       contactEmail: {
         type: DataTypes.STRING(254),
         field: 'contact_email',
-        allowNull: true
+        allowNull: true,
+        unique: 'staff_contact_email_unique'
       },
       position: {
         type: DataTypes.STRING(100),
@@ -44,6 +46,20 @@ module.exports = function initializeStaff(sequelize, DataTypes) {
       hireDate: {
         type: DataTypes.DATEONLY,
         field: 'hire_date',
+        allowNull: true
+      },
+      salaryType: {
+        type: DataTypes.ENUM('monthly', 'daily', 'hourly'),
+        field: 'salary_type',
+        allowNull: true
+      },
+      baseSalary: {
+        type: DataTypes.DECIMAL(12, 2),
+        field: 'base_salary',
+        allowNull: true
+      },
+      image: {
+        type: DataTypes.STRING(255),
         allowNull: true
       },
       status: {

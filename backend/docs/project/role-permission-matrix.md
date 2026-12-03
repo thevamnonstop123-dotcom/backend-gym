@@ -70,4 +70,4 @@ router.post(
 
 The example protects the implemented Admin-only account-creation route. It enforces role-level access only.
 
-**Planned module-specific work:** The matrix has not yet been encoded for unimplemented modules, and the Limited record-level restrictions above have not yet been implemented. Staff Management, including staff deactivation and transactional role changes, remains a separate module. No permission table is currently used; the assignment describes a `roles` table as required and a `permissions` table as optional.
+**Implemented Staff Management scope:** Admin-only staff creation, listing, details, employment-information updates, ordinary linked-account role changes, account assignment, and ordinary staff deactivation/reactivation are implemented. The matrix has not yet been encoded for unimplemented modules, and the Limited record-level restrictions above have not yet been implemented. No permission table is currently used; the assignment describes a `roles` table as required and a `permissions` table as optional.

@@ -2,9 +2,11 @@
 
 ## Current implementation
 
-OTM Gym uses a traditional MVC structure with a Service Layer for feature workflows. The implemented API surface includes `GET /api/health`, `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`, `POST /api/auth/logout-all`, `GET /api/auth/me`, and `POST /api/users`. The authentication routes use Express configuration, routes, controllers, validation, services, models, reusable middleware, and shared error middleware. The database foundation provides environment validation, a reusable Sequelize instance, Sequelize CLI configuration, migrations, and a role seeder.
+OTM Gym uses a traditional MVC structure with a Service Layer for feature workflows. The implemented API surface includes `GET /api/health`, the authentication endpoints, `POST /api/users`, Admin-only `GET /api/roles` and `GET /api/users/unlinked`, and Admin-only Staff Management endpoints: `POST /api/staff`, `GET /api/staff`, `GET /api/staff/:staffId`, `PUT /api/staff/:staffId`, `PATCH /api/staff/:staffId/role`, `POST /api/staff/:staffId/account`, `PATCH /api/staff/:staffId/status`, and Staff image `POST`, `GET`, and `DELETE` routes. The authentication routes use Express configuration, routes, controllers, validation, services, models, reusable middleware, and shared error middleware. The database foundation provides environment validation, a reusable Sequelize instance, Sequelize CLI configuration, migrations, and a role seeder.
 
 `src/app.js` creates the Express application. `src/server.js` is the executable listener entry point. Importing `app.js` does not open a MySQL connection, so base HTTP tests remain database-independent.
+
+Staff profile images are processed by a focused service and stored privately in `backend/uploads/staff`, resolved from the service location rather than the process working directory. The database retains only a generated relative WebP filename. Upload parsing runs after the Staff router's authentication and Admin authorization middleware; the application does not mount this directory as public static content.
 
 ## Structure and responsibilities
 
@@ -55,15 +57,17 @@ Future resource paths should be plural and lowercase below `/api`, such as `/api
 }
 ```
 
-The health endpoint and the six authentication/account endpoints are implemented. Authentication verifies current account, staff, role, auth-version, and session state. Authorization supports the four fixed system roles: `Admin`, `Receptionist`, `Trainer`, and `Accountant`. Only the Admin-only account-creation route currently uses feature authorization. Member management, payments, subscriptions, attendance, Staff Management, and related feature modules are planned.
+The health endpoint, six authentication/account endpoints, two Admin-only account-selection endpoints, and ten Admin-only Staff Management endpoints are implemented. Authentication verifies current account, staff, role, auth-version, and session state. Authorization supports the four fixed system roles: `Admin`, `Receptionist`, `Trainer`, and `Accountant`. `GET /api/users/unlinked` performs the eligibility filter, joined count, and pagination in MySQL; it returns active unlinked accounts in the API-assignable roles only. Staff listing filters, searches, sorts, and paginates in MySQL and eagerly loads safe optional account data. Search uses escaped substring `LIKE` conditions; this is appropriate for the current scope but can become slow for large datasets, and high `OFFSET` pages also become less efficient. No additional index or search infrastructure is added without measured need. Staff `PUT` is a replacement of editable employment fields: `fullName` is required, while omitted `phone`, `contactEmail`, `position`, `hireDate`, `salaryType`, and `baseSalary` are saved as `null`. Salary rates use validated decimal strings and are distinct from payroll processing. `PATCH /api/staff/:staffId/role` changes only a linked ordinary account's role and uses User → Role → Staff transaction locks. `PATCH /api/staff/:staffId/status` preserves account status; when it deactivates ordinary linked staff, it revokes active sessions and increments `authVersion` in the same transaction. Member management, payments, subscriptions, and attendance remain planned.
 
 ## Planned account and staff status behavior
 
+Multiple Admin accounts are supported. They are provisioned exclusively through the trusted interactive local-development CLI; API creation and Staff Management account creation accept only Receptionist, Trainer, and Accountant. The CLI also exclusively manages Admin activation and deactivation. Its lifecycle transaction locks Admin users by `userId`, then the Admin role, related staff records, and target sessions; it refuses to deactivate the final eligible Admin. The implemented Staff role-change endpoint also accepts only those ordinary roles and rejects self-changes and Admin targets. Staff Management deactivation rejects deactivation of staff linked to an Admin account.
+
 The `users.status` account state and `staff.status` employment state are independent. A user may be active without a staff record, including the initial Admin account. Authentication currently denies login, token refresh, and protected API access to an account with a linked inactive staff record.
 
-Planned staff deactivation will preserve the user account and historical records, revoke its existing sessions, and increment the linked user's `authVersion` in the same workflow. Planned reactivation will permit a fresh login only when the linked user account is active; it will not restore previously revoked sessions or reduce `authVersion`. Protected requests will evaluate the current role and current account/staff state rather than rely on stale token claims.
+Staff deactivation preserves the user account and historical records, revokes its existing sessions, and increments the linked user's `authVersion` in the same workflow. Reactivation permits a fresh login only when the linked user account is active; it does not restore previously revoked sessions or reduce `authVersion`. Protected requests evaluate the current role and current account/staff state rather than rely on stale token claims.
 
-Login, token refresh, protected-route enforcement, session revocation, and fixed-role authorization are implemented. Staff deactivation and reactivation workflows remain planned.
+Login, token refresh, protected-route enforcement, session revocation, fixed-role authorization, and ordinary staff deactivation/reactivation workflows are implemented.
 
 ## Database boundary
 
