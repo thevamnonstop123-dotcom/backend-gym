@@ -35,6 +35,18 @@ module.exports = {
           type: 'DATE',
           allowNull: true
         },
+        salary_type: {
+          type: Sequelize.ENUM('monthly', 'daily', 'hourly'),
+          allowNull: true
+        },
+        base_salary: {
+          type: Sequelize.DECIMAL(12, 2),
+          allowNull: true
+        },
+        image: {
+          type: Sequelize.STRING(255),
+          allowNull: true
+        },
         status: {
           type: Sequelize.STRING(20),
           allowNull: false,
@@ -82,6 +94,22 @@ module.exports = {
       // CAST makes these two status values case- and accent-sensitive.
       where: Sequelize.literal(
         "CAST(`status` AS BINARY) IN ('Active', 'Inactive')"
+      )
+    });
+
+    await queryInterface.addConstraint('staff', {
+      fields: ['base_salary'],
+      type: 'check',
+      name: 'staff_base_salary_non_negative_check',
+      where: Sequelize.literal('`base_salary` IS NULL OR `base_salary` >= 0')
+    });
+
+    await queryInterface.addConstraint('staff', {
+      fields: ['salary_type', 'base_salary'],
+      type: 'check',
+      name: 'staff_salary_pair_check',
+      where: Sequelize.literal(
+        '(`salary_type` IS NULL AND `base_salary` IS NULL) OR (`salary_type` IS NOT NULL AND `base_salary` IS NOT NULL)'
       )
     });
   },

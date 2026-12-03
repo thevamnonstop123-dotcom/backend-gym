@@ -1,6 +1,6 @@
 # OTM Gym backend
 
-The OTM Gym backend provides health, login, refresh, logout, logout-all, current-user, and Admin account-creation endpoints. It includes a Sequelize/MySQL database foundation, four fixed system roles (`Admin`, `Receptionist`, `Trainer`, and `Accountant`), authentication middleware, fixed-role authorization middleware, and a system-role seeder. Database connectivity has been verified.
+The OTM Gym backend provides health, authentication, Admin account-creation, Admin account-selection, and Admin Staff Management endpoints. Staff Management currently supports creation, listing, details, employment-information updates, ordinary linked-account role changes, account assignment, and employment-status changes. It includes a Sequelize/MySQL database foundation, four fixed system roles (`Admin`, `Receptionist`, `Trainer`, and `Accountant`), authentication middleware, fixed-role authorization middleware, and a system-role seeder. Database connectivity has been verified.
 
 ## Quick start
 
@@ -48,8 +48,11 @@ npm run db:migrate:status
 npm run db:migrate
 npm run db:seed
 npm run test:db
+npm run admin:create
+npm run admin:deactivate
+npm run admin:reactivate
 ```
 
 `npm test` is database-independent. `npm run test:db` is optional and requires a separately configured, empty test database.
 
-Staff management, module-specific record-level authorization, frontend authentication, and most business modules are planned. See the [role-permission matrix](docs/project/role-permission-matrix.md) for official feature access requirements and their implementation status.
+Multiple Admin accounts are provisioned only through `npm run admin:create` in local development. Their activation status is managed only through the interactive `npm run admin:deactivate` and `npm run admin:reactivate` commands. API account creation is limited to Receptionist, Trainer, and Accountant. Staff deactivation and reactivation are implemented for ordinary linked accounts; API mutations of Admin-linked staff remain prohibited. See the [role-permission matrix](docs/project/role-permission-matrix.md) for official feature access requirements and their implementation status.

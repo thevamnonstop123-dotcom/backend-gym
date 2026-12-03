@@ -61,8 +61,10 @@ test('router-level protection preserves public auth routes and role policies', a
     transaction: models.sequelize.transaction,
     userFindByPk: models.User.findByPk,
     userFindOne: models.User.findOne,
+    userFindAndCountAll: models.User.findAndCountAll,
     userCreate: models.User.create,
     roleFindOne: models.Role.findOne,
+    roleFindAll: models.Role.findAll,
     sessionFindOne: models.AuthSession.findOne,
     sessionUpdate: models.AuthSession.update,
     consoleError: console.error
@@ -80,8 +82,23 @@ test('router-level protection preserves public auth routes and role policies', a
     async update() {}
   });
   models.User.findOne = async () => null;
+  models.User.findAndCountAll = async () => ({
+    count: 1,
+    rows: [{
+      userId: 43,
+      email: 'unlinked@example.test',
+      status: 'Active',
+      passwordHash: 'must-not-be-returned',
+      authVersion: 8,
+      role: { roleId: 2, name: ROLES.RECEPTIONIST }
+    }]
+  });
   models.User.create = async ({ email, roleId }) => ({ userId: 42, email, roleId });
   models.Role.findOne = async ({ where }) => ({ roleId: 1, name: where.name });
+  models.Role.findAll = async () => [...Object.values(ROLES)].sort().map((name, index) => ({
+    roleId: index + 1,
+    name
+  }));
   models.AuthSession.findOne = async () => ({
     sessionId: 1,
     userId: 41,
@@ -104,6 +121,8 @@ test('router-level protection preserves public auth routes and role policies', a
     assert.equal((await request(server, 'POST', '/api/auth/logout')).status, 200);
     assert.equal((await request(server, 'GET', '/api/auth/me')).status, 401);
     assert.equal((await request(server, 'POST', '/api/auth/logout-all')).status, 401);
+    assert.equal((await request(server, 'GET', '/api/roles')).status, 401);
+    assert.equal((await request(server, 'GET', '/api/users/unlinked')).status, 401);
 
     for (const role of Object.values(ROLES)) {
       currentRole = role;
@@ -115,6 +134,14 @@ test('router-level protection preserves public auth routes and role policies', a
 
     currentRole = ROLES.RECEPTIONIST;
     assert.equal(
+      (await request(server, 'GET', '/api/roles', { token: accessToken })).status,
+      403
+    );
+    assert.equal(
+      (await request(server, 'GET', '/api/users/unlinked', { token: accessToken })).status,
+      403
+    );
+    assert.equal(
       (await request(server, 'POST', '/api/users', {
         token: accessToken,
         body: { email: 'new@example.test', password: 'password8', role: ROLES.TRAINER }
@@ -123,6 +150,40 @@ test('router-level protection preserves public auth routes and role policies', a
     );
 
     currentRole = ROLES.ADMIN;
+    const roles = await request(server, 'GET', '/api/roles', { token: accessToken });
+    assert.equal(roles.status, 200);
+    assert.deepEqual(roles.body.data.roles, [
+      { roleId: 1, name: ROLES.ACCOUNTANT },
+      { roleId: 2, name: ROLES.ADMIN },
+      { roleId: 3, name: ROLES.RECEPTIONIST },
+      { roleId: 4, name: ROLES.TRAINER }
+    ]);
+
+    const unlinked = await request(server, 'GET', '/api/users/unlinked?page=1&limit=10', {
+      token: accessToken
+    });
+    assert.equal(unlinked.status, 200);
+    assert.deepEqual(unlinked.body.data.pagination, {
+      page: 1,
+      limit: 10,
+      total: 1,
+      totalPages: 1
+    });
+    assert.deepEqual(unlinked.body.data.users, [{
+      userId: 43,
+      email: 'unlinked@example.test',
+      status: 'Active',
+      role: { roleId: 2, name: ROLES.RECEPTIONIST }
+    }]);
+    assert.equal(JSON.stringify(unlinked.body).includes('passwordHash'), false);
+    assert.equal(JSON.stringify(unlinked.body).includes('authVersion'), false);
+    assert.equal(
+      (await request(server, 'GET', '/api/users/unlinked?limit=101', {
+        token: accessToken
+      })).status,
+      400
+    );
+
     assert.equal(
       (await request(server, 'POST', '/api/users', {
         token: accessToken,
@@ -135,8 +196,10 @@ test('router-level protection preserves public auth routes and role policies', a
     models.sequelize.transaction = original.transaction;
     models.User.findByPk = original.userFindByPk;
     models.User.findOne = original.userFindOne;
+    models.User.findAndCountAll = original.userFindAndCountAll;
     models.User.create = original.userCreate;
     models.Role.findOne = original.roleFindOne;
+    models.Role.findAll = original.roleFindAll;
     models.AuthSession.findOne = original.sessionFindOne;
     models.AuthSession.update = original.sessionUpdate;
     console.error = original.consoleError;

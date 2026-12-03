@@ -123,6 +123,21 @@ test('authentication accepts a valid active account and attaches only safe curre
   assert.deepEqual(calls, { userLookup: 1, sessionLookup: 1 });
 });
 
+test('an existing access token uses the current database role on each protected request', async () => {
+  const user = createUser({ role: { roleId: 2, name: 'Receptionist' } });
+  const { middleware } = createMiddleware({ user });
+  const token = `Bearer ${bearerToken()}`;
+
+  const firstRequest = await runMiddleware(middleware, token);
+  assert.equal(firstRequest.nextError, undefined);
+  assert.equal(firstRequest.req.user.role.name, 'Receptionist');
+
+  user.role = { roleId: 4, name: 'Accountant' };
+  const secondRequest = await runMiddleware(middleware, token);
+  assert.equal(secondRequest.nextError, undefined);
+  assert.equal(secondRequest.req.user.role.name, 'Accountant');
+});
+
 test('authentication rejects missing or malformed Bearer headers before database lookup', async () => {
   for (const authorization of [undefined, 'Bearer', 'Basic abc', `Bearer ${bearerToken()} extra`]) {
     const { middleware, calls } = createMiddleware();

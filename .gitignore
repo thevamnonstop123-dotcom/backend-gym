@@ -18,6 +18,7 @@ coverage/
 dist/
 build/
 .cache/
+backend/uploads/
 
 # Editor and operating-system files
 .DS_Store

@@ -1,6 +1,19 @@
 'use strict';
 
 const { hashPassword } = require('../utils/password');
+const { Op } = require('sequelize');
+const {
+  API_ASSIGNABLE_ROLES,
+  isApiAssignableRole
+} = require('../constants/api-assignable-roles');
+
+class AdminProvisioningForbiddenError extends Error {
+  constructor() {
+    super('Admin accounts can only be created through the trusted local CLI.');
+    this.status = 403;
+    this.code = 'ADMIN_PROVISIONING_FORBIDDEN';
+  }
+}
 
 class DuplicateEmailError extends Error {
   constructor() {
@@ -36,6 +49,9 @@ async function createUserAccount({ email, password, role: roleName }, overrides 
   const { Role, User } = authenticationModels;
 
   try {
+    if (!isApiAssignableRole(roleName)) {
+      throw new AdminProvisioningForbiddenError();
+    }
     const role = await Role.findOne({ where: { name: roleName } });
     if (!role) {
       throw new RoleUnavailableError();
@@ -67,7 +83,7 @@ async function createUserAccount({ email, password, role: roleName }, overrides 
       }
     };
   } catch (error) {
-    if (error instanceof DuplicateEmailError || error instanceof RoleUnavailableError) {
+    if (error instanceof DuplicateEmailError || error instanceof RoleUnavailableError || error instanceof AdminProvisioningForbiddenError) {
       throw error;
     }
 
@@ -79,9 +95,54 @@ async function createUserAccount({ email, password, role: roleName }, overrides 
   }
 }
 
+async function listUnlinkedUsers({ page, limit }, overrides = {}) {
+  const { User, Role, Staff } = overrides.models || require('../models');
+  const result = await User.findAndCountAll({
+    where: {
+      status: 'Active',
+      '$staff.staff_id$': null
+    },
+    attributes: ['userId', 'email', 'status'],
+    distinct: true,
+    col: 'user_id',
+    include: [
+      {
+        model: Role,
+        as: 'role',
+        required: true,
+        attributes: ['roleId', 'name'],
+        where: { name: { [Op.in]: API_ASSIGNABLE_ROLES } }
+      },
+      { model: Staff, as: 'staff', required: false, attributes: [] }
+    ],
+    order: [['userId', 'ASC']],
+    limit,
+    offset: (page - 1) * limit
+  });
+
+  return {
+    users: result.rows.map((user) => ({
+      userId: user.userId,
+      email: user.email,
+      status: user.status,
+      role: user.role
+        ? { roleId: user.role.roleId, name: user.role.name }
+        : null
+    })),
+    pagination: {
+      page,
+      limit,
+      total: result.count,
+      totalPages: result.count === 0 ? 0 : Math.ceil(result.count / limit)
+    }
+  };
+}
+
 module.exports = {
   AccountCreationUnavailableError,
+  AdminProvisioningForbiddenError,
   DuplicateEmailError,
   RoleUnavailableError,
-  createUserAccount
+  createUserAccount,
+  listUnlinkedUsers
 };

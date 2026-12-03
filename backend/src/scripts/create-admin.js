@@ -11,6 +11,20 @@ function isLoopbackHost(host) {
   return host === 'localhost' || host === '127.0.0.1' || host === '::1';
 }
 
+function getLocalDevelopmentDatabaseConfig() {
+  const { getDatabaseConfig, nodeEnv } = require('../config/env');
+  if (nodeEnv !== 'development') {
+    throw new BootstrapError('Admin commands are allowed only in the local development environment.');
+  }
+
+  const databaseConfig = getDatabaseConfig('development');
+  if (!isLoopbackHost(databaseConfig.host)) {
+    throw new BootstrapError('Admin commands require a local loopback database host.');
+  }
+
+  return databaseConfig;
+}
+
 function normalizeEmail(value) {
   try {
     return normalize(value);
@@ -94,30 +108,31 @@ async function createInitialAdmin(models, email, password) {
   const passwordHash = await hashPassword(password);
 
   try {
+    const adminRole = await Role.findOne({ where: { name: 'Admin' }, attributes: ['roleId'] });
+    if (!adminRole) {
+      throw new BootstrapError('Admin role is missing. Run npm run db:seed first.');
+    }
+
     await sequelize.transaction(async (transaction) => {
-      const adminRole = await Role.findOne({
-        where: { name: 'Admin' },
-        transaction,
-        lock: transaction.LOCK.UPDATE
-      });
-
-      if (!adminRole) {
-        throw new BootstrapError('Admin role is missing. Run npm run db:seed first.');
-      }
-
-      const existingAdmin = await User.findOne({
+      await User.findAll({
         where: { roleId: adminRole.roleId },
+        attributes: ['userId'],
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+        order: [['userId', 'ASC']]
+      });
+      const lockedAdminRole = await Role.findByPk(adminRole.roleId, {
         transaction,
         lock: transaction.LOCK.UPDATE
       });
 
-      if (existingAdmin) {
-        throw new BootstrapError('An Admin account already exists.');
+      if (!lockedAdminRole || lockedAdminRole.name !== 'Admin') {
+        throw new BootstrapError('Admin role is missing. Run npm run db:seed first.');
       }
 
       await User.create(
         {
-          roleId: adminRole.roleId,
+          roleId: lockedAdminRole.roleId,
           email,
           passwordHash,
           status: 'Active'
@@ -147,15 +162,7 @@ async function main() {
     throw new BootstrapError('Admin creation does not accept command-line arguments.');
   }
 
-  const { getDatabaseConfig, nodeEnv } = require('../config/env');
-  if (nodeEnv !== 'development') {
-    throw new BootstrapError('Admin creation is allowed only in the local development environment.');
-  }
-
-  const databaseConfig = getDatabaseConfig('development');
-  if (!isLoopbackHost(databaseConfig.host)) {
-    throw new BootstrapError('Admin creation requires a local loopback database host.');
-  }
+  getLocalDevelopmentDatabaseConfig();
 
   const models = require('../models');
 
@@ -170,7 +177,7 @@ async function main() {
     }
 
     await createInitialAdmin(models, email, password);
-    stdout.write('Initial Admin account created.\n');
+    stdout.write('Admin account created successfully.\n');
   } finally {
     await models.sequelize.close();
   }
@@ -188,7 +195,11 @@ if (require.main === module) {
 }
 
 module.exports = {
+  BootstrapError,
   createInitialAdmin,
+  getLocalDevelopmentDatabaseConfig,
+  isLoopbackHost,
   normalizeEmail,
+  readEmail,
   validateAdminPassword
 };

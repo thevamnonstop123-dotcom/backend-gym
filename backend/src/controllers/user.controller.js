@@ -1,6 +1,6 @@
 'use strict';
 
-const { createUserAccount } = require('../services/user.service');
+const { createUserAccount, listUnlinkedUsers } = require('../services/user.service');
 
 function createCreateUserHandler(userService) {
   return async function createUser(req, res, next) {
@@ -15,4 +15,13 @@ function createCreateUserHandler(userService) {
 
 const createUser = createCreateUserHandler(createUserAccount);
 
-module.exports = { createCreateUserHandler, createUser };
+async function listUnlinked(req, res, next) {
+  try {
+    const data = await listUnlinkedUsers(req.validated.query);
+    res.status(200).json({ data });
+  } catch (error) {
+    next(error);
+  }
+}
+
+module.exports = { createCreateUserHandler, createUser, listUnlinked };
