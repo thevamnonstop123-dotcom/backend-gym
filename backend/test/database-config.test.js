@@ -20,7 +20,7 @@ function loadConfiguration(overrides = {}, expression = 'config[process.env.NODE
     ...overrides
   };
 
-  for (const variable of ['DB_PASSWORD', 'DB_ALLOW_PUBLIC_KEY_RETRIEVAL']) {
+  for (const variable of Object.keys(overrides)) {
     if (overrides[variable] === undefined && Object.hasOwn(overrides, variable)) {
       delete environment[variable];
     }
@@ -197,4 +197,63 @@ test('test database name cannot match the development database name', () => {
 
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /TEST_DB_NAME must be different from DB_NAME/);
+});
+
+test('explicitly empty and unsupported NODE_ENV values are rejected during configuration loading', () => {
+  for (const nodeEnv of ['', 'preview']) {
+    const result = loadConfiguration({ NODE_ENV: nodeEnv });
+
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /NODE_ENV/);
+  }
+});
+
+test('invalid HTTP ports are rejected during configuration loading', () => {
+  for (const port of ['0', '65536', 'not-a-port']) {
+    const result = loadConfiguration({ PORT: port });
+
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /PORT must be an integer between 1 and 65535/);
+  }
+});
+
+test('production startup validation rejects incomplete authentication and database configuration', () => {
+  const expression = "(() => { require('./src/config/env').validateStartupConfiguration(); return { ok: true }; })()";
+  const missingJwt = loadConfiguration({ NODE_ENV: 'production', JWT_SECRET: undefined }, expression);
+  const missingDatabaseUser = loadConfiguration({ NODE_ENV: 'production', DB_USER: undefined }, expression);
+
+  assert.notEqual(missingJwt.status, 0);
+  assert.match(missingJwt.stderr, /JWT_SECRET is required/);
+  assert.notEqual(missingDatabaseUser.status, 0);
+  assert.match(missingDatabaseUser.stderr, /DB_USER is required/);
+});
+
+test('known JWT placeholders and invalid token lifetimes are rejected', () => {
+  const validTestJwtSecret = [
+    'test', 'signing', 'secret', 'that', 'is', 'longer', 'than', '32', 'bytes'
+  ].join('-');
+  const authEnvironment = {
+    JWT_ISSUER: 'otm-gym-test',
+    JWT_AUDIENCE: 'otm-gym-test-client'
+  };
+  const placeholder = loadConfiguration({
+    ...authEnvironment,
+    JWT_SECRET: 'replace_with_a_private_32_byte_minimum_secret'
+  }, "require('./src/config/env').getAuthConfig()");
+  const invalidLifetime = loadConfiguration({
+    ...authEnvironment,
+    JWT_SECRET: validTestJwtSecret,
+    JWT_ACCESS_TOKEN_LIFETIME: '15minutes'
+  }, "require('./src/config/env').getAuthConfig()");
+  const shortSecret = loadConfiguration({
+    ...authEnvironment,
+    JWT_SECRET: 'too-short'
+  }, "require('./src/config/env').getAuthConfig()");
+
+  assert.notEqual(placeholder.status, 0);
+  assert.match(placeholder.stderr, /JWT_SECRET must not use a documented placeholder/);
+  assert.notEqual(invalidLifetime.status, 0);
+  assert.match(invalidLifetime.stderr, /JWT_ACCESS_TOKEN_LIFETIME must use/);
+  assert.notEqual(shortSecret.status, 0);
+  assert.match(shortSecret.stderr, /JWT_SECRET must be at least 32 bytes long/);
 });

@@ -1,7 +1,8 @@
 'use strict';
 
 const { getAuthConfig } = require('../config/env');
-const { verifyPassword } = require('../utils/password');
+const { DUMMY_PASSWORD_HASH, verifyPassword } = require('../utils/password');
+const { markSafeApplicationError } = require('../utils/safe-error-log');
 const {
   createAccessToken,
   generateRefreshToken,
@@ -15,6 +16,7 @@ class AuthenticationError extends Error {
     super('Invalid email or password.');
     this.status = 401;
     this.code = 'INVALID_CREDENTIALS';
+    markSafeApplicationError(this);
   }
 }
 
@@ -23,6 +25,7 @@ class AuthenticationUnavailableError extends Error {
     super('Unable to complete sign in. Please try again later.');
     this.status = 500;
     this.code = 'AUTHENTICATION_UNAVAILABLE';
+    markSafeApplicationError(this);
   }
 }
 
@@ -31,6 +34,7 @@ class RefreshAuthenticationError extends Error {
     super('Invalid refresh token.');
     this.status = 401;
     this.code = 'INVALID_REFRESH_TOKEN';
+    markSafeApplicationError(this);
     this.cookieOptions = cookieOptions;
   }
 }
@@ -40,6 +44,7 @@ class SessionRevocationUnavailableError extends Error {
     super('Unable to end the session. Please try again later.');
     this.status = 500;
     this.code = 'SESSION_REVOCATION_UNAVAILABLE';
+    markSafeApplicationError(this);
   }
 }
 
@@ -84,7 +89,9 @@ async function login({ email, password }, overrides = {}) {
         lock: transaction.LOCK.UPDATE
       });
 
-      if (!user || !await verify(password, user.passwordHash)) {
+      const passwordHash = user ? user.passwordHash : DUMMY_PASSWORD_HASH;
+      const passwordMatches = await verify(password, passwordHash);
+      if (!user || !passwordMatches) {
         throw new AuthenticationError();
       }
 

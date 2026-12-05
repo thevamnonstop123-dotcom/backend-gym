@@ -8,12 +8,12 @@ const {
   getStaffById: getStaffRecord,
   listStaff: listStaffRecords,
   updateStaff: updateStaffRecord
-} = require('../services/staff.service');
+} = require('../services/staff/staff.service');
 const {
   deleteStaffImage: deleteStaffImageRecord,
   getStaffImage: getStaffImageRecord,
   uploadStaffImage: uploadStaffImageRecord
-} = require('../services/staff-image.service');
+} = require('../services/staff/staff-image.service');
 
 function createCreateStaffHandler(staffService) {
   return async function createStaff(req, res, next) {

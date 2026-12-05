@@ -1,204 +1,197 @@
-# Authentication API
+# Authentication and account administration API
 
-## Implemented endpoints
+This reference documents implemented authentication, authorization, and account-administration behavior. It does not claim that a React frontend or other gym-operation modules exist. For Staff records, compensation, account linking, employment status, and private images, see the [Staff Management API](staff-management.md).
 
-The implemented authentication and user endpoints are:
+## Endpoints
 
-- `POST /api/auth/login`
-- `POST /api/auth/refresh`
-- `POST /api/auth/logout`
-- `POST /api/auth/logout-all`
-- `GET /api/auth/me`
-- `POST /api/users` (Admin only)
-- `GET /api/roles` (Admin only)
-- `GET /api/users/unlinked` (Admin only)
+| Endpoint | Authentication | Purpose |
+| --- | --- | --- |
+| `POST /api/auth/login` | Public; CSRF header | Verify credentials and create a session family. |
+| `POST /api/auth/refresh` | Refresh cookie; CSRF header | Rotate the refresh token. |
+| `POST /api/auth/logout` | Refresh cookie; CSRF header | Revoke the matching session family. |
+| `POST /api/auth/logout-all` | Bearer token | Revoke every session for the current user. |
+| `GET /api/auth/me` | Bearer token | Return safe current-user data. |
+| `POST /api/users` | Bearer token; Admin | Create an ordinary account. |
 
-### Login
+All JSON responses use `data` on success or `error` on expected failure. Password hashes, refresh tokens, token hashes, authentication versions, and session records are never returned.
 
-`POST /api/auth/login` accepts a JSON body:
+## Login and access tokens
+
+`POST /api/auth/login` accepts this JSON body:
 
 ```json
 {
-  "email": "user@example.com",
-  "password": "your password"
+  "email": "staff.account@example.test",
+  "password": "example-password"
 }
 ```
 
-Email is trimmed and lowercased. Passwords are not trimmed or changed and must meet the 8 to 128 character policy.
-
-On success, the endpoint returns `200 OK` with an access token and safe user information:
+Email is normalized by trimming and lowercasing. Passwords are unchanged and must contain 8–128 characters. The endpoint requires `X-CSRF-Protection: 1` and returns `200` on success:
 
 ```json
 {
   "data": {
-    "accessToken": "...",
+    "accessToken": "<access-token>",
     "user": {
-      "userId": 1,
-      "email": "user@example.com",
-      "role": { "roleId": 1, "name": "Admin" }
+      "userId": 12,
+      "email": "staff.account@example.test",
+      "role": { "roleId": 3, "name": "Trainer" }
     }
   }
 }
 ```
 
-The refresh token is sent only in the `refresh_token` HttpOnly cookie. The cookie uses `SameSite=Lax`, is scoped to `/api/auth`, and uses `Secure` in production HTTPS environments.
+It also sets the HttpOnly `refresh_token` cookie. Invalid credentials, inactive user accounts, and inactive linked Staff all return the same `401 INVALID_CREDENTIALS` response. For syntactically valid requests, unknown emails still perform Argon2id verification against a fixed non-secret dummy hash to reduce one account-dependent timing signal; this is not a guarantee of complete HTTP constant time.
 
-Invalid credentials, inactive users, and inactive linked staff records return the same `401` response. Invalid request fields return `400`.
-
-## Bearer authentication
-
-Protected endpoints require the access token returned by login:
+Access tokens use HS256 and include the subject user ID, authentication version, token family, issuer, audience, issued-at, and expiry claims. The default access-token lifetime is 15 minutes. Send the token only in the Bearer header:
 
 ```http
 Authorization: Bearer <access-token>
 ```
 
-`GET /api/auth/me` returns the current safe user details:
+Authentication verifies signature, algorithm, expiry, issuer, audience, claim types, current user state, current database role, linked Staff state, authentication version, and a non-revoked session in the token family. Invalid, expired, revoked, inactive, or no-longer-eligible credentials return `401 AUTHENTICATION_REQUIRED`.
+
+`GET /api/auth/me` returns:
 
 ```json
 {
   "data": {
     "user": {
-      "userId": 1,
-      "email": "user@example.com",
-      "role": { "roleId": 1, "name": "Admin" }
+      "userId": 12,
+      "email": "staff.account@example.test",
+      "role": { "roleId": 3, "name": "Trainer" }
     }
   }
 }
 ```
 
-The authentication middleware verifies the HS256 signature, expiry, issuer, audience, and required claims. It then reads the current user, role, optional staff record, and active refresh-token session from MySQL. Missing, malformed, invalid, expired, revoked, or no-longer-eligible credentials return `401`. Unexpected configuration or database failures use the centralized generic server-error response.
+## Refresh rotation and replay detection
 
-## Route authorization
+`POST /api/auth/refresh` reads only the HttpOnly `refresh_token` cookie. It accepts neither a request-body token nor a URL token, and it does not require a Bearer token. Send `X-CSRF-Protection: 1`.
 
-Feature routes must authenticate first, then list the roles that are explicitly allowed:
+Refresh tokens are random 32-byte opaque values. Only their SHA-256 hashes are stored. A successful refresh returns the same safe JSON shape as login and replaces the cookie with a new token. The default refresh lifetime is seven days; each successful rotation receives a new full configured lifetime while retaining the token family.
 
-```javascript
-const authenticate = require('../middleware/authenticate');
-const authorize = require('../middleware/authorize');
-const ROLES = require('../constants/roles');
-
-router.get('/example', authenticate, authorize(ROLES.ADMIN), handler);
-router.get('/shared', authenticate, authorize(ROLES.ADMIN, ROLES.RECEPTIONIST), handler);
-```
-
-Authorization reads `req.user.role.name`, which authentication obtains from the current database record. Missing authentication context returns `401`; a known but unpermitted role, or an unknown role, returns `403`. There is no implicit Admin bypass.
-
-## Refresh-token rotation
-
-`POST /api/auth/refresh` uses only the `refresh_token` HttpOnly cookie. It does not accept a refresh token in a request body, URL, or Authorization header.
-
-On success, it returns `200` with a new access token and safe user information, and replaces the cookie with a new opaque refresh token. The refresh token lifetime is sliding: every successful rotation receives the configured full lifetime (seven days by default), while access tokens retain their configured 15-minute lifetime.
-
-The server hashes the submitted token, verifies its active session, current user, linked staff status, and current role, then atomically creates a replacement session and revokes the old session. The token family remains stable. If a previously rotated token is used again, the server revokes remaining active sessions in that user and family before returning `401` and clearing the cookie. Unrelated families are not revoked.
-
-The frontend must avoid simultaneous refresh requests. A concurrent request using an already-rotated token is treated as reuse and invalidates the active family.
+Rotation creates the replacement session and revokes the old session in one transaction. Reusing a previously rotated token revokes all remaining unrevoked sessions for that user and token family before returning `401 INVALID_REFRESH_TOKEN`; unrelated families remain unchanged. Because authentication checks the session family for every protected request, access tokens from the revoked family also fail on their next protected request. Frontends must coordinate refresh requests and avoid simultaneous refresh attempts.
 
 ## Logout and session revocation
 
-`POST /api/auth/logout` uses only the `refresh_token` cookie and does not require an access token. It revokes unrevoked sessions in that token's user and family, preserves other families and session history, clears the cookie, and returns:
+### Normal logout
+
+`POST /api/auth/logout` requires `X-CSRF-Protection: 1` but not a Bearer token. It uses the refresh cookie, revokes all unrevoked sessions in that matched user and token family, clears the cookie, and returns:
 
 ```json
 { "message": "Logged out." }
 ```
 
-The endpoint is idempotent: missing, unknown, and already revoked cookies still clear the local cookie and return `200`. A recognized rotated token revokes only its associated family.
+Missing, unknown, malformed, and already-revoked refresh cookies are idempotent: the response remains `200` and the browser cookie is cleared. Normal logout does not increment `authVersion`, but it invalidates access tokens from the revoked family on their next protected request because the middleware requires a live session in that family.
 
-`POST /api/auth/logout-all` requires Bearer authentication and always acts on the authenticated user. It ignores request-body targets, revokes all of that user's active sessions, increments `authVersion`, clears the refresh cookie, and returns:
+### Logout all
+
+`POST /api/auth/logout-all` requires a valid Bearer token and is available to eligible users in all four system roles. It never accepts a target user ID. It revokes every unrevoked session of the authenticated user, increments that user's `authVersion`, clears the refresh cookie, and returns:
 
 ```json
 { "message": "Logged out from all sessions." }
 ```
 
-The frontend should clear its stored access token after either endpoint succeeds. `logout-all` invalidates existing access tokens through the `authVersion` check; normal logout invalidates the current refresh-token family.
+The authentication-version change invalidates all existing access tokens for that user on their next protected request.
 
-## Admin account creation
+### Other revocation events
 
-`POST /api/users` requires Bearer authentication and the `Admin` role. It accepts only `email`, `password`, and one fixed system-role name:
+Staff deactivation revokes all sessions and increments `authVersion` for an ordinary linked account; see [Staff Management API](staff-management.md#employment-status). Changing `JWT_SECRET` invalidates access tokens cryptographically but does not revoke opaque refresh sessions. The local emergency revocation command revokes all sessions and increments authentication versions after a reviewed signing-key rotation; see [database setup](../guides/database-setup.md#emergency-local-session-revocation).
+
+## Authorization and account administration
+
+The fixed roles are `Admin`, `Receptionist`, `Trainer`, and `Accountant`. Authorization reads the current database role on every protected request; it does not trust role values in a request, header, or token claim. There is no implicit Admin bypass. Role-level policies permit access to an operation, while feature services must enforce record-level and Limited restrictions where required by the [Role-Permission Matrix](role-permission-matrix.md).
+
+`POST /api/users` is Admin-only and accepts exactly:
 
 ```json
 {
-  "email": "reception@example.com",
-  "password": "at-least-eight-characters",
+  "email": "ordinary.account@example.test",
+  "password": "example-password",
   "role": "Receptionist"
 }
 ```
 
-The endpoint normalizes the email, applies the 8–128 character password policy, hashes the password with Argon2id, and creates an active account with authentication version `0`. It returns `201` with safe account and role data. Duplicate emails return `409`; invalid fields or roles return `400`. It does not create a staff record or sign in the new account.
+The API creates an active account with `authVersion` zero and returns `201` with safe `data.user`. Only `Receptionist`, `Trainer`, and `Accountant` are API-assignable. Admin creation returns `403 ADMIN_PROVISIONING_FORBIDDEN`; unsupported roles or fields return `400 VALIDATION_ERROR`; duplicate account email returns `409 EMAIL_ALREADY_EXISTS`. The account is not automatically signed in.
 
-## Staff-account selection
+Admin accounts are provisioned and managed only through restricted local interactive CLI commands. Account-listing helpers used by Staff Management are documented in the [Staff Management API](staff-management.md#account-administration-helpers).
 
-## Staff Management API
+## Browser integration, CORS, and CSRF
 
-All Staff Management endpoints require an authenticated Admin account. They return safe staff or account data only.
+The trusted frontend origins are the exact origin values configured in `CORS_ALLOWED_ORIGINS`; the configuration rejects wildcards, paths, credentials, query strings, fragments, and duplicate origins. Browser JavaScript must not try to set `Origin` or `Cookie`: browsers manage those forbidden request headers.
 
-When supplied, `phone` must be exactly 11 ASCII digits beginning with `09`; it may otherwise be `null`.
+For cookie-authentication requests—login, refresh, and normal logout—use `credentials: 'include'` and the required CSRF header:
 
-Non-null Staff phone and contact-email values are unique, including values held by inactive Staff records. Names are not unique, and contact email is separate from an account login email. `POST /api/staff` and `PUT /api/staff/:staffId` return `409` with `STAFF_PHONE_ALREADY_EXISTS` or `STAFF_CONTACT_EMAIL_ALREADY_EXISTS` when a contact value belongs to another Staff record. Updating a record without changing its own contact values remains valid.
-
-| Endpoint | Purpose |
-| --- | --- |
-| `GET /api/roles` | List the four supported system roles. |
-| `GET /api/users/unlinked` | List active, unlinked accounts in API-assignable roles with bounded pagination. |
-| `POST /api/staff` | Create a staff record, optionally with a permitted ordinary account. |
-| `GET /api/staff` | List staff with database-side search, status filtering, and pagination. |
-| `GET /api/staff/:staffId` | Return one staff record. |
-| `PUT /api/staff/:staffId` | Replace editable employment fields. |
-| `PATCH /api/staff/:staffId/role` | Change an ordinary linked account's role. |
-| `POST /api/staff/:staffId/account` | Link a new or existing ordinary account to active, unlinked staff. |
-| `PATCH /api/staff/:staffId/status` | Activate or deactivate ordinary staff employment. |
-| `POST /api/staff/:staffId/image` | Upload or replace a Staff profile image. |
-| `GET /api/staff/:staffId/image` | Retrieve a Staff profile image. |
-| `DELETE /api/staff/:staffId/image` | Remove a Staff profile image. |
-
-The API cannot create, promote, demote, link, or deactivate Admin accounts. Those operations are limited to the trusted local Admin CLI described below.
-
-`GET /api/roles` is an Admin-only lookup endpoint. It returns the four supported system roles as `roleId` and `name`, in deterministic name order. The system roles are `Admin`, `Receptionist`, `Trainer`, and `Accountant`; only Receptionist, Trainer, and Accountant are API-assignable. `Admin` remains visible as a system role but cannot be created or assigned through an API.
-
-`GET /api/users/unlinked?page=1&limit=10` is also Admin-only. It returns active, unlinked accounts in an API-assignable role. Admin accounts, inactive accounts, and any account with a staff record are excluded, regardless of the staff record's status. `page` defaults to `1`; `limit` defaults to `10` and cannot exceed `100`. The response contains only safe account and role fields plus `page`, `limit`, `total`, and `totalPages` metadata. Invalid pagination values return `400`.
-
-## Staff compensation fields
-
-`POST /api/staff` and `PUT /api/staff/:staffId` accept optional `salaryType` and `baseSalary`. `salaryType` is `monthly`, `daily`, or `hourly`; `baseSalary` is a non-negative decimal string with at most 10 integer digits and two fractional digits. The API returns `baseSalary` as a string with exactly two fractional digits, avoiding JavaScript floating-point conversion.
-
-The fields must be provided as a valid pair or both be `null`. Salary fields omitted during staff creation are saved as `null`. `PUT` replaces employment data, so omitting both salary fields clears both values. Invalid, negative, incomplete, out-of-range, scientific-notation, or over-precision amounts return `400`.
-
-Safe Staff responses include `salaryType`, `baseSalary`, and `image`; `image` is a file reference only. JSON requests cannot set `image`; the protected image endpoints manage it separately. Salary configuration records compensation rates only and does not implement payroll processing.
-
-## Staff profile images
-
-The Admin-only image endpoints use `multipart/form-data` with exactly one `image` file and no text fields. Supported JPEG, PNG, and WebP binary signatures are checked before Sharp is invoked; client MIME headers and file names are ignored. The decoded format must match the detected signature. Accepted input is decoded and verified before it is resized without enlargement to fit within `512 × 512`, converted to WebP, and stripped of unnecessary metadata. The input limit is 2 MiB and decoded input dimensions cannot exceed `4096 × 4096`; SVG, animated, corrupt, and unsupported images are rejected.
-
-`GET /api/staff/:staffId/image` returns only `image/webp` with `Cache-Control: private, no-store` and `X-Content-Type-Options: nosniff`. The uploads directory is private and never exposed through Express static-file middleware. The database stores only a generated relative `.webp` reference; JSON Staff create and update requests still reject direct `image` mutation.
-
-## Staff role changes
-
-`PATCH /api/staff/:staffId/role` is Admin-only and accepts one API-assignable role name:
-
-```json
-{ "role": "Accountant" }
+```javascript
+const response = await fetch(`${apiOrigin}/api/auth/login`, {
+  method: 'POST',
+  credentials: 'include',
+  headers: {
+    'Content-Type': 'application/json',
+    'X-CSRF-Protection': '1'
+  },
+  body: JSON.stringify({ email, password })
+});
 ```
 
-It returns `200` with the safe staff response. It changes only the linked user's role; account status, employment status, email, credentials, sessions, and `authVersion` are unchanged. Reassigning the current ordinary role succeeds without an unnecessary update.
+Protected API calls use the in-memory access token, not persistent browser storage:
 
-The endpoint returns `404` for an unknown staff record, `409` when staff has no linked account, `400` for an invalid role or unknown body field, and `403` for Admin promotion, changes to an Admin account, or a self-role change. The API cannot create, promote, demote, or deactivate Admin accounts; Admin provisioning remains restricted to the trusted local CLI.
+```javascript
+const response = await fetch(`${apiOrigin}/api/auth/me`, {
+  headers: { Authorization: `Bearer ${accessToken}` }
+});
+```
 
-Access tokens do not contain a role claim. Authentication reads the current role from MySQL for every protected request, so an ordinary role change affects subsequent authenticated requests using an existing access token.
+Treat `401` as a prompt to clear or refresh stale authentication state, `403` as an authorization or CSRF failure that should not be retried unchanged, and `429` as a rate-limit response: wait for `Retry-After` before retrying. Coordinate refresh through one shared in-flight request to avoid triggering replay detection or refresh limits. On logout, clear the in-memory access token after the server response.
 
-## Staff account assignment
+Protected staff images require an authorized fetch request; they are not public URLs. Create and later revoke an object URL when rendering one:
 
-`POST /api/staff/:staffId/account` is Admin-only and links an account to an existing Active staff record. It accepts either a new ordinary account (`mode: "new"` with `email`, `password`, and `role`) or an existing account (`mode: "existing"` with `userId`). It returns `200` with the safe staff response.
+```javascript
+const imageResponse = await fetch(`${apiOrigin}/api/staff/7/image`, {
+  headers: { Authorization: `Bearer ${accessToken}` }
+});
+const objectUrl = URL.createObjectURL(await imageResponse.blob());
+// Use objectUrl for an image, then call URL.revokeObjectURL(objectUrl) when finished.
+```
 
-The staff record must be unlinked and Active. Existing accounts must be Active, unlinked, and hold Receptionist, Trainer, or Accountant. New accounts use the same password and email validation as account creation. Admin accounts cannot be created or linked through this API; they remain CLI-only. Missing staff or selected accounts return `404`; inactive or already-linked staff/accounts and duplicate emails return `409`; invalid input returns `400`; and Admin account operations return `403`.
+The refresh cookie is HttpOnly, `SameSite=Lax`, scoped to `/api/auth`, and marked `Secure` in production. Exact-origin CORS is not authorization; backend authentication and authorization remain mandatory. An API response CSP does not secure a separately served React document; frontend CSP must be designed with the frontend.
 
-## Staff employment status
+## Rate limits and error responses
 
-`PATCH /api/staff/:staffId/status` is Admin-only and accepts exactly `{ "status": "Active" }` or `{ "status": "Inactive" }`. It returns `200` with the safe staff response. It rejects missing staff with `404`, an Admin-linked target or self-deactivation with `403`, and invalid request bodies with `400`.
+Login allows 20 requests per client IP per five-minute window. Refresh allows 60 requests per client IP per five-minute window. The two limits are independent, count all attempts, and run before password verification or refresh-session database work. Other endpoints, including logout and logout-all, do not use these authentication limiters.
 
-Employment status is independent of `users.status`. Deactivating ordinary linked staff leaves the user account status unchanged, revokes all active sessions, and increments `authVersion` atomically. Reactivation does not restore those sessions or reduce `authVersion`; a fresh login is required, and an inactive user account remains ineligible. Resource ownership and module-specific record-level authorization will be added with their relevant features according to the [Role-Permission Matrix](role-permission-matrix.md).
+When exceeded, the API returns `429` and standard rate-limit headers, including `Retry-After`:
 
-Admin account status is not changed by an API. The trusted local CLI provides `npm run admin:deactivate` and `npm run admin:reactivate`; it requires confirmation, preserves at least one eligible Admin, and follows the same session invalidation rules on deactivation.
+```json
+{
+  "error": {
+    "code": "AUTH_RATE_LIMITED",
+    "message": "Too many authentication requests. Please try again later."
+  }
+}
+```
 
-## Planned work and frontend considerations
+Expected errors retain trusted codes and messages, for example:
 
-The frontend must store access tokens safely, clear them after logout, and avoid simultaneous refresh requests. Before deploying a frontend from a different site, define and implement an origin/CSRF protection strategy for the cookie-based refresh and logout routes.
+```json
+{
+  "error": {
+    "code": "CSRF_REJECTED",
+    "message": "Request origin could not be verified."
+  }
+}
+```
+
+Unexpected exceptions return the generic response below. Arbitrary thrown messages are not exposed because only trusted, allowlisted application errors retain their details.
+
+```json
+{
+  "error": {
+    "code": "INTERNAL_SERVER_ERROR",
+    "message": "An unexpected error occurred."
+  }
+}
+```
+
+The rate limiter is in-memory and process-local for the current single-instance private-LAN deployment. A future reverse proxy requires narrow, explicit `trust proxy` configuration before forwarded client addresses can be relied on.

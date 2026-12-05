@@ -2,16 +2,18 @@
 
 const { hashPassword } = require('../utils/password');
 const { Op } = require('sequelize');
+const { markSafeApplicationError } = require('../utils/safe-error-log');
 const {
   API_ASSIGNABLE_ROLES,
   isApiAssignableRole
-} = require('../constants/api-assignable-roles');
+} = require('../constants/rbac/api-assignable-roles');
 
 class AdminProvisioningForbiddenError extends Error {
   constructor() {
     super('Admin accounts can only be created through the trusted local CLI.');
     this.status = 403;
     this.code = 'ADMIN_PROVISIONING_FORBIDDEN';
+    markSafeApplicationError(this);
   }
 }
 
@@ -20,6 +22,7 @@ class DuplicateEmailError extends Error {
     super('An account with this email already exists.');
     this.status = 409;
     this.code = 'EMAIL_ALREADY_EXISTS';
+    markSafeApplicationError(this);
   }
 }
 
@@ -28,6 +31,7 @@ class RoleUnavailableError extends Error {
     super('The selected role is unavailable.');
     this.status = 400;
     this.code = 'VALIDATION_ERROR';
+    markSafeApplicationError(this);
   }
 }
 
@@ -36,6 +40,7 @@ class AccountCreationUnavailableError extends Error {
     super('Unable to create the account. Please try again later.');
     this.status = 500;
     this.code = 'ACCOUNT_CREATION_UNAVAILABLE';
+    markSafeApplicationError(this);
   }
 }
 

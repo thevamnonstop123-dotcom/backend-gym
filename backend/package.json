@@ -8,22 +8,27 @@
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
     "test": "node --test",
-    "test:db": "NODE_ENV=test node --test database-tests/database.integration.js",
+    "test:db": "node database-tests/run.js",
     "db:check": "node src/scripts/check-db-connection.js",
     "db:migrate": "sequelize-cli db:migrate",
     "db:migrate:status": "sequelize-cli db:migrate:status",
     "db:seed": "sequelize-cli db:seed:all",
     "admin:create": "node src/scripts/create-admin.js",
     "admin:deactivate": "node src/scripts/admin-lifecycle.js deactivate",
-    "admin:reactivate": "node src/scripts/admin-lifecycle.js reactivate"
+    "admin:reactivate": "node src/scripts/admin-lifecycle.js reactivate",
+    "auth:revoke-all": "node src/scripts/revoke-all-sessions.js",
+    "auth:revoke-all:dry-run": "node src/scripts/revoke-all-sessions.js --dry-run"
   },
   "engines": {
     "node": ">=24.0.0"
   },
   "dependencies": {
     "argon2": "^0.44.0",
+    "cors": "2.8.6",
     "dotenv": "^16.6.1",
     "express": "^5.1.0",
+    "express-rate-limit": "^8.7.5",
+    "helmet": "8.3.0",
     "jsonwebtoken": "^9.0.3",
     "multer": "^2.5.0",
     "mysql2": "^3.26.0",

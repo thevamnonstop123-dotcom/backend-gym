@@ -1,7 +1,7 @@
 'use strict';
 
 const express = require('express');
-const PERMISSIONS = require('../constants/permissions');
+const PERMISSIONS = require('../constants/rbac/permissions');
 const {
   changeStaffRole,
   assignStaffAccount,
@@ -16,8 +16,8 @@ const {
 } = require('../controllers/staff.controller');
 
 
-const authenticate = require('../middleware/authenticate');
-const authorize = require('../middleware/authorize');
+const authenticate = require('../middleware/auth/authenticate');
+const authorize = require('../middleware/auth/authorize');
 
 const {
   validateCreateStaff,

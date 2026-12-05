@@ -1,8 +1,9 @@
 'use strict';
 
-const { isApiAssignableRole } = require('../constants/api-assignable-roles');
+const { isApiAssignableRole } = require('../constants/rbac/api-assignable-roles');
 const { normalizeEmail } = require('../utils/email');
 const { validatePassword } = require('../utils/password');
+const { markSafeApplicationError } = require('../utils/safe-error-log');
 
 const ALLOWED_FIELDS = new Set(['email', 'password', 'role']);
 
@@ -10,14 +11,14 @@ function validationError(message) {
   const error = new Error(message);
   error.status = 400;
   error.code = 'VALIDATION_ERROR';
-  return error;
+  return markSafeApplicationError(error);
 }
 
 function adminProvisioningError() {
   const error = new Error('Admin accounts can only be created through the trusted local CLI.');
   error.status = 403;
   error.code = 'ADMIN_PROVISIONING_FORBIDDEN';
-  return error;
+  return markSafeApplicationError(error);
 }
 
 function validateCreateUser(req, _res, next) {
@@ -33,7 +34,7 @@ function validateCreateUser(req, _res, next) {
   }
 
   try {
-    if (typeof body.role !== 'string' || !Object.values(require('../constants/roles')).includes(body.role)) {
+    if (typeof body.role !== 'string' || !Object.values(require('../constants/rbac/roles')).includes(body.role)) {
       throw new RangeError('Role must be a valid system role.');
     }
 

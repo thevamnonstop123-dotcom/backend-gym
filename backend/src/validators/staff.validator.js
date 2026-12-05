@@ -1,9 +1,10 @@
 'use strict';
 
-const ROLES = require('../constants/roles');
-const { isApiAssignableRole } = require('../constants/api-assignable-roles');
+const ROLES = require('../constants/rbac/roles');
+const { isApiAssignableRole } = require('../constants/rbac/api-assignable-roles');
 const { normalizeEmail } = require('../utils/email');
 const { validatePassword } = require('../utils/password');
+const { markSafeApplicationError } = require('../utils/safe-error-log');
 
 const STAFF_FIELDS = new Set(['fullName', 'phone', 'contactEmail', 'position', 'hireDate', 'salaryType', 'baseSalary', 'account']);
 const UPDATE_FIELDS = new Set(['fullName', 'phone', 'contactEmail', 'position', 'hireDate', 'salaryType', 'baseSalary']);
@@ -22,21 +23,21 @@ function validationError(message) {
   const error = new Error(message);
   error.status = 400;
   error.code = 'VALIDATION_ERROR';
-  return error;
+  return markSafeApplicationError(error);
 }
 
 function adminProvisioningError() {
   const error = new Error('Admin accounts can only be provisioned through the trusted local CLI.');
   error.status = 403;
   error.code = 'ADMIN_PROVISIONING_FORBIDDEN';
-  return error;
+  return markSafeApplicationError(error);
 }
 
 function adminRoleChangeError() {
   const error = new Error('Admin account roles cannot be changed through the API.');
   error.status = 403;
   error.code = 'ADMIN_ROLE_CHANGE_FORBIDDEN';
-  return error;
+  return markSafeApplicationError(error);
 }
 
 function validateText(value, fieldName, maximumLength, { required = false, allowEmpty = false } = {}) {

@@ -45,7 +45,7 @@ async function checkStaffSchema(sequelize, database) {
       console.log(`Staff schema compatibility: missing ${missing.join(', ')}. Existing installations require a coordinated rebuild.`);
     }
   } catch (error) {
-    console.log(`Staff schema check unavailable: ${error.message}`);
+    console.log('Staff schema check unavailable. Verify the local database configuration and try again.');
   }
 }
 
@@ -58,7 +58,7 @@ async function checkDatabaseConnection() {
     console.log('Database connection verified.');
     await checkStaffSchema(sequelize, getDatabaseConfig(getDatabaseEnvironment()).database);
   } catch (error) {
-    console.error(`Database connection failed: ${error.message}`);
+    console.error('Database connection failed. Verify the local database configuration and try again.');
     process.exitCode = 1;
   } finally {
     if (sequelize) {

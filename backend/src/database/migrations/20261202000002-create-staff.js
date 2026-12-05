@@ -76,6 +76,18 @@ module.exports = {
     });
 
     await queryInterface.addConstraint('staff', {
+      fields: ['phone'],
+      type: 'unique',
+      name: 'staff_phone_unique'
+    });
+
+    await queryInterface.addConstraint('staff', {
+      fields: ['contact_email'],
+      type: 'unique',
+      name: 'staff_contact_email_unique'
+    });
+
+    await queryInterface.addConstraint('staff', {
       fields: ['user_id'],
       type: 'foreign key',
       name: 'staff_user_id_foreign_key',

@@ -2,12 +2,13 @@
 
 const { normalizeEmail } = require('../utils/email');
 const { validatePassword } = require('../utils/password');
+const { markSafeApplicationError } = require('../utils/safe-error-log');
 
 function validationError(message) {
   const error = new Error(message);
   error.status = 400;
   error.code = 'VALIDATION_ERROR';
-  return error;
+  return markSafeApplicationError(error);
 }
 
 function validateLogin(req, _res, next) {
