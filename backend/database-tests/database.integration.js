@@ -17,7 +17,15 @@ const initializeRole = require('../src/models/role.model');
 const initializeStaff = require('../src/models/staff.model');
 const initializeUser = require('../src/models/user.model');
 const { AdminLifecycleConflictError, changeAdminStatus } = require('../src/scripts/admin-lifecycle');
-const { login, AuthenticationError } = require('../src/services/auth.service');
+const { revokeAllSessions, validateConnection } = require('../src/scripts/revoke-all-sessions');
+const {
+  login,
+  refresh,
+  logout,
+  logoutAll,
+  AuthenticationError,
+  RefreshAuthenticationError
+} = require('../src/services/auth.service');
 const { listUnlinkedUsers } = require('../src/services/user.service');
 const {
   assignStaffAccount,
@@ -28,17 +36,18 @@ const {
   StaffAccountAssignmentConflictError,
   StaffAccountAssignmentUnavailableError,
   StaffStatusChangeUnavailableError
-} = require('../src/services/staff.service');
+} = require('../src/services/staff/staff.service');
 const { hashPassword } = require('../src/utils/password');
 const { hashRefreshToken, verifyAccessToken } = require('../src/utils/token');
-const { deleteStaffImage, uploadStaffImage } = require('../src/services/staff-image.service');
+const { deleteStaffImage, uploadStaffImage } = require('../src/services/staff/staff-image.service');
 
 const backendDirectory = path.resolve(__dirname, '..');
 const sequelizeCli = path.join(
   backendDirectory,
   'node_modules',
-  '.bin',
-  'sequelize-cli'
+  'sequelize-cli',
+  'lib',
+  'sequelize'
 );
 const seederName = '20261202000004-initialize-system-roles.js';
 const systemRoles = ['Admin', 'Receptionist', 'Trainer', 'Accountant'];
@@ -46,8 +55,7 @@ const migrationNames = [
   '20261202000000-create-roles.js',
   '20261202000001-create-users.js',
   '20261202000002-create-staff.js',
-  '20261202000003-create-auth-sessions.js',
-  '20261204000000-add-staff-contact-unique-constraints.js'
+  '20261202000003-create-auth-sessions.js'
 ];
 const expectedSchemaTables = [
   'auth_sessions',
@@ -151,7 +159,7 @@ async function queryRows(sql, replacements = {}) {
 
 function runCli(...arguments_) {
   assert.ok(require('node:fs').existsSync(sequelizeCli), 'sequelize-cli is required.');
-  execFileSync(sequelizeCli, arguments_, {
+  execFileSync(process.execPath, [sequelizeCli, ...arguments_], {
     cwd: backendDirectory,
     env: process.env,
     encoding: 'utf8',
@@ -167,6 +175,52 @@ function createLifecycleModels(connection) {
     Staff: initializeStaff(connection, Sequelize.DataTypes),
     AuthSession: initializeAuthSession(connection, Sequelize.DataTypes)
   };
+}
+
+function createTestConnection() {
+  return new Sequelize(testConfig.database, testConfig.username, testConfig.password, {
+    host: testConfig.host,
+    port: testConfig.port,
+    dialect: testConfig.dialect,
+    logging: false,
+    dialectOptions: testConfig.dialectOptions
+  });
+}
+
+function createAuthenticationConfig() {
+  return {
+    jwtSecret: 'database-integration-test-signing-secret-32-bytes',
+    jwtIssuer: 'otm-gym-db-test',
+    jwtAudience: 'otm-gym-db-test-client',
+    accessTokenLifetime: '15m',
+    refreshTokenLifetimeSeconds: 604800,
+    refreshCookie: {}
+  };
+}
+
+async function createAuthenticationFixture() {
+  const trainerRole = (await queryRows(
+    'SELECT role_id FROM roles WHERE name = :name',
+    { name: 'Trainer' }
+  ))[0];
+  const password = 'database-test-password';
+  const userId = await insertUser({
+    roleId: trainerRole.role_id,
+    email: nextEmail(),
+    passwordHash: await hashPassword(password)
+  });
+  temporaryRecords.additionalUserIds.push(userId);
+  const email = (await queryRows(
+    'SELECT email FROM users WHERE user_id = :userId',
+    { userId }
+  ))[0].email;
+  const authConfig = createAuthenticationConfig();
+  const loginResult = await login(
+    { email, password },
+    { models: databaseModels, authConfig }
+  );
+
+  return { authConfig, loginResult, userId };
 }
 
 function createDeferred() {
@@ -240,6 +294,39 @@ async function insertSession({ userId, tokenHash, tokenFamily, replacementId = n
   const sessionId = getInsertId(result, metadata);
   temporaryRecords.sessionIds.push(sessionId);
   return sessionId;
+}
+
+async function globalStateFingerprint() {
+  const counts = {
+    users: Number((await queryRows('SELECT COUNT(*) AS count FROM users'))[0].count),
+    roles: Number((await queryRows('SELECT COUNT(*) AS count FROM roles'))[0].count),
+    staff: Number((await queryRows('SELECT COUNT(*) AS count FROM staff'))[0].count),
+    sessions: Number((await queryRows('SELECT COUNT(*) AS count FROM auth_sessions'))[0].count),
+    unrevokedSessions: Number((
+      await queryRows('SELECT COUNT(*) AS count FROM auth_sessions WHERE revoked_at IS NULL')
+    )[0].count)
+  };
+
+  const userRows = await queryRows(
+    `SELECT user_id, auth_version, password_hash, status
+     FROM users ORDER BY user_id`
+  );
+  const sessionRows = await queryRows(
+    `SELECT session_id, token_hash, token_family, revoked_at
+     FROM auth_sessions ORDER BY session_id`
+  );
+
+  return {
+    ...counts,
+    accounts: userRows.map((row) =>
+      [row.user_id, row.auth_version, row.password_hash, row.status].join(':')),
+    sessionRows: sessionRows.map((row) => [
+      row.session_id,
+      row.token_hash,
+      row.token_family,
+      row.revoked_at === null ? 'unrevoked' : new Date(row.revoked_at).toISOString()
+    ].join(':'))
+  };
 }
 
 async function cleanupTemporaryRecords() {
@@ -1104,6 +1191,158 @@ test('database migrations and constraints', { timeout: 60000 }, async (t) => {
       );
     });
 
+    await t.test('serializes concurrent refreshes and commits replay-detection revocation', async () => {
+      const { authConfig, loginResult, userId } = await createAuthenticationFixture();
+      const connectionA = createTestConnection();
+      const connectionB = createTestConnection();
+      const modelsA = createLifecycleModels(connectionA);
+      const modelsB = createLifecycleModels(connectionB);
+      const firstUserLocked = createDeferred();
+      const secondUserLockAttempted = createDeferred();
+      const allowFirstToCommit = createDeferred();
+      const firstFindByPk = modelsA.User.findByPk.bind(modelsA.User);
+      const secondFindByPk = modelsB.User.findByPk.bind(modelsB.User);
+
+      modelsA.User.findByPk = async (...arguments_) => {
+        const user = await firstFindByPk(...arguments_);
+        if (arguments_[1]?.lock) {
+          firstUserLocked.resolve();
+          await allowFirstToCommit.promise;
+        }
+        return user;
+      };
+      modelsB.User.findByPk = async (...arguments_) => {
+        if (arguments_[1]?.lock) {
+          secondUserLockAttempted.resolve();
+        }
+        return secondFindByPk(...arguments_);
+      };
+
+      try {
+        const firstRefresh = refresh(loginResult.refreshToken, { models: modelsA, authConfig });
+        await firstUserLocked.promise;
+        const secondRefresh = refresh(loginResult.refreshToken, { models: modelsB, authConfig });
+        await secondUserLockAttempted.promise;
+        allowFirstToCommit.resolve();
+        const results = await Promise.allSettled([firstRefresh, secondRefresh]);
+
+        assert.equal(results[0].status, 'fulfilled');
+        assert.equal(results[1].status, 'rejected');
+        assert.ok(results[1].reason instanceof RefreshAuthenticationError);
+        const sessions = await queryRows(
+          `SELECT revoked_at, replaced_by_session_id
+           FROM auth_sessions WHERE user_id = :userId ORDER BY session_id`,
+          { userId }
+        );
+        assert.equal(sessions.length, 2);
+        assert.ok(sessions.every((session) => session.revoked_at !== null));
+        assert.notEqual(sessions[0].replaced_by_session_id, null);
+      } finally {
+        await Promise.all([connectionA.close(), connectionB.close()]);
+      }
+    });
+
+    await t.test('serializes refresh and logout so logout revokes the rotated session family', async () => {
+      const { authConfig, loginResult, userId } = await createAuthenticationFixture();
+      const connectionA = createTestConnection();
+      const connectionB = createTestConnection();
+      const modelsA = createLifecycleModels(connectionA);
+      const modelsB = createLifecycleModels(connectionB);
+      const firstUserLocked = createDeferred();
+      const secondUserLockAttempted = createDeferred();
+      const allowFirstToCommit = createDeferred();
+      const firstFindByPk = modelsA.User.findByPk.bind(modelsA.User);
+      const secondFindByPk = modelsB.User.findByPk.bind(modelsB.User);
+
+      modelsA.User.findByPk = async (...arguments_) => {
+        const user = await firstFindByPk(...arguments_);
+        if (arguments_[1]?.lock) {
+          firstUserLocked.resolve();
+          await allowFirstToCommit.promise;
+        }
+        return user;
+      };
+      modelsB.User.findByPk = async (...arguments_) => {
+        if (arguments_[1]?.lock) {
+          secondUserLockAttempted.resolve();
+        }
+        return secondFindByPk(...arguments_);
+      };
+
+      try {
+        const refreshOperation = refresh(loginResult.refreshToken, { models: modelsA, authConfig });
+        await firstUserLocked.promise;
+        const logoutOperation = logout(loginResult.refreshToken, { models: modelsB, authConfig });
+        await secondUserLockAttempted.promise;
+        allowFirstToCommit.resolve();
+        await Promise.all([refreshOperation, logoutOperation]);
+
+        const sessions = await queryRows(
+          `SELECT revoked_at FROM auth_sessions WHERE user_id = :userId`,
+          { userId }
+        );
+        assert.equal(sessions.length, 2);
+        assert.ok(sessions.every((session) => session.revoked_at !== null));
+      } finally {
+        await Promise.all([connectionA.close(), connectionB.close()]);
+      }
+    });
+
+    await t.test('serializes logout and logout-all with complete revocation and one auth-version increment', async () => {
+      const { authConfig, loginResult, userId } = await createAuthenticationFixture();
+      await login(
+        { email: loginResult.user.email, password: 'database-test-password' },
+        { models: databaseModels, authConfig }
+      );
+      const connectionA = createTestConnection();
+      const connectionB = createTestConnection();
+      const modelsA = createLifecycleModels(connectionA);
+      const modelsB = createLifecycleModels(connectionB);
+      const firstUserLocked = createDeferred();
+      const secondUserLockAttempted = createDeferred();
+      const allowFirstToCommit = createDeferred();
+      const firstFindByPk = modelsA.User.findByPk.bind(modelsA.User);
+      const secondFindByPk = modelsB.User.findByPk.bind(modelsB.User);
+
+      modelsA.User.findByPk = async (...arguments_) => {
+        const user = await firstFindByPk(...arguments_);
+        if (arguments_[1]?.lock) {
+          firstUserLocked.resolve();
+          await allowFirstToCommit.promise;
+        }
+        return user;
+      };
+      modelsB.User.findByPk = async (...arguments_) => {
+        if (arguments_[1]?.lock) {
+          secondUserLockAttempted.resolve();
+        }
+        return secondFindByPk(...arguments_);
+      };
+
+      try {
+        const logoutOperation = logout(loginResult.refreshToken, { models: modelsA, authConfig });
+        await firstUserLocked.promise;
+        const logoutAllOperation = logoutAll(userId, { models: modelsB, authConfig });
+        await secondUserLockAttempted.promise;
+        allowFirstToCommit.resolve();
+        await Promise.all([logoutOperation, logoutAllOperation]);
+
+        const user = (await queryRows(
+          'SELECT auth_version FROM users WHERE user_id = :userId',
+          { userId }
+        ))[0];
+        const activeSessions = (await queryRows(
+          `SELECT COUNT(*) AS count FROM auth_sessions
+           WHERE user_id = :userId AND revoked_at IS NULL`,
+          { userId }
+        ))[0];
+        assert.equal(user.auth_version, 1);
+        assert.equal(Number(activeSessions.count), 0);
+      } finally {
+        await Promise.all([connectionA.close(), connectionB.close()]);
+      }
+    });
+
     await t.test('serializes concurrent Admin deactivation across separate MySQL connections', async () => {
       const adminRole = (await queryRows('SELECT role_id FROM roles WHERE name = :name', { name: 'Admin' }))[0];
       const firstAdminId = await insertUser({ roleId: adminRole.role_id, email: nextEmail() });
@@ -1213,6 +1452,127 @@ test('database migrations and constraints', { timeout: 60000 }, async (t) => {
         { sessionId: firstSessionId }
       ))[0];
       assert.equal(session.replaced_by_session_id, null);
+    });
+
+    await t.test('global revocation dry run performs no writes in the isolated test database', async () => {
+      await validateConnection(sequelize, {
+        database: testConfig.database,
+        host: testConfig.host,
+        port: testConfig.port,
+        dialect: testConfig.dialect,
+        username: testConfig.username
+      });
+
+      const before = await globalStateFingerprint();
+      const summary = await revokeAllSessions(createLifecycleModels(sequelize), { dryRun: true });
+      const after = await globalStateFingerprint();
+
+      assert.deepEqual(after, before);
+      assert.equal(summary.dryRun, true);
+      assert.equal(summary.sessionsRevoked, 0);
+      assert.equal(summary.authVersionsUpdated, 0);
+      assert.equal(summary.unrevokedSessionsBefore, before.unrevokedSessions);
+      assert.equal(summary.verified, null);
+    });
+
+    await t.test('global revocation revokes all unrevoked sessions without changing other records', async () => {
+      const roleId = (await queryRows('SELECT role_id FROM roles WHERE name = :name', {
+        name: 'Receptionist'
+      }))[0].role_id;
+      const firstUserId = await insertUser({ roleId, email: nextEmail() });
+      const secondUserId = await insertUser({ roleId, email: nextEmail() });
+      temporaryRecords.additionalUserIds.push(firstUserId, secondUserId);
+
+      const preservedTokenHash = nextTokenHash();
+      const previousRevocation = new Date('2020-01-01T00:00:00.000Z');
+      await sequelize.query(
+        `INSERT INTO auth_sessions
+          (user_id, token_hash, token_family, expires_at, revoked_at)
+         VALUES
+          (:userId, :tokenHash, :tokenFamily, DATE_ADD(CURRENT_TIMESTAMP(3), INTERVAL 1 DAY), :revokedAt)`,
+        {
+          replacements: {
+            userId: firstUserId,
+            tokenHash: preservedTokenHash,
+            tokenFamily: nextTokenFamily(),
+            revokedAt: previousRevocation
+          }
+        }
+      );
+      const preservedSession = (await queryRows(
+        'SELECT session_id FROM auth_sessions WHERE token_hash = :tokenHash',
+        { tokenHash: preservedTokenHash }
+      ))[0];
+      temporaryRecords.sessionIds.push(preservedSession.session_id);
+
+      await insertSession({ userId: firstUserId, tokenHash: nextTokenHash(), tokenFamily: nextTokenFamily() });
+      await insertSession({ userId: secondUserId, tokenHash: nextTokenHash(), tokenFamily: nextTokenFamily() });
+
+      const before = await globalStateFingerprint();
+      const beforeAccounts = await queryRows(
+        'SELECT user_id, auth_version, password_hash, status FROM users ORDER BY user_id'
+      );
+      const beforeRoles = await queryRows('SELECT role_id, name FROM roles ORDER BY role_id');
+      const beforeStaff = await queryRows('SELECT staff_id, user_id, status FROM staff ORDER BY staff_id');
+      const unrevokedBefore = before.unrevokedSessions;
+
+      const summary = await revokeAllSessions(createLifecycleModels(sequelize));
+
+      const after = await globalStateFingerprint();
+      assert.equal(summary.verified, true);
+      assert.equal(summary.sessionsRevoked, unrevokedBefore);
+      assert.equal(summary.authVersionsUpdated, before.users);
+      assert.deepEqual(
+        [summary.usersBefore, summary.usersAfter],
+        [before.users, after.users]
+      );
+      assert.deepEqual(
+        [summary.rolesBefore, summary.rolesAfter],
+        [before.roles, after.roles]
+      );
+      assert.deepEqual(
+        [summary.staffBefore, summary.staffAfter],
+        [before.staff, after.staff]
+      );
+      assert.deepEqual(
+        [summary.sessionsBefore, summary.sessionsAfter],
+        [before.sessions, after.sessions]
+      );
+      assert.deepEqual(
+        [summary.unrevokedSessionsBefore, summary.unrevokedSessionsAfter],
+        [unrevokedBefore, 0]
+      );
+
+      assert.equal(after.unrevokedSessions, 0);
+      assert.equal(after.sessions, before.sessions);
+      assert.equal(after.roles, before.roles);
+      assert.equal(after.staff, before.staff);
+      assert.deepEqual(
+        await queryRows('SELECT role_id, name FROM roles ORDER BY role_id'),
+        beforeRoles
+      );
+      assert.deepEqual(
+        await queryRows('SELECT staff_id, user_id, status FROM staff ORDER BY staff_id'),
+        beforeStaff
+      );
+
+      const afterAccounts = await queryRows(
+        'SELECT user_id, auth_version, password_hash, status FROM users ORDER BY user_id'
+      );
+      assert.equal(afterAccounts.length, beforeAccounts.length);
+      afterAccounts.forEach((row, index) => {
+        assert.equal(row.user_id, beforeAccounts[index].user_id);
+        assert.equal(row.auth_version, beforeAccounts[index].auth_version + 1);
+        assert.equal(row.password_hash, beforeAccounts[index].password_hash);
+        assert.equal(row.status, beforeAccounts[index].status);
+      });
+
+      const preservedAfter = (await queryRows(
+        `SELECT COUNT(*) AS count FROM auth_sessions
+         WHERE session_id = :sessionId AND revoked_at = :revokedAt`,
+        { sessionId: preservedSession.session_id, revokedAt: previousRevocation }
+      ))[0];
+      assert.equal(Number(preservedAfter.count), 1);
     });
 
     await cleanupTemporaryRecords();

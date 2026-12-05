@@ -11,6 +11,10 @@ const ARGON2_OPTIONS = Object.freeze({
   parallelism: 1,
   hashLength: 32
 });
+// Non-secret fixed material used only when a login email does not exist.
+// Its encoded parameters match ARGON2_OPTIONS so unknown-account requests
+// perform comparable password-verification work without per-request hashing.
+const DUMMY_PASSWORD_HASH = '$argon2id$v=19$m=19456,t=2,p=1$Gt7FbOmdSm758hlVm2luDQ$LzZeCIgHIzJfRDKW4K6ZCtI/xkayPPYsdeOMiuqSnv8';
 
 function validatePassword(password) {
   if (typeof password !== 'string') {
@@ -55,6 +59,7 @@ async function verifyPassword(password, passwordHash) {
 
 module.exports = {
   ARGON2_OPTIONS,
+  DUMMY_PASSWORD_HASH,
   MAX_PASSWORD_CHARACTERS,
   MIN_PASSWORD_CHARACTERS,
   hashPassword,

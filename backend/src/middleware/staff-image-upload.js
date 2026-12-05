@@ -1,6 +1,7 @@
 'use strict';
 
 const multer = require('multer');
+const { markSafeApplicationError } = require('../utils/safe-error-log');
 
 const MAX_UPLOAD_BYTES = 2 * 1024 * 1024;
 
@@ -8,7 +9,7 @@ function uploadError(status, code, message) {
   const error = new Error(message);
   error.status = status;
   error.code = code;
-  return error;
+  return markSafeApplicationError(error);
 }
 
 const upload = multer({

@@ -1,10 +1,10 @@
 'use strict';
 
 const express = require('express');
-const PERMISSIONS = require('../constants/permissions');
+const PERMISSIONS = require('../constants/rbac/permissions');
 const { listRoles } = require('../controllers/role.controller');
-const authenticate = require('../middleware/authenticate');
-const authorize = require('../middleware/authorize');
+const authenticate = require('../middleware/auth/authenticate');
+const authorize = require('../middleware/auth/authorize');
 
 const router = express.Router();
 router.use(authenticate);

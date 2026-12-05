@@ -1,76 +1,133 @@
 # Architecture
 
-## Current implementation
+## Purpose and scope
 
-OTM Gym uses a traditional MVC structure with a Service Layer for feature workflows. The implemented API surface includes `GET /api/health`, the authentication endpoints, `POST /api/users`, Admin-only `GET /api/roles` and `GET /api/users/unlinked`, and Admin-only Staff Management endpoints: `POST /api/staff`, `GET /api/staff`, `GET /api/staff/:staffId`, `PUT /api/staff/:staffId`, `PATCH /api/staff/:staffId/role`, `POST /api/staff/:staffId/account`, `PATCH /api/staff/:staffId/status`, and Staff image `POST`, `GET`, and `DELETE` routes. The authentication routes use Express configuration, routes, controllers, validation, services, models, reusable middleware, and shared error middleware. The database foundation provides environment validation, a reusable Sequelize instance, Sequelize CLI configuration, migrations, and a role seeder.
+OTM Gym uses a conventional MVC architecture with a Service Layer. It keeps HTTP concerns, validation, business workflows, data mapping, and operational configuration separate without introducing microservices or a separate domain framework. This is appropriate for the current single Express application and its internal staff-facing deployment.
 
-`src/app.js` creates the Express application. `src/server.js` is the executable listener entry point. Importing `app.js` does not open a MySQL connection, so base HTTP tests remain database-independent.
+The implemented API includes health, authentication, Admin-only account administration, and Staff Management. Future gym-operation modules will use the same boundaries but are not implemented yet.
 
-Staff profile images are processed by a focused service and stored privately in `backend/uploads/staff`, resolved from the service location rather than the process working directory. The database retains only a generated relative WebP filename. Upload parsing runs after the Staff router's authentication and Admin authorization middleware; the application does not mount this directory as public static content.
+### Rationale and trade-offs
 
-## Structure and responsibilities
+Basic MVC alone would leave controllers responsible for multi-step business rules and transactions. The Service Layer keeps those workflows reusable and makes controllers small without adding a separate domain framework. Clean Architecture would add adapters and abstractions beyond the needs of the current application, while microservices would add deployment and coordination cost without a current operational benefit.
 
-| Area | Current state | Responsibility |
-| --- | --- | --- |
-| `src/config/` | Implemented | Loads and validates environment settings; provides shared runtime and Sequelize CLI database configuration. |
-| `src/controllers/` | Implemented | Translates HTTP requests and responses. |
-| `src/routes/` | Implemented | Registers paths, methods, and middleware order. |
-| `src/middleware/` | Implemented | Provides reusable HTTP processing, authentication, authorization, not-found handling, and error responses. |
-| `src/database/migrations/` | Implemented | Holds version-controlled schema changes. |
-| `src/database/seeders/` | Implemented | Holds controlled initial data, currently system roles. |
-| `src/scripts/` | Implemented | Holds executable maintenance commands, including the connection check. |
-| `test/` | Implemented | Holds database-independent HTTP and configuration tests. |
-| `database-tests/` | Implemented | Holds the separately invoked MySQL integration suite. |
-| `src/services/` | Implemented | Holds authentication and account-creation workflows, policy, transaction, and persistence coordination. |
-| `src/models/` | Implemented | Holds Sequelize entity mappings and associations for the existing database tables. |
-| `src/validators/` | Implemented | Holds login and account-creation request contracts and normalization. |
-| `src/utils/` | Implemented | Holds reusable email, password, and token helpers. |
+The current design is one application instance on a private gym LAN. HTTPS, protected configuration, MySQL access restrictions, backups, and operating-system ownership remain required deployment safeguards. Shared storage, distributed rate limiting, and multi-instance deployment are optional future scalability improvements, not current project requirements.
 
-Create the first real module only when a feature needs it. For example, add a member service when creating a member needs business rules or a transaction; add a member-create validator after the request body is agreed; add a utility only for a genuinely shared pure helper, not domain policy such as attendance eligibility.
-
-## Request flow
-
-For a future feature endpoint, the intended direction is:
+## Application structure
 
 ```text
-route → HTTP middleware → controller → service → model → MySQL
-                         │
-                         └→ central error middleware
+src/
+├── app.js                  Express application and shared middleware pipeline
+├── server.js               executable HTTP listener
+├── config/                 environment, database, Sequelize CLI, and CORS configuration
+├── constants/rbac/         fixed roles and static authorization policies
+├── controllers/            HTTP request and response mapping
+├── database/               migrations and seeders
+├── middleware/
+│   ├── auth/               authentication, authorization, CSRF, and rate limits
+│   └── error/              not-found and centralized error handling
+├── models/                 Sequelize entities and associations
+├── routes/                 HTTP path and middleware composition
+├── scripts/                explicit connection and local administration commands
+├── services/
+│   └── staff/              Staff workflows and private image storage
+├── utils/                  shared email, password, token, and safe-log helpers
+└── validators/             request-shape validation
 ```
 
-Routes own path and middleware composition. Controllers extract validated input and map results to HTTP responses. Services own business workflows, transactions, and persistence coordination; they do not use `req` or `res`. Models map approved tables and associations. Middleware owns reusable HTTP concerns. A service reports errors; central error middleware formats the API response.
+`src/app.js` creates the Express application. `src/server.js` validates required production configuration before listening. Importing `app.js` does not authenticate with MySQL, which keeps the application test suite database-independent.
 
-`app.js` owns application-wide middleware such as JSON parsing and error handling. A protected module applies `router.use(authenticate)` once. When every route shares a policy, add router-level authorization, for example `router.use(authorize(...PERMISSIONS.STAFF_MANAGEMENT))`. When operations differ by matrix code, keep authorization next to the route, for example `router.get('/', authorize(...PERMISSIONS.MEMBER_READ), handler)` and `router.post('/', authorize(...PERMISSIONS.MEMBER_CREATE), handler)`. Services enforce record-level restrictions and business rules for Limited matrix access.
+## Layer responsibilities
 
-Input validation, business validation, authorization, and database constraints have different roles. A validator checks request shape; a service checks state-dependent rules; authentication establishes the current account; authorization checks its current database-backed role; database constraints protect integrity for every writer. For example, a unique email constraint remains necessary even if a service first checks for an existing email.
+| Layer | Responsibility |
+| --- | --- |
+| Routes | Define methods and paths; compose middleware in execution order. |
+| Middleware | Apply reusable HTTP controls such as headers, CORS, CSRF, authentication, authorization, rate limits, upload parsing, and error handling. |
+| Validators | Check request shape and explicit fields before business logic runs. |
+| Controllers | Translate HTTP input into service calls and format established responses. |
+| Services | Enforce business rules, record-level checks, transactions, and persistence coordination. |
+| Models | Map approved schema and associations to Sequelize. |
+| Migrations and seeders | Version schema changes and controlled fixed-role initialization. |
+| Configuration and scripts | Load validated runtime settings and provide explicit maintenance commands. |
 
-## HTTP conventions
+Controllers remain thin. Services do not receive `req` or `res`, and routes do not implement business rules. Database constraints protect integrity even when a service has already checked a condition.
 
-Future resource paths should be plural and lowercase below `/api`, such as `/api/members`. Use JSON bodies and appropriate HTTP status codes: normally `201` for creation, `200` for successful reads or updates, and `204` when a deletion has no body. Errors use this shape:
+## Dependency direction
 
-```json
-{
-  "error": {
-    "code": "NOT_FOUND",
-    "message": "No API route matches GET /api/members."
-  }
-}
+Routes compose middleware, validators, and controllers. Controllers delegate business operations to services. Services own business workflows and persistence coordination; models map schema and do not depend on controllers or routes. Validators validate request data and do not implement persistence workflows. Shared utilities remain independent of feature-specific HTTP components.
+
+Authentication middleware legitimately reads current users, roles, Staff state, and sessions from the database before it attaches `req.user`. Services may also depend on another service when that dependency represents a shared workflow and does not make an independently committed transaction. These are design rules followed by review and tests, not an automatically enforced dependency hierarchy.
+
+## Request lifecycle
+
+```mermaid
+flowchart LR
+    Client[Client] --> Shared[Global middleware<br/>headers, CORS, cache policy, JSON parsing]
+    Shared --> Route{Route selection}
+
+    Route --> Public[Public route]
+    Public --> PublicChecks[Route middleware<br/>for example rate limit or CSRF]
+    PublicChecks --> PublicValidator[Validator when input is accepted]
+
+    Route --> Protected[Protected route]
+    Protected --> Authenticate[Authenticate]
+    Authenticate --> Authorize[Authorize when required]
+    Authorize --> ProtectedValidator[Validator when required]
+
+    PublicValidator --> Controller[Controller]
+    ProtectedValidator --> Controller
+    Controller --> Service[Service and transaction workflow]
+    Service --> Model[Sequelize model]
+    Model --> Database[(MySQL)]
+    Controller --> Success[HTTP response]
+
+    Shared -. next(error) .-> ErrorHandler[Centralized error handler]
+    PublicChecks -. next(error) .-> ErrorHandler
+    PublicValidator -. next(error) .-> ErrorHandler
+    Authenticate -. next(error) .-> ErrorHandler
+    Authorize -. next(error) .-> ErrorHandler
+    ProtectedValidator -. next(error) .-> ErrorHandler
+    Service -. throws .-> Controller
+    Controller -. next(error) .-> ErrorHandler
+    ErrorHandler --> Failure[Safe error response]
 ```
 
-The health endpoint, six authentication/account endpoints, two Admin-only account-selection endpoints, and ten Admin-only Staff Management endpoints are implemented. Authentication verifies current account, staff, role, auth-version, and session state. Authorization supports the four fixed system roles: `Admin`, `Receptionist`, `Trainer`, and `Accountant`. `GET /api/users/unlinked` performs the eligibility filter, joined count, and pagination in MySQL; it returns active unlinked accounts in the API-assignable roles only. Staff listing filters, searches, sorts, and paginates in MySQL and eagerly loads safe optional account data. Search uses escaped substring `LIKE` conditions; this is appropriate for the current scope but can become slow for large datasets, and high `OFFSET` pages also become less efficient. No additional index or search infrastructure is added without measured need. Staff `PUT` is a replacement of editable employment fields: `fullName` is required, while omitted `phone`, `contactEmail`, `position`, `hireDate`, `salaryType`, and `baseSalary` are saved as `null`. Salary rates use validated decimal strings and are distinct from payroll processing. `PATCH /api/staff/:staffId/role` changes only a linked ordinary account's role and uses User → Role → Staff transaction locks. `PATCH /api/staff/:staffId/status` preserves account status; when it deactivates ordinary linked staff, it revokes active sessions and increments `authVersion` in the same transaction. Member management, payments, subscriptions, and attendance remain planned.
+For a protected route, `authenticate` verifies the access token and then rechecks the current user, role, optional Staff employment state, authentication version, and session from MySQL. `authorize` evaluates a fixed allowed-role policy against that current role. A service still enforces resource ownership and Limited-access restrictions for future modules.
 
-## Planned account and staff status behavior
+The error handler returns explicit validated application errors in the established JSON format. Unexpected errors receive a generic server response in every environment. Sanitized diagnostics use a small allowlisted logging helper rather than logging whole error objects or request data.
 
-Multiple Admin accounts are supported. They are provisioned exclusively through the trusted interactive local-development CLI; API creation and Staff Management account creation accept only Receptionist, Trainer, and Accountant. The CLI also exclusively manages Admin activation and deactivation. Its lifecycle transaction locks Admin users by `userId`, then the Admin role, related staff records, and target sessions; it refuses to deactivate the final eligible Admin. The implemented Staff role-change endpoint also accepts only those ordinary roles and rejects self-changes and Admin targets. Staff Management deactivation rejects deactivation of staff linked to an Admin account.
+## Implemented API surface
 
-The `users.status` account state and `staff.status` employment state are independent. A user may be active without a staff record, including the initial Admin account. Authentication currently denies login, token refresh, and protected API access to an account with a linked inactive staff record.
+| Area | Implemented endpoints |
+| --- | --- |
+| Health | `GET /api/health` |
+| Authentication | `POST /api/auth/login`, `/refresh`, `/logout`, `/logout-all`; `GET /api/auth/me` |
+| Account administration | `POST /api/users`, `GET /api/users/unlinked`, `GET /api/roles` |
+| Staff Management | Create, list, retrieve, replace employment data, change ordinary role, assign an account, change employment status, and upload, retrieve, or remove a private image under `/api/staff` |
 
-Staff deactivation preserves the user account and historical records, revokes its existing sessions, and increments the linked user's `authVersion` in the same workflow. Reactivation permits a fresh login only when the linked user account is active; it does not restore previously revoked sessions or reduce `authVersion`. Protected requests evaluate the current role and current account/staff state rather than rely on stale token claims.
+All account-administration and Staff Management routes are Admin-only. API account creation and Staff account assignment permit only Receptionist, Trainer, and Accountant roles. Admin accounts are created and managed through the restricted interactive local CLI. See the [Staff Management API](staff-management.md) for endpoint contracts and restrictions.
 
-Login, token refresh, protected-route enforcement, session revocation, fixed-role authorization, and ordinary staff deactivation/reactivation workflows are implemented.
+## Authentication, authorization, and state
 
-## Database boundary
+The four system roles are `Admin`, `Receptionist`, `Trainer`, and `Accountant`. The current database role is used for every protected request, so an ordinary role change affects subsequent requests without reissuing an access token. There is no implicit Admin bypass.
 
-The runtime application and Sequelize CLI use the same environment-based settings. Creating the Sequelize instance does not authenticate; `npm run db:check` is the explicit command that calls `sequelize.authenticate()` and closes the connection. Schema changes use migrations, never `sequelize.sync()`.
+`users.status` and `staff.status` are independent. An active user without Staff can authenticate. An inactive linked Staff record prevents login, refresh, and protected access. Deactivating ordinary linked Staff revokes active sessions and increments the linked user's `authVersion` in one transaction. Reactivation requires a fresh login and never restores revoked sessions. API mutations involving Admin accounts are prohibited.
 
-See [database design](database-design.md) for schema and configuration decisions, and [database setup](../guides/database-setup.md) for commands.
+The session workflows use transactions and consistent entity ordering where they lock related data. Login, refresh rotation, logout, logout-all, Staff account linking, role changes, and status changes revalidate relevant state inside their transactions. The [authentication reference](authentication.md) and [Staff Management API](staff-management.md) record API behavior and remaining concurrency limitations.
+
+## Transaction ownership
+
+Transaction boundaries belong to service-level business workflows, not routes or controllers. For Staff creation with a new linked account, the Staff service hashes the password before opening a transaction, then checks and locks the requested account email and role, creates the User, and creates the linked Staff row in the same managed Sequelize transaction. If the callback completes, Sequelize commits; if a check or write fails, it rolls back both database writes so no new account is left without its Staff link.
+
+Database transactions cannot make filesystem operations fully atomic. The image workflow therefore preserves a possible orphan file after an uncertain commit rather than risk deleting a file that may still be referenced. This documented limitation remains preferable to incorrectly claiming atomic database-and-filesystem replacement.
+
+## Database and private files
+
+Runtime code and Sequelize CLI derive their connection settings from the same environment configuration. Constructing the shared Sequelize instance does not connect; `npm run db:check` explicitly authenticates and closes the connection. Schema changes use migrations, never `sequelize.sync()`.
+
+Staff profile images are decoded, normalized to generated WebP files, and kept under the private `backend/uploads/staff` directory. The directory is not mounted as public static content. The database stores a generated relative reference only; authenticated Admin requests retrieve image data through the API. A database transaction cannot make filesystem replacement fully atomic, so the image service favors keeping a possible orphan file over deleting a file that could still be referenced after an uncertain commit outcome.
+
+## Testing boundaries and trade-offs
+
+`test/` contains database-independent Node.js tests grouped by feature and security concern. `database-tests/` is a separately invoked, guarded MySQL suite that uses only a configured disposable test database. This division keeps ordinary feedback fast while testing migrations, constraints, and selected transactional behavior against MySQL.
+
+The application deliberately uses one process, in-memory authentication rate limits, local private image storage, and fixed role policies because they fit the current private-LAN scope. Frontend CSP and feature-specific record-level authorization remain future-feature work. Deployment safeguards and optional future scaling concerns are documented in [known limitations](known-limitations.md).

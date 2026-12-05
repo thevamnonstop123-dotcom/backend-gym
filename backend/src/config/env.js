@@ -5,6 +5,24 @@ const dotenv = require('dotenv');
 
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
+const SUPPORTED_NODE_ENVIRONMENTS = new Set(['development', 'test', 'production']);
+const JWT_SECRET_PLACEHOLDERS = new Set([
+  'replace_with_a_local_secret',
+  'replace_with_a_private_32_byte_minimum_secret'
+]);
+
+function parseNodeEnvironment(value) {
+  if (value === undefined) {
+    return 'development';
+  }
+
+  if (!SUPPORTED_NODE_ENVIRONMENTS.has(value)) {
+    throw new Error('NODE_ENV must be development, test, or production.');
+  }
+
+  return value;
+}
+
 function parsePort(value) {
   if (value === undefined || value === '') {
     return 3000;
@@ -91,7 +109,7 @@ function getAllowPublicKeyRetrieval(environment, host) {
 }
 
 const env = Object.freeze({
-  nodeEnv: process.env.NODE_ENV || 'development',
+  nodeEnv: parseNodeEnvironment(process.env.NODE_ENV),
   port: parsePort(process.env.PORT)
 });
 
@@ -119,11 +137,46 @@ function getDatabaseConfig(environment) {
 }
 
 function getDatabaseEnvironment() {
-  if (!['development', 'test', 'production'].includes(env.nodeEnv)) {
-    throw new Error('NODE_ENV must be development, test, or production for database commands.');
+  return env.nodeEnv;
+}
+
+function parseAllowedOrigins(value, environment = env.nodeEnv) {
+  if (value === undefined || value === '') {
+    if (environment === 'production') {
+      throw new Error('CORS_ALLOWED_ORIGINS is required in production.');
+    }
+    return Object.freeze([]);
   }
 
-  return env.nodeEnv;
+  const origins = value.split(',');
+  const seen = new Set();
+  for (const origin of origins) {
+    let parsed;
+    try {
+      parsed = new URL(origin);
+    } catch {
+      throw new Error('CORS_ALLOWED_ORIGINS must contain exact HTTP or HTTPS origins.');
+    }
+
+    if (
+      !['http:', 'https:'].includes(parsed.protocol) ||
+      parsed.username || parsed.password ||
+      parsed.pathname !== '/' || parsed.search || parsed.hash ||
+      parsed.origin !== origin || seen.has(origin) ||
+      (environment === 'production' && parsed.protocol !== 'https:')
+    ) {
+      throw new Error('CORS_ALLOWED_ORIGINS must contain unique exact HTTP or HTTPS origins.');
+    }
+    seen.add(origin);
+  }
+
+  return Object.freeze(origins);
+}
+
+function getCorsConfig() {
+  return Object.freeze({
+    allowedOrigins: parseAllowedOrigins(process.env.CORS_ALLOWED_ORIGINS)
+  });
 }
 
 function parseTokenLifetime(name, value, defaultValue) {
@@ -145,6 +198,9 @@ function parseTokenLifetime(name, value, defaultValue) {
 
 function getAuthConfig() {
   const jwtSecret = requireValue('JWT_SECRET');
+  if (JWT_SECRET_PLACEHOLDERS.has(jwtSecret)) {
+    throw new Error('JWT_SECRET must not use a documented placeholder.');
+  }
   if (Buffer.byteLength(jwtSecret, 'utf8') < 32) {
     throw new Error('JWT_SECRET must be at least 32 bytes long.');
   }
@@ -177,9 +233,22 @@ function getAuthConfig() {
   });
 }
 
+function validateStartupConfiguration() {
+  if (env.nodeEnv !== 'production') {
+    return;
+  }
+
+  getDatabaseConfig(env.nodeEnv);
+  getAuthConfig();
+  getCorsConfig();
+}
+
 module.exports = {
   ...env,
   getAuthConfig,
+  getCorsConfig,
   getDatabaseConfig,
-  getDatabaseEnvironment
+  getDatabaseEnvironment,
+  parseAllowedOrigins,
+  validateStartupConfiguration
 };

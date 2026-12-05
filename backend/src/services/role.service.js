@@ -1,6 +1,6 @@
 'use strict';
 
-const ROLES = require('../constants/roles');
+const ROLES = require('../constants/rbac/roles');
 
 async function listSystemRoles(overrides = {}) {
   const { Role } = overrides.models || require('../models');

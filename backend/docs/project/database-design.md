@@ -2,59 +2,61 @@
 
 ## Platform and configuration
 
-The supported database server is MySQL 8.4. Sequelize 6 uses `mysql2`; both the runtime application and Sequelize CLI read the same validated environment settings. Configuration selects development, test, or production settings lazily, so using one environment does not validate unused environment credentials.
+The supported database server is MySQL 8.4. The backend uses Sequelize 6 with `mysql2`. Runtime code and Sequelize CLI read the same environment-based configuration; configuration for development, test, and production is selected lazily, so unused environment credentials are not validated unnecessarily.
 
-Required database settings are `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, and `DB_PASSWORD`. `TEST_DB_NAME` is required for database integration tests. The configuration rejects missing values, invalid ports, unsafe test-database selection, and unintended empty passwords. An explicitly empty password is accepted only for development or test on a loopback host; production requires a non-empty password.
+Required database settings are `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, and `DB_PASSWORD`. `TEST_DB_NAME` identifies the isolated integration database. Invalid ports, missing values, unsafe test-database selection, and unsafe empty-password use are rejected. An explicitly empty password is accepted only for development or test on a loopback host; production requires a non-empty password.
 
-`DB_ALLOW_PUBLIC_KEY_RETRIEVAL` defaults to `false`. The value `true` is accepted only for development or test on a loopback host, because it allows mysql2 to accept an untrusted RSA public key for local MySQL authentication. It is rejected for remote and production databases. Use TLS or a pinned server key for non-local connections.
+`DB_ALLOW_PUBLIC_KEY_RETRIEVAL` defaults to `false`. It is accepted only for loopback development or test connections when local MySQL authentication requires it. It permits untrusted RSA public-key retrieval and is not a remote or production control. Local `.env` files are ignored by Git; `.env.example` contains placeholders only. See [database setup](../guides/database-setup.md) for practical configuration.
 
-Local `.env` files are loaded with `dotenv`, are excluded from Git, and must contain real local credentials only. `.env.example` contains placeholders. The practical setup steps are in the [database setup guide](../guides/database-setup.md).
+## Schema and migration history
 
-## Schema
+Four version-controlled migrations define the current schema:
 
-The four foundational table migrations plus one additive Staff-contact migration in `src/database/migrations/` define the schema in dependency order. The Staff migration includes its compensation and image-reference columns. They use InnoDB. The users, staff, and auth_sessions tables use `utf8mb4` with `utf8mb4_0900_ai_ci` as their table default; this collation requires MySQL 8 and is not MariaDB-compatible.
+1. `create-roles`
+2. `create-users`
+3. `create-staff` (including salary, image-reference, phone, and contact-email constraints)
+4. `create-auth-sessions`
+
+All application tables use InnoDB. The users, staff, and auth-session tables use `utf8mb4` with `utf8mb4_0900_ai_ci`; that collation requires MySQL 8 and is not MariaDB-compatible.
 
 | Table | Purpose | Key constraints and indexes |
 | --- | --- | --- |
-| `roles` | System role names. | Unsigned integer primary key; unique non-null `name`; no timestamps. |
-| `users` | Account data. | FK to `roles`; unique email; exact `Active`/`Inactive` status check; indexed `role_id`; millisecond timestamps. |
-| `staff` | Staff profile and compensation-rate data. | Nullable, unique FK to `users`; unique non-null phone and contact email; exact status check; nullable paired salary type/rate; nullable image reference; multiple `NULL` contact values and `user_id` values allowed; millisecond timestamps. |
-| `auth_sessions` | Refresh-token session records. | FK to `users`; self-referencing replacement FK; unique ASCII binary token hash; composite session lookup index; expiry and replacement indexes. |
+| `roles` | Fixed system-role names. | Unsigned primary key and unique non-null name; no timestamps. |
+| `users` | Login accounts. | Role foreign key, unique email, exact `Active`/`Inactive` status check, indexed role, and millisecond timestamps. |
+| `staff` | Employment, contact, compensation-rate, and private image-reference data. | Optional unique user foreign key; unique non-null phone and contact email; exact status check; paired nullable salary fields; nullable image reference; millisecond timestamps. |
+| `auth_sessions` | Refresh-token session history. | User and replacement foreign keys, unique binary token hash, token-family lookup index, expiry index, and replacement index. |
 
-`users.role_id` and `staff.user_id` restrict deletes and updates of referenced records. `auth_sessions.user_id` restricts deletes and updates; `replaced_by_session_id` sets to `NULL` when the referenced session is deleted and restricts updates. The unique index on `staff.user_id` also supports its foreign key, so no redundant index is added.
+`users.role_id` and `staff.user_id` restrict deletion or update of referenced records. The unique index on `staff.user_id` supports its foreign key without a redundant index. `auth_sessions.replaced_by_session_id` is self-referencing and uses `ON DELETE SET NULL`; session token values are stored as hashes, never plaintext refresh tokens.
 
-`staff_phone_unique` and `staff_contact_email_unique` reserve non-null contact values even when a staff record is inactive. Staff names are intentionally not unique. The contact-email index uses the table collation, so normalized case variants conflict. Before applying the additive contact-uniqueness migration to an existing database, resolve any duplicate non-null phone numbers or contact emails manually; the migration does not alter or remove existing records.
+## Data integrity policies
 
-`users.email` uses the table collation, so uniqueness is case-insensitive and accent-insensitive. For example, `member@example.com`, `Member@example.com`, and `mémber@example.com` compare as the same value. Status checks use `CAST(status AS BINARY)`, so only exact `Active` and `Inactive` values are accepted. `auth_sessions.token_hash` and `token_family` use ASCII binary comparison for exact token values.
+User email uniqueness follows the table collation and is case- and accent-insensitive. User and Staff statuses use binary `CHECK` expressions, so only exact `Active` and `Inactive` values are valid. Auth-session hashes and token families use ASCII binary comparison.
 
-`created_at` and `updated_at` in users and staff use `DATETIME(3)`. MySQL initializes both, and automatically updates `updated_at` on row update. `auth_sessions.created_at` uses `DATETIME(3)` with a current-time default; it has no `updated_at` column.
+Staff contact details have separate rules from account login email:
 
-## Staff compensation and image references
+- Non-null `phone` and `contact_email` values are unique, including when the Staff record is inactive.
+- Multiple `NULL` values are allowed.
+- Staff full names are intentionally not unique.
+- `staff_phone_unique` and `staff_contact_email_unique` enforce these rules under concurrent writes.
 
-`staff.salary_type` is nullable and accepts only `monthly`, `daily`, or `hourly`. `staff.base_salary` is a nullable `DECIMAL(12,2)` compensation rate, not a JavaScript floating-point value. Named MySQL checks require the salary type and base salary to be supplied together (`staff_salary_pair_check`) and reject negative rates (`staff_base_salary_non_negative_check`). Both values may be `NULL` when compensation has not been recorded.
+Compensation data is optional. When recorded, `salary_type` is `monthly`, `daily`, or `hourly`; `base_salary` is `DECIMAL(12,2)`. Named checks reject negative values and require the salary type and amount to be both present or both `NULL`. Monetary values are represented as validated decimal strings in application responses; this is compensation-rate data, not payroll processing.
 
-`staff.image` is a nullable `VARCHAR(255)` reference to a profile-image file. It does not store binary image data. Salary configuration records compensation rates only; payroll processing remains outside the current scope.
+`staff.image` is a nullable generated filename reference, not binary data. The private filesystem holds the image bytes.
 
-The compensation fields are part of the original Staff migration. Rolling back that migration drops the `staff` table and all Staff data, including salary and image references. A development database that recorded the former standalone compensation migration must be rebuilt in a coordinated reset before using this consolidated migration history.
+## Authentication and Staff state
 
-## Account and staff state policy
+The nullable Staff-to-user relationship allows an active account without a Staff record, including an Admin account. `users.status` controls account state; `staff.status` controls employment state. Both are evaluated by authentication when a user has a linked Staff record.
 
-`users.status` and `staff.status` are separate states. The nullable `staff.user_id` permits active user accounts without staff records, including the initial Admin account. Authentication allows a user without a staff record to proceed when the user is active, but rejects login, refresh, and protected requests when a linked staff record is inactive.
+The implemented application creates hashed refresh-token sessions, rotates them on refresh, detects reused rotated tokens, supports logout and logout-all, and reads current roles for protected requests. Staff deactivation revokes all non-revoked sessions and increments the linked ordinary user's authentication version in the same transaction; reactivation requires fresh authentication and does not restore sessions. API operations cannot create, assign, demote, or deactivate Admin accounts.
 
-Staff deactivation keeps the user account and historical data, sets the staff employment state inactive, revokes existing auth sessions, and increments the linked user's `auth_version`. Reactivation does not restore revoked sessions or reset `auth_version`; a new login is required and depends on the user account still being active. Protected-route authorization reads the current role so role changes take effect immediately.
+## Migration and seed policy
 
-API mutations of Admin-linked staff remain prohibited. Module-specific record-level authorization remains planned.
+Sequelize CLI locates migrations and seeders through `.sequelizerc`. It records migrations in `SequelizeMeta` and persistent seed history in `SequelizeData`. Apply schema changes with `npm run db:migrate`; do not use `sequelize.sync()`.
 
-## Migration and seed strategy
+The role seeder adds the four fixed roles only when they are absent. It intentionally refuses rollback because it cannot identify only records it created while preserving foreign-key safety. MySQL DDL may implicitly commit, so a failed migration must be inspected rather than assumed to have rolled back.
 
-Sequelize CLI finds migrations and seeders through `.sequelizerc`. It records applied migrations in `SequelizeMeta` and persistent seed history in `SequelizeData`. Run migrations through `npm run db:migrate`; do not use `sequelize.sync()`.
+Existing databases that applied the previous five-migration Staff baseline require a coordinated rebuild before using this consolidated four-migration baseline, even though their contact constraints are structurally compatible. Existing databases that predate the consolidated Staff schema may also require a rebuild. Resolve duplicate non-null Staff contact values before restoring local data. These are not normal actions for an up-to-date database; see the [database setup guide](../guides/database-setup.md).
 
-The system-role seeder adds `Admin`, `Receptionist`, `Trainer`, and `Accountant` only when they are missing. It does not overwrite roles or rely on numeric role IDs. Its rollback intentionally refuses to run because it cannot reliably identify records that were created by that seeder while preserving foreign-key safety.
+## Operational boundary
 
-MySQL DDL can auto-commit. If a migration fails, inspect the actual schema state before attempting a correction or rollback.
-
-## Current scope and limitations
-
-The database schema foundation and Sequelize models are present. Login creates an auth_sessions record containing a refresh-token hash, but RBAC authorization, refresh rotation, user lifecycle workflows, and feature CRUD endpoints are not implemented. The auth_sessions design stores token hashes rather than plaintext refresh tokens; session ownership validation, rotation, revocation, concurrency control, and retention policy remain future service work.
-
-For database test isolation and coverage, see the [testing strategy](testing-strategy.md). For implementation boundaries, dependency-audit findings, and local-only limitations, see [known limitations](known-limitations.md).
+The application validates configuration and schema compatibility but cannot verify effective MySQL grants, network firewalls, remote TLS, backups, or operating-system ownership. Production should use separate least-privileged runtime and migration accounts, protected backups, and coordinated backup of the database with the private Staff image directory. See [known limitations](known-limitations.md) and [testing strategy](testing-strategy.md).
