@@ -17,7 +17,7 @@ Four version-controlled migrations define the current schema:
 3. `create-staff` (including salary, image-reference, phone, and contact-email constraints)
 4. `create-auth-sessions`
 
-All application tables use InnoDB. The users, staff, and auth-session tables use `utf8mb4` with `utf8mb4_0900_ai_ci`; that collation requires MySQL 8 and is not MariaDB-compatible.
+All application tables use InnoDB with `utf8mb4` and `utf8mb4_general_ci`. The auth-session token hash and token family columns explicitly retain `ascii` with `ascii_bin` for binary-safe token lookup. `utf8mb4_general_ci` broadens collation compatibility, but MySQL 8.4 remains the verified database engine until another engine and version pass the guarded integration suite.
 
 | Table | Purpose | Key constraints and indexes |
 | --- | --- | --- |

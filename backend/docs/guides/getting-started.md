@@ -27,7 +27,7 @@ Use phpMyAdmin or a local MySQL client to create the development database:
 ```sql
 CREATE DATABASE IF NOT EXISTS `otm_gym_dev`
   CHARACTER SET utf8mb4
-  COLLATE utf8mb4_0900_ai_ci;
+  COLLATE utf8mb4_general_ci;
 ```
 
 `CREATE DATABASE IF NOT EXISTS` does not clear an existing database. Use the [database setup guide](database-setup.md) if you need a separate integration-test database or are joining an existing local installation.

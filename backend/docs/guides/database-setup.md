@@ -65,16 +65,16 @@ Copy the generated value privately into the `JWT_SECRET` entry in `.env`, then k
 
 ## Create databases
 
-The default development database is `otm_gym_dev`; the default test name is `otm_gym_dev_test`. `TEST_DB_NAME` may use another name, but it must differ from `DB_NAME`. Create the databases with phpMyAdmin or MySQL. For MySQL, the project table policy uses `utf8mb4` and `utf8mb4_0900_ai_ci`:
+The default development database is `otm_gym_dev`; the default test name is `otm_gym_dev_test`. `TEST_DB_NAME` may use another name, but it must differ from `DB_NAME`. Create the databases with phpMyAdmin or MySQL. The project table policy uses `utf8mb4` and `utf8mb4_general_ci`:
 
 ```sql
 CREATE DATABASE IF NOT EXISTS `otm_gym_dev`
   CHARACTER SET utf8mb4
-  COLLATE utf8mb4_0900_ai_ci;
+  COLLATE utf8mb4_general_ci;
 
 CREATE DATABASE IF NOT EXISTS `otm_gym_dev_test`
   CHARACTER SET utf8mb4
-  COLLATE utf8mb4_0900_ai_ci;
+  COLLATE utf8mb4_general_ci;
 ```
 
 Create the test database only when running the integration suite. Do not point database tests at `otm_gym_dev`. `CREATE DATABASE IF NOT EXISTS` does not prove an existing database is empty and does not remove existing tables or data; the guarded integration suite will refuse a populated or unexpected test database.
@@ -85,7 +85,7 @@ Verify that the configured development connection works:
 npm run db:check
 ```
 
-This command authenticates, performs a read-only Staff schema compatibility report, closes its connection, and does not create, alter, or remove tables.
+This command authenticates, reports the database and application-table character set/collation, verifies the ASCII-binary refresh-token columns, performs a read-only Staff schema compatibility report, closes its connection, and does not create, alter, or remove tables.
 
 ## Apply schema and system roles
 
@@ -110,6 +110,8 @@ An existing database that recorded an earlier Staff migration may lack schema fi
 A database that previously applied the five-migration Staff baseline has compatible contact constraints but migration history that no longer matches this consolidated four-migration baseline. Back up required local data, then use the approved coordinated rollback and rebuild procedure before using this migration set. `npm run db:check` reports schema compatibility; it does not reconcile migration history.
 
 A rebuild removes local schema data and migration/seed history. It is not a normal setup step and must not be used as a default troubleshooting action. Never reset a shared, production, or unknown database. Resolve duplicate non-null Staff phone numbers and contact emails before restoring local data.
+
+To convert an existing local development database without rebuilding it, follow [the controlled collation conversion procedure](database-collation-conversion.md). It is a manual, data-preserving procedure; neither migrations nor `db:check` alter an existing database.
 
 ## Provision and manage Admin accounts
 
@@ -173,3 +175,5 @@ The application validates its connection configuration but cannot verify MySQL g
 ## Platform compatibility
 
 The Node.js, Sequelize CLI, and MySQL setup commands, including `npm run test:db`, are intended to work on Linux, macOS, and Windows PowerShell. The database-test command now uses a Node.js launcher to establish `NODE_ENV=test` before configuration loads, so it does not depend on a POSIX shell assignment. This documentation has been verified from Linux only; it does not claim macOS or Windows execution verification.
+
+`utf8mb4_general_ci` avoids the MySQL-8-only `utf8mb4_0900_ai_ci` collation, but it does not establish support for MariaDB or older MySQL releases. MySQL 8.4 remains the verified database engine until another engine and version pass the guarded integration suite.

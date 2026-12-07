@@ -142,6 +142,45 @@ async function assertTestDatabase() {
   assert.equal(rows[0].database_name, testConfig.database);
 }
 
+async function assertTestDatabaseCollation() {
+  const rows = await queryRows(
+    `SELECT DEFAULT_CHARACTER_SET_NAME AS charset, DEFAULT_COLLATION_NAME AS collation
+     FROM information_schema.schemata
+     WHERE schema_name = DATABASE()`
+  );
+
+  assert.deepEqual(rows, [{ charset: 'utf8mb4', collation: 'utf8mb4_general_ci' }]);
+}
+
+async function assertApplicationCollations() {
+  const tables = await queryRows(
+    `SELECT TABLE_NAME AS tableName, TABLE_COLLATION AS collation
+     FROM information_schema.tables
+     WHERE table_schema = DATABASE()
+       AND table_name IN ('roles', 'users', 'staff', 'auth_sessions')
+     ORDER BY table_name`
+  );
+  assert.deepEqual(tables, [
+    { tableName: 'auth_sessions', collation: 'utf8mb4_general_ci' },
+    { tableName: 'roles', collation: 'utf8mb4_general_ci' },
+    { tableName: 'staff', collation: 'utf8mb4_general_ci' },
+    { tableName: 'users', collation: 'utf8mb4_general_ci' }
+  ]);
+
+  const tokenColumns = await queryRows(
+    `SELECT COLUMN_NAME AS columnName, CHARACTER_SET_NAME AS charset, COLLATION_NAME AS collation
+     FROM information_schema.columns
+     WHERE table_schema = DATABASE()
+       AND table_name = 'auth_sessions'
+       AND column_name IN ('token_hash', 'token_family')
+     ORDER BY column_name`
+  );
+  assert.deepEqual(tokenColumns, [
+    { columnName: 'token_family', charset: 'ascii', collation: 'ascii_bin' },
+    { columnName: 'token_hash', charset: 'ascii', collation: 'ascii_bin' }
+  ]);
+}
+
 async function tableNames() {
   const rows = await sequelize.query('SHOW TABLES', {
     type: Sequelize.QueryTypes.SELECT
@@ -364,9 +403,11 @@ async function cleanupTemporaryRecords() {
 
 test('database migrations and constraints', { timeout: 60000 }, async (t) => {
   await sequelize.authenticate();
-  await assertTestDatabase();
 
   try {
+    await assertTestDatabase();
+    await assertTestDatabaseCollation();
+
     await t.test('starts with an empty disposable test database', async () => {
       assert.deepEqual(await tableNames(), []);
     });
@@ -382,6 +423,10 @@ test('database migrations and constraints', { timeout: 60000 }, async (t) => {
         expectedSchemaTables.every((name) => tables.includes(name)),
         true
       );
+    });
+
+    await t.test('uses the project UTF-8 collation while retaining binary token columns', async () => {
+      await assertApplicationCollations();
     });
 
     await t.test('creates all Staff columns with nullable compensation and image fields', async () => {
@@ -1621,6 +1666,7 @@ test('database migrations and constraints', { timeout: 60000 }, async (t) => {
         { systemRoles }
       );
       assert.deepEqual(roles.map((role) => role.name), [...systemRoles].sort());
+      await assertApplicationCollations();
     });
 
     await assertTestDatabase();
