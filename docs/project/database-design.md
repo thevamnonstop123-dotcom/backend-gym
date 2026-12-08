@@ -55,7 +55,7 @@ Sequelize CLI locates migrations and seeders through `.sequelizerc`. It records 
 
 The role seeder adds the four fixed roles only when they are absent. It intentionally refuses rollback because it cannot identify only records it created while preserving foreign-key safety. MySQL DDL may implicitly commit, so a failed migration must be inspected rather than assumed to have rolled back.
 
-Existing databases that applied the previous five-migration Staff baseline require a coordinated rebuild before using this consolidated four-migration baseline, even though their contact constraints are structurally compatible. Existing databases that predate the consolidated Staff schema may also require a rebuild. Resolve duplicate non-null Staff contact values before restoring local data. These are not normal actions for an up-to-date database; see the [database setup guide](../guides/database-setup.md).
+For an existing local database, inspect migration status and back up needed data before any coordinated recovery. Do not rebuild shared, production, or unknown databases; see the [database setup guide](../guides/database-setup.md).
 
 ## Operational boundary
 

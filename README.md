@@ -1,6 +1,6 @@
 # OTM Gym backend
 
-This directory contains the OTM Gym Express API, Sequelize/MySQL schema, application tests, and guarded database integration tests. It implements authentication, fixed-role authorization, Staff Management, and local administrative CLI commands. The React frontend is not included.
+OTM Gym Backend is an Express API using Sequelize 6, MySQL 8.4, and Node.js 24. It includes authentication, fixed-role authorization, Staff Management, 23 migrations, and 23 shared Sequelize models. The React frontend is not included.
 
 ## Prerequisites
 
@@ -33,11 +33,13 @@ Invoke-RestMethod http://localhost:3000/api/health
 
 `npm ci` installs the dependency versions committed in `package-lock.json`. The health endpoint works without `.env` or MySQL when `NODE_ENV` is absent because the application starts in development mode. Configure `.env` before using authentication, database, migration, administrative, or database-test commands. The npm commands below are intended for Linux, macOS, and Windows PowerShell except where a shell limitation is noted.
 
-## Full local development setup
+## First-time local setup
 
-1. Install committed dependencies:
+1. Clone this standalone repository, then install committed dependencies:
 
    ```bash
+   git clone <repository-url> backend-gym
+   cd backend-gym
    npm ci
    ```
 
@@ -55,9 +57,22 @@ Invoke-RestMethod http://localhost:3000/api/health
    if (Test-Path .env) { Write-Host '.env already exists; not overwritten.' } else { Copy-Item .env.example .env }
    ```
 
-3. Configure `.env` before running database commands. Supply the required database settings, JWT secret, token settings, issuer, audience, and other applicable environment variables. See the [database setup guide](docs/guides/database-setup.md) for the complete configuration and safe local MySQL examples.
+3. Create the local development database:
 
-4. Restrict access to `.env` as local security hardening. This is not an application startup requirement:
+   ```sql
+   CREATE DATABASE IF NOT EXISTS `otm_gym_dev`
+     CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
+   ```
+
+4. Configure `.env` before running database commands. Supply the required database settings, JWT secret, token settings, issuer, audience, and applicable CORS settings. See the [database setup guide](docs/guides/database-setup.md) for safe local MySQL account options and troubleshooting.
+
+5. Generate a private JWT signing secret and place it only in `JWT_SECRET` in `.env`:
+
+   ```bash
+   node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
+   ```
+
+6. Restrict access to `.env` as local security hardening. This is not an application startup requirement:
 
    Linux/macOS:
 
@@ -67,9 +82,7 @@ Invoke-RestMethod http://localhost:3000/api/health
 
    Windows: keep the repository in a user-private directory and use appropriate filesystem access permissions. Do not apply broad ACL commands without reviewing their effect on the local account.
 
-5. Create `otm_gym_dev` locally. Create a separate empty test database only when database integration testing is required.
-
-6. Verify configuration and initialize the development database:
+7. Verify configuration and initialize the development database:
 
    ```bash
    npm run db:check
@@ -79,13 +92,13 @@ Invoke-RestMethod http://localhost:3000/api/health
 
    `npm run db:check` only verifies connectivity and inspects the Staff schema. It succeeds for a newly created empty database and reports that migrations are still required. Run migrations before seeding. Use `npm run db:migrate:status` whenever you need to inspect migration state.
 
-7. Create an initial Admin account through the trusted local CLI:
+8. Create an initial Admin account through the trusted local CLI:
 
    ```bash
    npm run admin:create
    ```
 
-8. Start the API and verify it from a second terminal:
+9. Start the API and verify it from a second terminal:
 
    ```bash
    npm run dev
@@ -105,9 +118,19 @@ Invoke-RestMethod http://localhost:3000/api/health
 
 Use the [database setup guide](docs/guides/database-setup.md) for supported passwordless loopback development, migration compatibility, production account separation, and database-test safeguards.
 
+## Test authentication with Postman
+
+Create `POST http://localhost:3000/api/auth/login` with `Content-Type: application/json` and `X-CSRF-Protection: 1`. Use the Admin email and password created by `npm run admin:create`. The JSON body is:
+
+```json
+{ "email": "admin@example.test", "password": "<your-admin-password>" }
+```
+
+The response contains `data.accessToken` and sets an HttpOnly refresh cookie. Use `Authorization: Bearer <access-token>` for `GET /api/auth/me`. Do not put real credentials in Postman collections that you share.
+
 ## Available commands
 
-Run these from `backend/`.
+Run these from the repository root.
 
 | Command | Purpose |
 | --- | --- |
@@ -138,8 +161,8 @@ Run these from `backend/`.
 
 ### Guides
 
-- [Getting started](docs/guides/getting-started.md) — minimal install, startup, and health check.
 - [Database setup](docs/guides/database-setup.md) — MySQL, migrations, seed data, Admin CLI, and safeguards.
+- [Database foundation usage](docs/guides/database-foundation-usage.md) — models, aliases, transactions, and numeric conventions.
 - [Development workflow](docs/guides/development-workflow.md) — contribution workflow, architecture, API conventions, and testing expectations.
 - [Middleware guide](docs/guides/middleware-guide.md) — authentication and authorization usage in routes.
 
