@@ -4,7 +4,7 @@ const db = require('../models');
 const MembershipPlan = db.MembershipPlan;
 
 function hasOwn(obj, key) {
-  return Object.prototype.hasOwnProperty.call(obj, key);
+  return Boolean(obj) && Object.prototype.hasOwnProperty.call(obj, key);
 }
 
 function getAttr(plain, camelKey, snakeKey) {
@@ -14,10 +14,10 @@ function getAttr(plain, camelKey, snakeKey) {
 }
 
 function setModelField(target, modelAttributes, camelKey, snakeKey, value) {
-  if (modelAttributes[camelKey]) {
-    target[camelKey] = value;
-  } else if (modelAttributes[snakeKey]) {
+  if (modelAttributes[snakeKey]) {
     target[snakeKey] = value;
+  } else if (modelAttributes[camelKey]) {
+    target[camelKey] = value;
   } else {
     target[snakeKey] = value;
   }
@@ -48,7 +48,9 @@ function parseFacilities(value) {
 
 function normalizePlan(record) {
   if (!record) return null;
-  const plain = typeof record.toJSON === 'function' ? record.toJSON() : { ...record };
+  const plain = typeof record.get === 'function'
+    ? record.get({ plain: true })
+    : (typeof record.toJSON === 'function' ? record.toJSON() : { ...record });
 
   const resolvedId =
     getAttr(plain, 'planId', 'plan_id') ??
@@ -92,8 +94,9 @@ function normalizePlan(record) {
 }
 
 function getOrderColumn(modelAttributes) {
-  if (modelAttributes.planId) return 'planId';
   if (modelAttributes.plan_id) return 'plan_id';
+  if (modelAttributes.planId) return 'planId';
+  if (modelAttributes.id) return 'id';
   return 'plan_id';
 }
 
@@ -200,7 +203,6 @@ const membershipPlanService = {
     );
     setModelField(data, attrs, 'announced', 'announced', 0);
     setModelField(data, attrs, 'facilities', 'facilities', facilities);
-    setModelField(data, attrs, 'createdAt', 'created_at', new Date());
 
     const created = await MembershipPlan.create(data);
     return normalizePlan(created);
@@ -356,3 +358,5 @@ const membershipPlanService = {
     return { deleted: true, id: resolvedId, plan_id: resolvedId };
   },
 };
+
+module.exports = membershipPlanService;
