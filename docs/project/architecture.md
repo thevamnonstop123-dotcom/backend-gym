@@ -124,7 +124,7 @@ Database transactions cannot make filesystem operations fully atomic. The image 
 
 Runtime code and Sequelize CLI derive their connection settings from the same environment configuration. Constructing the shared Sequelize instance does not connect; `npm run db:check` explicitly authenticates and closes the connection. Schema changes use migrations, never `sequelize.sync()`.
 
-Staff profile images are decoded, normalized to generated WebP files, and kept under the private `backend/uploads/staff` directory. The directory is not mounted as public static content. The database stores a generated relative reference only; authenticated Admin requests retrieve image data through the API. A database transaction cannot make filesystem replacement fully atomic, so the image service favors keeping a possible orphan file over deleting a file that could still be referenced after an uncertain commit outcome.
+Staff profile images are decoded, normalized to generated WebP files, and kept under the private `uploads/staff` directory. The directory is not mounted as public static content. The database stores a generated relative reference only; authenticated Admin requests retrieve image data through the API. A database transaction cannot make filesystem replacement fully atomic, so the image service favors keeping a possible orphan file over deleting a file that could still be referenced after an uncertain commit outcome.
 
 ## Testing boundaries and trade-offs
 

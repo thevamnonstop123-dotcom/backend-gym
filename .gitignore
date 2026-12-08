@@ -1,0 +1,38 @@
+# Dependencies (at any nesting depth)
+node_modules/
+
+# Environment files and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+docsSecure/
+
+# Logs and runtime data
+logs/
+*.log
+npm-debug.log*
+
+# Generated artifacts
+coverage/
+dist/
+build/
+.cache/
+uploads/
+
+# Editor and operating-system files
+.DS_Store
+.idea/
+.vscode/
+
+# Local AI implementation plans
+/docs/superpowers/
+
+# Local security infrastructure
+/.github/
+/hooks/
+/scripts/verify-repository-hygiene.sh
+/scripts/verify-secret-scanning.sh
+/.gitleaks.toml
+/docs/guides/security-controls.md

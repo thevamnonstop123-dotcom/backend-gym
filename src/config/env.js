@@ -131,7 +131,10 @@ function getDatabaseConfig(environment) {
     dialect: 'mysql',
     logging: false,
     dialectOptions: {
-      allowPublicKeyRetrieval: getAllowPublicKeyRetrieval(environment, host)
+      allowPublicKeyRetrieval: getAllowPublicKeyRetrieval(environment, host),
+      supportBigNumbers: true,
+      bigNumberStrings: true,
+      decimalNumbers: false
     }
   });
 }
