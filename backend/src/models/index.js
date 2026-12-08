@@ -49,457 +49,499 @@ const StaffReport = initializeStaffReport(sequelize, DataTypes);
 const Notification = initializeNotification(sequelize, DataTypes);
 const NotificationRecipient = initializeNotificationRecipient(sequelize, DataTypes);
 
+function hasAttr(model, attrName) {
+  return Boolean(
+    model &&
+      model.rawAttributes &&
+      Object.prototype.hasOwnProperty.call(model.rawAttributes, attrName) &&
+      model.rawAttributes[attrName]
+  );
+}
+
+function safeHasMany(source, target, options) {
+  if (!source || !target || !options || !hasAttr(target, options.foreignKey)) {
+    return;
+  }
+  try {
+    source.hasMany(target, options);
+  } catch (err) {
+    console.warn(`[safeHasMany skipped] ${options.as || target.name}:`, err.message);
+  }
+}
+
+function safeHasOne(source, target, options) {
+  if (!source || !target || !options || !hasAttr(target, options.foreignKey)) {
+    return;
+  }
+  try {
+    source.hasOne(target, options);
+  } catch (err) {
+    console.warn(`[safeHasOne skipped] ${options.as || target.name}:`, err.message);
+  }
+}
+
+function safeBelongsTo(source, target, options) {
+  if (!source || !target || !options || !hasAttr(source, options.foreignKey)) {
+    return;
+  }
+  try {
+    source.belongsTo(target, options);
+  } catch (err) {
+    console.warn(`[safeBelongsTo skipped] ${options.as || target.name}:`, err.message);
+  }
+}
+
 // Auth & Staff
-Role.hasMany(User, {
+safeHasMany(Role, User, {
   foreignKey: 'roleId',
   sourceKey: 'roleId',
   as: 'users'
 });
 
-User.belongsTo(Role, {
+safeBelongsTo(User, Role, {
   foreignKey: 'roleId',
   targetKey: 'roleId',
   as: 'role'
 });
 
-User.hasOne(Staff, {
+safeHasOne(User, Staff, {
   foreignKey: 'userId',
   sourceKey: 'userId',
   as: 'staff'
 });
 
-Staff.belongsTo(User, {
+safeBelongsTo(Staff, User, {
   foreignKey: 'userId',
   targetKey: 'userId',
   as: 'user'
 });
 
-User.hasMany(AuthSession, {
+safeHasMany(User, AuthSession, {
   foreignKey: 'userId',
   sourceKey: 'userId',
   as: 'authSessions'
 });
 
-AuthSession.belongsTo(User, {
+safeBelongsTo(AuthSession, User, {
   foreignKey: 'userId',
   targetKey: 'userId',
   as: 'user'
 });
 
-AuthSession.belongsTo(AuthSession, {
+safeBelongsTo(AuthSession, AuthSession, {
   foreignKey: 'replacedBySessionId',
   targetKey: 'sessionId',
   as: 'replacedBySession'
 });
 
 // Trainer & Staff Work Attendance
-Staff.hasOne(Trainer, {
+safeHasOne(Staff, Trainer, {
   foreignKey: 'staffId',
   sourceKey: 'staffId',
   as: 'trainer'
 });
 
-Trainer.belongsTo(Staff, {
+safeBelongsTo(Trainer, Staff, {
   foreignKey: 'staffId',
   targetKey: 'staffId',
   as: 'staff'
 });
 
-Staff.hasMany(StaffWorkAttendance, {
+safeHasMany(Staff, StaffWorkAttendance, {
   foreignKey: 'staffId',
   sourceKey: 'staffId',
   as: 'workAttendances'
 });
 
-StaffWorkAttendance.belongsTo(Staff, {
+safeBelongsTo(StaffWorkAttendance, Staff, {
   foreignKey: 'staffId',
   targetKey: 'staffId',
   as: 'staff'
 });
 
-User.hasMany(StaffWorkAttendance, {
+safeHasMany(User, StaffWorkAttendance, {
   foreignKey: 'recordedBy',
   sourceKey: 'userId',
   as: 'recordedStaffWorkAttendances'
 });
 
-StaffWorkAttendance.belongsTo(User, {
+safeBelongsTo(StaffWorkAttendance, User, {
   foreignKey: 'recordedBy',
   targetKey: 'userId',
   as: 'recordedByUser'
 });
 
 // Members, Plans, Daily Passes, Promotions, Subscriptions & Payments
-Member.hasMany(Subscription, {
+safeHasMany(Member, Subscription, {
   foreignKey: 'memberId',
   sourceKey: 'memberId',
   as: 'subscriptions'
 });
 
-Subscription.belongsTo(Member, {
+safeBelongsTo(Subscription, Member, {
   foreignKey: 'memberId',
   targetKey: 'memberId',
   as: 'member'
 });
 
-MembershipPlan.hasMany(Subscription, {
+safeHasMany(MembershipPlan, Subscription, {
   foreignKey: 'planId',
   sourceKey: 'planId',
   as: 'subscriptions'
 });
 
-Subscription.belongsTo(MembershipPlan, {
+safeBelongsTo(Subscription, MembershipPlan, {
   foreignKey: 'planId',
   targetKey: 'planId',
   as: 'plan'
 });
 
-Promotion.hasMany(Subscription, {
+safeHasMany(Promotion, Subscription, {
   foreignKey: 'promotionId',
   sourceKey: 'promotionId',
   as: 'subscriptions'
 });
 
-Subscription.belongsTo(Promotion, {
+safeBelongsTo(Subscription, Promotion, {
   foreignKey: 'promotionId',
   targetKey: 'promotionId',
   as: 'promotion'
 });
 
-Member.hasMany(Payment, {
+safeHasMany(Member, Payment, {
   foreignKey: 'memberId',
   sourceKey: 'memberId',
   as: 'payments'
 });
 
-Payment.belongsTo(Member, {
+safeBelongsTo(Payment, Member, {
   foreignKey: 'memberId',
   targetKey: 'memberId',
   as: 'member'
 });
 
-Subscription.hasMany(Payment, {
+safeHasMany(Subscription, Payment, {
   foreignKey: 'subscriptionId',
   sourceKey: 'subscriptionId',
   as: 'payments'
 });
 
-Payment.belongsTo(Subscription, {
+safeBelongsTo(Payment, Subscription, {
   foreignKey: 'subscriptionId',
   targetKey: 'subscriptionId',
   as: 'subscription'
 });
 
-DailyPass.hasMany(Payment, {
+safeHasMany(DailyPass, Payment, {
   foreignKey: 'dailyPassId',
   sourceKey: 'dailyPassId',
-  as: 'payments'
+  as: 'dailyPassPayments'
 });
 
-Payment.belongsTo(DailyPass, {
+safeBelongsTo(Payment, DailyPass, {
   foreignKey: 'dailyPassId',
   targetKey: 'dailyPassId',
   as: 'dailyPass'
 });
 
 // Gym Member Attendance, Classes, Bookings & Class Attendance
-Member.hasMany(GymMemberAttendance, {
+safeHasMany(Member, GymMemberAttendance, {
   foreignKey: 'memberId',
   sourceKey: 'memberId',
   as: 'gymAttendances'
 });
 
-GymMemberAttendance.belongsTo(Member, {
+safeBelongsTo(GymMemberAttendance, Member, {
   foreignKey: 'memberId',
   targetKey: 'memberId',
   as: 'member'
 });
 
-User.hasMany(GymMemberAttendance, {
+safeHasMany(User, GymMemberAttendance, {
   foreignKey: 'checkedInBy',
   sourceKey: 'userId',
   as: 'checkedInGymAttendances'
 });
 
-GymMemberAttendance.belongsTo(User, {
+safeBelongsTo(GymMemberAttendance, User, {
   foreignKey: 'checkedInBy',
   targetKey: 'userId',
   as: 'checkedInByUser'
 });
 
-User.hasMany(GymMemberAttendance, {
+safeHasMany(User, GymMemberAttendance, {
   foreignKey: 'checkedOutBy',
   sourceKey: 'userId',
   as: 'checkedOutGymAttendances'
 });
 
-GymMemberAttendance.belongsTo(User, {
+safeBelongsTo(GymMemberAttendance, User, {
   foreignKey: 'checkedOutBy',
   targetKey: 'userId',
   as: 'checkedOutByUser'
 });
 
-Trainer.hasMany(GymClass, {
+safeHasMany(Trainer, GymClass, {
   foreignKey: 'trainerId',
   sourceKey: 'trainerId',
   as: 'classes'
 });
 
-GymClass.belongsTo(Trainer, {
+safeBelongsTo(GymClass, Trainer, {
   foreignKey: 'trainerId',
   targetKey: 'trainerId',
   as: 'trainer'
 });
 
-User.hasMany(GymClass, {
+safeHasMany(User, GymClass, {
   foreignKey: 'createdBy',
   sourceKey: 'userId',
   as: 'createdClasses'
 });
 
-GymClass.belongsTo(User, {
+safeBelongsTo(GymClass, User, {
   foreignKey: 'createdBy',
   targetKey: 'userId',
   as: 'creator'
 });
 
-GymClass.hasMany(ClassBooking, {
+safeHasMany(GymClass, ClassBooking, {
   foreignKey: 'classId',
   sourceKey: 'classId',
   as: 'bookings'
 });
 
-ClassBooking.belongsTo(GymClass, {
+safeBelongsTo(ClassBooking, GymClass, {
   foreignKey: 'classId',
   targetKey: 'classId',
   as: 'gymClass'
 });
 
-Member.hasMany(ClassBooking, {
+safeHasMany(Member, ClassBooking, {
   foreignKey: 'memberId',
   sourceKey: 'memberId',
   as: 'classBookings'
 });
 
-ClassBooking.belongsTo(Member, {
+safeBelongsTo(ClassBooking, Member, {
   foreignKey: 'memberId',
   targetKey: 'memberId',
   as: 'member'
 });
 
-User.hasMany(ClassBooking, {
+safeHasMany(User, ClassBooking, {
   foreignKey: 'bookedBy',
   sourceKey: 'userId',
   as: 'bookedClassBookings'
 });
 
-ClassBooking.belongsTo(User, {
+safeBelongsTo(ClassBooking, User, {
   foreignKey: 'bookedBy',
   targetKey: 'userId',
   as: 'bookedByUser'
 });
 
-User.hasMany(ClassBooking, {
+safeHasMany(User, ClassBooking, {
   foreignKey: 'cancelledBy',
   sourceKey: 'userId',
   as: 'cancelledClassBookings'
 });
 
-ClassBooking.belongsTo(User, {
+safeBelongsTo(ClassBooking, User, {
   foreignKey: 'cancelledBy',
   targetKey: 'userId',
   as: 'cancelledByUser'
 });
 
-GymClass.hasMany(ClassAttendance, {
+safeHasMany(GymClass, ClassAttendance, {
   foreignKey: 'classId',
   sourceKey: 'classId',
   as: 'attendances'
 });
 
-ClassAttendance.belongsTo(GymClass, {
+safeBelongsTo(ClassAttendance, GymClass, {
   foreignKey: 'classId',
   targetKey: 'classId',
   as: 'gymClass'
 });
 
-Member.hasMany(ClassAttendance, {
+safeHasMany(Member, ClassAttendance, {
   foreignKey: 'memberId',
   sourceKey: 'memberId',
   as: 'classAttendances'
 });
 
-ClassAttendance.belongsTo(Member, {
+safeBelongsTo(ClassAttendance, Member, {
   foreignKey: 'memberId',
   targetKey: 'memberId',
   as: 'member'
 });
 
-ClassBooking.hasOne(ClassAttendance, {
+safeHasOne(ClassBooking, ClassAttendance, {
   foreignKey: 'bookingId',
   sourceKey: 'bookingId',
   as: 'attendance'
 });
 
-ClassAttendance.belongsTo(ClassBooking, {
+safeBelongsTo(ClassAttendance, ClassBooking, {
   foreignKey: 'bookingId',
   targetKey: 'bookingId',
   as: 'booking'
 });
 
-User.hasMany(ClassAttendance, {
+safeHasMany(User, ClassAttendance, {
   foreignKey: 'recordedBy',
   sourceKey: 'userId',
   as: 'recordedClassAttendances'
 });
 
-ClassAttendance.belongsTo(User, {
+safeBelongsTo(ClassAttendance, User, {
   foreignKey: 'recordedBy',
   targetKey: 'userId',
   as: 'recordedByUser'
 });
 
 // Expense Categories & Expenses
-ExpenseCategory.hasMany(Expense, {
+safeHasMany(ExpenseCategory, Expense, {
   foreignKey: 'categoryId',
   sourceKey: 'categoryId',
   as: 'expenses'
 });
 
-Expense.belongsTo(ExpenseCategory, {
+safeBelongsTo(Expense, ExpenseCategory, {
   foreignKey: 'categoryId',
   targetKey: 'categoryId',
   as: 'category'
 });
 
-User.hasMany(Expense, {
+safeHasMany(User, Expense, {
   foreignKey: 'recordedBy',
   sourceKey: 'userId',
   as: 'recordedExpenses'
 });
 
-Expense.belongsTo(User, {
+safeBelongsTo(Expense, User, {
   foreignKey: 'recordedBy',
   targetKey: 'userId',
   as: 'recordedByUser'
 });
 
 // Staff Reports, Notifications & Notification Recipients
-User.hasMany(StaffReport, {
+safeHasMany(User, StaffReport, {
   foreignKey: 'submittedByUserId',
   sourceKey: 'userId',
   as: 'submittedReports'
 });
 
-StaffReport.belongsTo(User, {
+safeBelongsTo(StaffReport, User, {
   foreignKey: 'submittedByUserId',
   targetKey: 'userId',
   as: 'submittedByUser'
 });
 
-GymClass.hasMany(StaffReport, {
+safeHasMany(GymClass, StaffReport, {
   foreignKey: 'relatedClassId',
   sourceKey: 'classId',
   as: 'reports'
 });
 
-StaffReport.belongsTo(GymClass, {
+safeBelongsTo(StaffReport, GymClass, {
   foreignKey: 'relatedClassId',
   targetKey: 'classId',
   as: 'relatedClass'
 });
 
-User.hasMany(StaffReport, {
+safeHasMany(User, StaffReport, {
   foreignKey: 'reviewedByUserId',
   sourceKey: 'userId',
   as: 'reviewedReports'
 });
 
-StaffReport.belongsTo(User, {
+safeBelongsTo(StaffReport, User, {
   foreignKey: 'reviewedByUserId',
   targetKey: 'userId',
   as: 'reviewedByUser'
 });
 
-User.hasMany(Notification, {
+safeHasMany(User, Notification, {
   foreignKey: 'createdByUserId',
   sourceKey: 'userId',
   as: 'createdNotifications'
 });
 
-Notification.belongsTo(User, {
+safeBelongsTo(Notification, User, {
   foreignKey: 'createdByUserId',
   targetKey: 'userId',
   as: 'creator'
 });
 
-Member.hasMany(Notification, {
+safeHasMany(Member, Notification, {
   foreignKey: 'memberId',
   sourceKey: 'memberId',
   as: 'notifications'
 });
 
-Notification.belongsTo(Member, {
+safeBelongsTo(Notification, Member, {
   foreignKey: 'memberId',
   targetKey: 'memberId',
   as: 'member'
 });
 
-Subscription.hasMany(Notification, {
+safeHasMany(Subscription, Notification, {
   foreignKey: 'subscriptionId',
   sourceKey: 'subscriptionId',
   as: 'notifications'
 });
 
-Notification.belongsTo(Subscription, {
+safeBelongsTo(Notification, Subscription, {
   foreignKey: 'subscriptionId',
   targetKey: 'subscriptionId',
   as: 'subscription'
 });
 
-StaffReport.hasMany(Notification, {
+safeHasMany(StaffReport, Notification, {
   foreignKey: 'reportId',
   sourceKey: 'reportId',
   as: 'notifications'
 });
 
-Notification.belongsTo(StaffReport, {
+safeBelongsTo(Notification, StaffReport, {
   foreignKey: 'reportId',
   targetKey: 'reportId',
   as: 'report'
 });
 
-GymClass.hasMany(Notification, {
+safeHasMany(GymClass, Notification, {
   foreignKey: 'relatedClassId',
   sourceKey: 'classId',
   as: 'notifications'
 });
 
-Notification.belongsTo(GymClass, {
+safeBelongsTo(Notification, GymClass, {
   foreignKey: 'relatedClassId',
   targetKey: 'classId',
   as: 'relatedClass'
 });
 
-Notification.hasMany(NotificationRecipient, {
+safeHasMany(Notification, NotificationRecipient, {
   foreignKey: 'notificationId',
   sourceKey: 'notificationId',
   as: 'recipients'
 });
 
-NotificationRecipient.belongsTo(Notification, {
+safeBelongsTo(NotificationRecipient, Notification, {
   foreignKey: 'notificationId',
   targetKey: 'notificationId',
   as: 'notification'
 });
 
-User.hasMany(NotificationRecipient, {
+safeHasMany(User, NotificationRecipient, {
   foreignKey: 'recipientUserId',
   sourceKey: 'userId',
   as: 'receivedNotifications'
 });
 
-NotificationRecipient.belongsTo(User, {
+safeBelongsTo(NotificationRecipient, User, {
   foreignKey: 'recipientUserId',
   targetKey: 'userId',
   as: 'recipientUser'

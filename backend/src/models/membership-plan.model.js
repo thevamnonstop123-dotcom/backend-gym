@@ -1,15 +1,14 @@
 'use strict';
 
-module.exports = function initializeMembershipPlan(sequelize, DataTypes) {
-  return sequelize.define(
+module.exports = (sequelize, DataTypes) => {
+  const MembershipPlan = sequelize.define(
     'MembershipPlan',
     {
       planId: {
         type: DataTypes.BIGINT.UNSIGNED,
-        field: 'plan_id',
-        allowNull: false,
         autoIncrement: true,
-        primaryKey: true
+        primaryKey: true,
+        field: 'plan_id'
       },
       name: {
         type: DataTypes.STRING(100),
@@ -19,24 +18,28 @@ module.exports = function initializeMembershipPlan(sequelize, DataTypes) {
         type: DataTypes.STRING(50),
         allowNull: true
       },
-      durationMonths: {
+      duration: {
         type: DataTypes.INTEGER.UNSIGNED,
-        field: 'duration_months',
-        allowNull: false
+        allowNull: false,
+        defaultValue: 1,
+        field: 'duration_months'
       },
       price: {
         type: DataTypes.DECIMAL(12, 2),
-        allowNull: false
+        allowNull: false,
+        defaultValue: 0
       },
       registrationFee: {
         type: DataTypes.DECIMAL(12, 2),
-        field: 'registration_fee',
         allowNull: false,
-        defaultValue: 0.0
+        defaultValue: 0,
+        field: 'registration_fee'
       },
-      facilities: {
+      benefits: {
         type: DataTypes.JSON,
-        allowNull: true
+        allowNull: true,
+        defaultValue: [],
+        field: 'facilities'
       },
       currency: {
         type: DataTypes.STRING(10),
@@ -45,18 +48,23 @@ module.exports = function initializeMembershipPlan(sequelize, DataTypes) {
       },
       stripePriceId: {
         type: DataTypes.STRING(100),
-        field: 'stripe_price_id',
-        allowNull: true
+        allowNull: true,
+        field: 'stripe_price_id'
       },
       status: {
         type: DataTypes.ENUM('active', 'inactive'),
         allowNull: false,
         defaultValue: 'active'
       },
+      announced: {
+        type: DataTypes.BOOLEAN,
+        allowNull: false,
+        defaultValue: false
+      },
       createdAt: {
         type: DataTypes.DATE,
-        field: 'created_at',
-        allowNull: true
+        allowNull: true,
+        field: 'created_at'
       }
     },
     {
@@ -64,4 +72,6 @@ module.exports = function initializeMembershipPlan(sequelize, DataTypes) {
       timestamps: false
     }
   );
+
+  return MembershipPlan;
 };

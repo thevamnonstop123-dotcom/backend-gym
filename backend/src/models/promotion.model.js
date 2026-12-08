@@ -1,55 +1,82 @@
 'use strict';
 
-module.exports = function initializePromotion(sequelize, DataTypes) {
+module.exports = function initializePayment(sequelize, DataTypes) {
   return sequelize.define(
-    'Promotion',
+    'Payment',
     {
-      promotionId: {
+      paymentId: {
         type: DataTypes.BIGINT.UNSIGNED,
-        field: 'promotion_id',
+        field: 'payment_id',
         allowNull: false,
         autoIncrement: true,
         primaryKey: true
       },
-      code: {
+      receiptNo: {
         type: DataTypes.STRING(50),
+        field: 'receipt_no',
         allowNull: false,
         unique: true
       },
-      title: {
-        type: DataTypes.STRING(120),
+      paymentType: {
+        type: DataTypes.ENUM('membership', 'registration', 'daily'),
+        field: 'payment_type',
         allowNull: false
       },
-      startDate: {
-        type: DataTypes.DATEONLY,
-        field: 'start_date',
+      memberId: {
+        type: DataTypes.BIGINT.UNSIGNED,
+        field: 'member_id',
         allowNull: true
       },
-      endDate: {
-        type: DataTypes.DATEONLY,
-        field: 'end_date',
+      subscriptionId: {
+        type: DataTypes.BIGINT.UNSIGNED,
+        field: 'subscription_id',
         allowNull: true
       },
-      maxUses: {
-        type: DataTypes.INTEGER.UNSIGNED,
-        field: 'max_uses',
+      dailyPassId: {
+        type: DataTypes.BIGINT.UNSIGNED,
+        field: 'daily_pass_id',
         allowNull: true
       },
-      usedCount: {
-        type: DataTypes.INTEGER.UNSIGNED,
-        field: 'used_count',
+      paymentMethod: {
+        type: DataTypes.STRING(40),
+        field: 'payment_method',
+        allowNull: false
+      },
+      amount: {
+        type: DataTypes.DECIMAL(12, 2),
+        allowNull: false
+      },
+      currency: {
+        type: DataTypes.STRING(10),
+        allowNull: false,
+        defaultValue: 'MMK'
+      },
+      referenceId: {
+        type: DataTypes.STRING(120),
+        field: 'reference_id',
+        allowNull: true
+      },
+      receiptPrinted: {
+        type: DataTypes.TINYINT(1),
+        field: 'receipt_printed',
         allowNull: false,
         defaultValue: 0
       },
-      planBenefits: {
-        type: DataTypes.JSON,
-        field: 'plan_benefits',
+      printCount: {
+        type: DataTypes.INTEGER.UNSIGNED,
+        field: 'print_count',
+        allowNull: false,
+        defaultValue: 0
+      },
+      paidAt: {
+        type: DataTypes.DATE,
+        field: 'paid_at',
         allowNull: true
       },
       status: {
-        type: DataTypes.ENUM('active', 'inactive', 'expired'),
+        type: DataTypes.ENUM('pending', 'paid', 'failed', 'refunded'),
         allowNull: false,
-        defaultValue: 'active'
+        defaultValue: 'pending'
       },
       createdAt: {
         type: DataTypes.DATE,
@@ -58,7 +85,7 @@ module.exports = function initializePromotion(sequelize, DataTypes) {
       }
     },
     {
-      tableName: 'promotions',
+      tableName: 'payments',
       timestamps: false
     }
   );

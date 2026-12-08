@@ -1,15 +1,14 @@
 'use strict';
 
-module.exports = function initializeDailyPass(sequelize, DataTypes) {
-  return sequelize.define(
+module.exports = (sequelize, DataTypes) => {
+  const DailyPass = sequelize.define(
     'DailyPass',
     {
       dailyPassId: {
         type: DataTypes.BIGINT.UNSIGNED,
-        field: 'daily_pass_id',
-        allowNull: false,
         autoIncrement: true,
-        primaryKey: true
+        primaryKey: true,
+        field: 'daily_pass_id'
       },
       tier: {
         type: DataTypes.ENUM('express', 'standard', 'premium'),
@@ -18,7 +17,8 @@ module.exports = function initializeDailyPass(sequelize, DataTypes) {
       },
       price: {
         type: DataTypes.DECIMAL(12, 2),
-        allowNull: false
+        allowNull: false,
+        defaultValue: 0
       },
       facilities: {
         type: DataTypes.JSON,
@@ -29,10 +29,15 @@ module.exports = function initializeDailyPass(sequelize, DataTypes) {
         allowNull: false,
         defaultValue: 'active'
       },
+      announced: {
+        type: DataTypes.BOOLEAN,
+        allowNull: false,
+        defaultValue: false
+      },
       createdAt: {
         type: DataTypes.DATE,
-        field: 'created_at',
-        allowNull: true
+        allowNull: true,
+        field: 'created_at'
       }
     },
     {
@@ -40,4 +45,6 @@ module.exports = function initializeDailyPass(sequelize, DataTypes) {
       timestamps: false
     }
   );
+
+  return DailyPass;
 };
