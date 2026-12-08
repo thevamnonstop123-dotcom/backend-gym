@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# OTM Gym repository secret-scanning pre-commit hook.
+#
+# Installation is manual and documented in docs/guides/security-controls.md.
+# This file is version controlled; it does not change core.hooksPath by itself.
+# If your repository already uses a pre-commit hook, call this script from it
+# rather than replacing that hook.
+
+set -euo pipefail
+
+minimum_version="8.30.1"
+
+fail() {
+  printf 'pre-commit: %s\n' "$1" >&2
+  exit 1
+}
+
+if ! command -v gitleaks >/dev/null 2>&1; then
+  fail "gitleaks is not installed or is not on PATH. Install Gitleaks ${minimum_version} or newer (see docs/guides/security-controls.md)."
+fi
+
+version="$(gitleaks version 2>/dev/null | sed -E 's/^v//' | head -n 1)"
+if [ -z "$version" ] || ! printf '%s\n%s\n' "$minimum_version" "$version" | sort -V -C 2>/dev/null; then
+  fail "Gitleaks ${minimum_version} or newer is required (detected: ${version:-unknown})."
+fi
+
+repo_root="$(git rev-parse --show-toplevel 2>/dev/null)" || fail "Unable to determine the repository root."
+script_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+config="$repo_root/.gitleaks.toml"
+if [ ! -f "$config" ]; then
+  fail "Missing repository secret-scanning configuration: $config"
+fi
+
+cd "$repo_root"
+
+if ! "$script_root/scripts/verify-repository-hygiene.sh" "$repo_root"; then
+  fail "repository hygiene validation failed. Remove prohibited paths from the index without deleting local files, then re-stage the intended changes."
+fi
+
+# Findings are redacted by Gitleaks. The raw output is intentionally discarded:
+# developers get a blocking result and remediation steps without any scanner
+# output that could contain credential material.
+scan_output="$(mktemp)"
+trap 'rm -f "$scan_output"' EXIT
+set +e
+gitleaks git --staged \
+  --config "$config" \
+  --redact \
+  --no-banner \
+  --no-color \
+  >"$scan_output" 2>&1
+status=$?
+set -e
+
+if [ "$status" -eq 0 ]; then
+  exit 0
+fi
+
+if grep -Eq '(^|[[:space:]])(FTL|ERR)([[:space:]]|$)|unable to load gitleaks config|unknown flag' "$scan_output"; then
+  fail "gitleaks scan failed with exit code ${status} (commit blocked). Check the Gitleaks configuration and installation, then retry. Inspect safely with: gitleaks git --staged --redact -v"
+fi
+
+if [ "$status" -eq 1 ]; then
+  fail "potential secret detected in staged changes (commit blocked). Review 'git diff --cached', remove the credential, replace it with a documented placeholder, and re-stage. If the value was ever real, rotate it before retrying. Inspect safely with: gitleaks git --staged --redact -v"
+fi
+
+fail "gitleaks scan failed with exit code ${status} (commit blocked). Check the Gitleaks configuration and installation, then retry. Inspect safely with: gitleaks git --staged --redact -v"
