@@ -4,14 +4,14 @@ module.exports = function initializeAuthSession(sequelize, DataTypes) {
   return sequelize.define(
     'AuthSession',
     {
-      sessionId: {
+      session_id: {
         type: DataTypes.BIGINT.UNSIGNED,
         field: 'session_id',
         allowNull: false,
         autoIncrement: true,
         primaryKey: true
       },
-      userId: {
+      user_id: {
         type: DataTypes.INTEGER.UNSIGNED,
         field: 'user_id',
         allowNull: false,
@@ -22,28 +22,28 @@ module.exports = function initializeAuthSession(sequelize, DataTypes) {
         onDelete: 'RESTRICT',
         onUpdate: 'RESTRICT'
       },
-      tokenHash: {
+      token_hash: {
         type: DataTypes.CHAR(64),
         field: 'token_hash',
         allowNull: false,
         unique: 'auth_sessions_token_hash_unique'
       },
-      tokenFamily: {
+      token_family: {
         type: DataTypes.CHAR(36),
         field: 'token_family',
         allowNull: false
       },
-      expiresAt: {
+      expires_at: {
         type: DataTypes.DATE(3),
         field: 'expires_at',
         allowNull: false
       },
-      revokedAt: {
+      revoked_at: {
         type: DataTypes.DATE(3),
         field: 'revoked_at',
         allowNull: true
       },
-      replacedBySessionId: {
+      replaced_by_session_id: {
         type: DataTypes.BIGINT.UNSIGNED,
         field: 'replaced_by_session_id',
         allowNull: true,
@@ -54,7 +54,7 @@ module.exports = function initializeAuthSession(sequelize, DataTypes) {
         onDelete: 'SET NULL',
         onUpdate: 'RESTRICT'
       },
-      createdAt: {
+      created_at: {
         type: DataTypes.DATE(3),
         field: 'created_at',
         allowNull: false,
@@ -66,7 +66,7 @@ module.exports = function initializeAuthSession(sequelize, DataTypes) {
       timestamps: false,
       defaultScope: {
         attributes: {
-          exclude: ['tokenHash']
+          exclude: ['token_hash']
         }
       },
       scopes: {

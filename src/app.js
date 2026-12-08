@@ -9,6 +9,11 @@ const healthRoutes = require('./routes/health.routes');
 const roleRoutes = require('./routes/role.routes');
 const staffRoutes = require('./routes/staff.routes');
 const userRoutes = require('./routes/user.routes');
+
+//Plan routes
+const membershipPlanRoutes = require('./routes/membershipPlan.routes');
+const dailyPassPlanRoutes = require('./routes/dailyPassPlan.routes');
+
 const notFound = require('./middleware/error/not-found');
 const errorHandler = require('./middleware/error/error-handler');
 
@@ -31,6 +36,10 @@ function createApp({
   app.use('/api/roles', roleRoutes);
   app.use('/api/staff', staffRoutes);
   app.use('/api/users', userRoutes);
+
+  app.use('/api/membership-plans', membershipPlanRoutes);
+  app.use('/api/daily-pass-plans', dailyPassPlanRoutes);
+
   app.use('/api', notFound);
   app.use(errorHandler);
 

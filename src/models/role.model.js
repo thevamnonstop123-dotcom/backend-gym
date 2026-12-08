@@ -4,7 +4,7 @@ module.exports = function initializeRole(sequelize, DataTypes) {
   return sequelize.define(
     'Role',
     {
-      roleId: {
+      role_id: {
         type: DataTypes.INTEGER.UNSIGNED,
         field: 'role_id',
         allowNull: false,

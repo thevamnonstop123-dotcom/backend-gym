@@ -6,7 +6,7 @@ const sequelize = require('../config/database');
 const initializeRole = require('./role.model');
 const initializeUser = require('./user.model');
 const initializeStaff = require('./staff.model');
-const initializeAuthSession = require('./authSession.model');
+const initializeAuthSession = require('./auth-session.model');
 const initializeTrainer = require('./trainer.model');
 const initializeMember = require('./member.model');
 const initializeGuest = require('./guest.model');
@@ -53,448 +53,448 @@ const NotificationRecipient = initializeNotificationRecipient(sequelize, DataTyp
 
 // Role <-> User
 Role.hasMany(User, {
-  foreignKey: 'roleId',
-  sourceKey: 'roleId',
+  foreignKey: 'role_id',
+  sourceKey: 'role_id',
   as: 'users',
 });
 User.belongsTo(Role, {
-  foreignKey: 'roleId',
-  targetKey: 'roleId',
+  foreignKey: 'role_id',
+  targetKey: 'role_id',
   as: 'role',
 });
 
 // User <-> AuthSession (self-referencing replacedBySession)
 User.hasMany(AuthSession, {
-  foreignKey: 'userId',
-  sourceKey: 'userId',
+  foreignKey: 'user_id',
+  sourceKey: 'user_id',
   as: 'authSessions',
 });
 AuthSession.belongsTo(User, {
-  foreignKey: 'userId',
-  targetKey: 'userId',
+  foreignKey: 'user_id',
+  targetKey: 'user_id',
   as: 'user',
 });
 AuthSession.belongsTo(AuthSession, {
-  foreignKey: 'replacedBySessionId',
-  targetKey: 'sessionId',
+  foreignKey: 'replaced_by_session_id',
+  targetKey: 'session_id',
   as: 'replacedBySession',
 });
 
 // User <-> Staff <-> Trainer
 User.hasOne(Staff, {
-  foreignKey: 'userId',
-  sourceKey: 'userId',
+  foreignKey: 'user_id',
+  sourceKey: 'user_id',
   as: 'staff',
 });
 Staff.belongsTo(User, {
-  foreignKey: 'userId',
-  targetKey: 'userId',
+  foreignKey: 'user_id',
+  targetKey: 'user_id',
   as: 'user',
 });
 
 Staff.hasOne(Trainer, {
-  foreignKey: 'staffId',
-  sourceKey: 'staffId',
+  foreignKey: 'staff_id',
+  sourceKey: 'staff_id',
   as: 'trainer',
 });
 Trainer.belongsTo(Staff, {
-  foreignKey: 'staffId',
-  targetKey: 'staffId',
+  foreignKey: 'staff_id',
+  targetKey: 'staff_id',
   as: 'staff',
 });
 
 // Member & MembershipPlan & Promotion <-> Subscription
 Member.hasMany(Subscription, {
-  foreignKey: 'memberId',
-  sourceKey: 'memberId',
+  foreignKey: 'member_id',
+  sourceKey: 'member_id',
   as: 'subscriptions',
 });
 Subscription.belongsTo(Member, {
-  foreignKey: 'memberId',
-  targetKey: 'memberId',
+  foreignKey: 'member_id',
+  targetKey: 'member_id',
   as: 'member',
 });
 
 MembershipPlan.hasMany(Subscription, {
-  foreignKey: 'planId',
-  sourceKey: 'planId',
+  foreignKey: 'plan_id',
+  sourceKey: 'plan_id',
   as: 'subscriptions',
 });
 Subscription.belongsTo(MembershipPlan, {
-  foreignKey: 'planId',
-  targetKey: 'planId',
+  foreignKey: 'plan_id',
+  targetKey: 'plan_id',
   as: 'plan',
 });
 
 Promotion.hasMany(Subscription, {
-  foreignKey: 'promotionId',
-  sourceKey: 'promotionId',
+  foreignKey: 'promotion_id',
+  sourceKey: 'promotion_id',
   as: 'subscriptions',
 });
 Subscription.belongsTo(Promotion, {
-  foreignKey: 'promotionId',
-  targetKey: 'promotionId',
+  foreignKey: 'promotion_id',
+  targetKey: 'promotion_id',
   as: 'promotion',
 });
 
 // Payment associations (Member, Guest, Subscription, DailyPass)
 Member.hasMany(Payment, {
-  foreignKey: 'memberId',
-  sourceKey: 'memberId',
+  foreignKey: 'member_id',
+  sourceKey: 'member_id',
   as: 'payments',
 });
 Payment.belongsTo(Member, {
-  foreignKey: 'memberId',
-  targetKey: 'memberId',
+  foreignKey: 'member_id',
+  targetKey: 'member_id',
   as: 'member',
 });
 
 Guest.hasMany(Payment, {
-  foreignKey: 'guestId',
-  sourceKey: 'guestId',
+  foreignKey: 'guest_id',
+  sourceKey: 'guest_id',
   as: 'payments',
 });
 Payment.belongsTo(Guest, {
-  foreignKey: 'guestId',
-  targetKey: 'guestId',
+  foreignKey: 'guest_id',
+  targetKey: 'guest_id',
   as: 'guest',
 });
 
 Subscription.hasMany(Payment, {
-  foreignKey: 'subscriptionId',
-  sourceKey: 'subscriptionId',
+  foreignKey: 'subscription_id',
+  sourceKey: 'subscription_id',
   as: 'payments',
 });
 Payment.belongsTo(Subscription, {
-  foreignKey: 'subscriptionId',
-  targetKey: 'subscriptionId',
+  foreignKey: 'subscription_id',
+  targetKey: 'subscription_id',
   as: 'subscription',
 });
 
 DailyPass.hasMany(Payment, {
-  foreignKey: 'dailyPassId',
-  sourceKey: 'dailyPassId',
+  foreignKey: 'daily_pass_id',
+  sourceKey: 'daily_pass_id',
   as: 'payments',
 });
 Payment.belongsTo(DailyPass, {
-  foreignKey: 'dailyPassId',
-  targetKey: 'dailyPassId',
+  foreignKey: 'daily_pass_id',
+  targetKey: 'daily_pass_id',
   as: 'dailyPass',
 });
 
 // Trainer & User <-> GymClass
 Trainer.hasMany(GymClass, {
-  foreignKey: 'trainerId',
-  sourceKey: 'trainerId',
+  foreignKey: 'trainer_id',
+  sourceKey: 'trainer_id',
   as: 'classes',
 });
 GymClass.belongsTo(Trainer, {
-  foreignKey: 'trainerId',
-  targetKey: 'trainerId',
+  foreignKey: 'trainer_id',
+  targetKey: 'trainer_id',
   as: 'trainer',
 });
 
 User.hasMany(GymClass, {
-  foreignKey: 'createdBy',
-  sourceKey: 'userId',
+  foreignKey: 'created_by',
+  sourceKey: 'user_id',
   as: 'createdClasses',
 });
 GymClass.belongsTo(User, {
-  foreignKey: 'createdBy',
-  targetKey: 'userId',
+  foreignKey: 'created_by',
+  targetKey: 'user_id',
   as: 'creator',
 });
 
 // GymClass, Member, User <-> ClassBooking
 GymClass.hasMany(ClassBooking, {
-  foreignKey: 'classId',
-  sourceKey: 'classId',
+  foreignKey: 'class_id',
+  sourceKey: 'class_id',
   as: 'bookings',
 });
 ClassBooking.belongsTo(GymClass, {
-  foreignKey: 'classId',
-  targetKey: 'classId',
+  foreignKey: 'class_id',
+  targetKey: 'class_id',
   as: 'gymClass',
 });
 
 Member.hasMany(ClassBooking, {
-  foreignKey: 'memberId',
-  sourceKey: 'memberId',
+  foreignKey: 'member_id',
+  sourceKey: 'member_id',
   as: 'classBookings',
 });
 ClassBooking.belongsTo(Member, {
-  foreignKey: 'memberId',
-  targetKey: 'memberId',
+  foreignKey: 'member_id',
+  targetKey: 'member_id',
   as: 'member',
 });
 
 User.hasMany(ClassBooking, {
-  foreignKey: 'bookedBy',
-  sourceKey: 'userId',
+  foreignKey: 'booked_by',
+  sourceKey: 'user_id',
   as: 'bookedClassBookings',
 });
 ClassBooking.belongsTo(User, {
-  foreignKey: 'bookedBy',
-  targetKey: 'userId',
+  foreignKey: 'booked_by',
+  targetKey: 'user_id',
   as: 'bookedByUser',
 });
 
 User.hasMany(ClassBooking, {
-  foreignKey: 'cancelledBy',
-  sourceKey: 'userId',
+  foreignKey: 'cancelled_by',
+  sourceKey: 'user_id',
   as: 'cancelledClassBookings',
 });
 ClassBooking.belongsTo(User, {
-  foreignKey: 'cancelledBy',
-  targetKey: 'userId',
+  foreignKey: 'cancelled_by',
+  targetKey: 'user_id',
   as: 'cancelledByUser',
 });
 
 // GymClass, Member, Guest, ClassBooking, User <-> ClassAttendance
 GymClass.hasMany(ClassAttendance, {
-  foreignKey: 'classId',
-  sourceKey: 'classId',
+  foreignKey: 'class_id',
+  sourceKey: 'class_id',
   as: 'classAttendances',
 });
 ClassAttendance.belongsTo(GymClass, {
-  foreignKey: 'classId',
-  targetKey: 'classId',
+  foreignKey: 'class_id',
+  targetKey: 'class_id',
   as: 'gymClass',
 });
 
 Member.hasMany(ClassAttendance, {
-  foreignKey: 'memberId',
-  sourceKey: 'memberId',
+  foreignKey: 'member_id',
+  sourceKey: 'member_id',
   as: 'classAttendances',
 });
 ClassAttendance.belongsTo(Member, {
-  foreignKey: 'memberId',
-  targetKey: 'memberId',
+  foreignKey: 'member_id',
+  targetKey: 'member_id',
   as: 'member',
 });
 
 Guest.hasMany(ClassAttendance, {
-  foreignKey: 'guestId',
-  sourceKey: 'guestId',
+  foreignKey: 'guest_id',
+  sourceKey: 'guest_id',
   as: 'classAttendances',
 });
 ClassAttendance.belongsTo(Guest, {
-  foreignKey: 'guestId',
-  targetKey: 'guestId',
+  foreignKey: 'guest_id',
+  targetKey: 'guest_id',
   as: 'guest',
 });
 
 ClassBooking.hasOne(ClassAttendance, {
-  foreignKey: 'bookingId',
-  sourceKey: 'bookingId',
+  foreignKey: 'booking_id',
+  sourceKey: 'booking_id',
   as: 'attendance',
 });
 ClassAttendance.belongsTo(ClassBooking, {
-  foreignKey: 'bookingId',
-  targetKey: 'bookingId',
+  foreignKey: 'booking_id',
+  targetKey: 'booking_id',
   as: 'booking',
 });
 
 User.hasMany(ClassAttendance, {
-  foreignKey: 'recordedBy',
-  sourceKey: 'userId',
+  foreignKey: 'recorded_by',
+  sourceKey: 'user_id',
   as: 'recordedClassAttendances',
 });
 ClassAttendance.belongsTo(User, {
-  foreignKey: 'recordedBy',
-  targetKey: 'userId',
+  foreignKey: 'recorded_by',
+  targetKey: 'user_id',
   as: 'recordedByUser',
 });
 
 // Member & User <-> GymMemberAttendance
 Member.hasMany(GymMemberAttendance, {
-  foreignKey: 'memberId',
-  sourceKey: 'memberId',
+  foreignKey: 'member_id',
+  sourceKey: 'member_id',
   as: 'gymAttendances',
 });
 GymMemberAttendance.belongsTo(Member, {
-  foreignKey: 'memberId',
-  targetKey: 'memberId',
+  foreignKey: 'member_id',
+  targetKey: 'member_id',
   as: 'member',
 });
 
 User.hasMany(GymMemberAttendance, {
-  foreignKey: 'checkedInBy',
-  sourceKey: 'userId',
+  foreignKey: 'checked_in_by',
+  sourceKey: 'user_id',
   as: 'checkedInGymMembers',
 });
 GymMemberAttendance.belongsTo(User, {
-  foreignKey: 'checkedInBy',
-  targetKey: 'userId',
+  foreignKey: 'checked_in_by',
+  targetKey: 'user_id',
   as: 'checkedInByUser',
 });
 
 User.hasMany(GymMemberAttendance, {
-  foreignKey: 'checkedOutBy',
-  sourceKey: 'userId',
+  foreignKey: 'checked_out_by',
+  sourceKey: 'user_id',
   as: 'checkedOutGymMembers',
 });
 GymMemberAttendance.belongsTo(User, {
-  foreignKey: 'checkedOutBy',
-  targetKey: 'userId',
+  foreignKey: 'checked_out_by',
+  targetKey: 'user_id',
   as: 'checkedOutByUser',
 });
 
 // Staff & User <-> StaffWorkAttendance
 Staff.hasMany(StaffWorkAttendance, {
-  foreignKey: 'staffId',
-  sourceKey: 'staffId',
+  foreignKey: 'staff_id',
+  sourceKey: 'staff_id',
   as: 'workAttendances',
 });
 StaffWorkAttendance.belongsTo(Staff, {
-  foreignKey: 'staffId',
-  targetKey: 'staffId',
+  foreignKey: 'staff_id',
+  targetKey: 'staff_id',
   as: 'staff',
 });
 
 User.hasMany(StaffWorkAttendance, {
-  foreignKey: 'recordedBy',
-  sourceKey: 'userId',
+  foreignKey: 'recorded_by',
+  sourceKey: 'user_id',
   as: 'recordedStaffAttendances',
 });
 StaffWorkAttendance.belongsTo(User, {
-  foreignKey: 'recordedBy',
-  targetKey: 'userId',
+  foreignKey: 'recorded_by',
+  targetKey: 'user_id',
   as: 'recordedByUser',
 });
 
 // ExpenseCategory & User <-> Expense
 ExpenseCategory.hasMany(Expense, {
-  foreignKey: 'categoryId',
-  sourceKey: 'categoryId',
+  foreignKey: 'category_id',
+  sourceKey: 'category_id',
   as: 'expenses',
 });
 Expense.belongsTo(ExpenseCategory, {
-  foreignKey: 'categoryId',
-  targetKey: 'categoryId',
+  foreignKey: 'category_id',
+  targetKey: 'category_id',
   as: 'category',
 });
 
 User.hasMany(Expense, {
-  foreignKey: 'recordedBy',
-  sourceKey: 'userId',
+  foreignKey: 'recorded_by',
+  sourceKey: 'user_id',
   as: 'recordedExpenses',
 });
 Expense.belongsTo(User, {
-  foreignKey: 'recordedBy',
-  targetKey: 'userId',
+  foreignKey: 'recorded_by',
+  targetKey: 'user_id',
   as: 'recordedByUser',
 });
 
 // User & GymClass <-> StaffReport
 User.hasMany(StaffReport, {
-  foreignKey: 'submittedByUserId',
-  sourceKey: 'userId',
+  foreignKey: 'submitted_by_user_id',
+  sourceKey: 'user_id',
   as: 'submittedReports',
 });
 StaffReport.belongsTo(User, {
-  foreignKey: 'submittedByUserId',
-  targetKey: 'userId',
+  foreignKey: 'submitted_by_user_id',
+  targetKey: 'user_id',
   as: 'submittedByUser',
 });
 
 User.hasMany(StaffReport, {
-  foreignKey: 'reviewedByUserId',
-  sourceKey: 'userId',
+  foreignKey: 'reviewed_by_user_id',
+  sourceKey: 'user_id',
   as: 'reviewedReports',
 });
 StaffReport.belongsTo(User, {
-  foreignKey: 'reviewedByUserId',
-  targetKey: 'userId',
+  foreignKey: 'reviewed_by_user_id',
+  targetKey: 'user_id',
   as: 'reviewedByUser',
 });
 
 GymClass.hasMany(StaffReport, {
-  foreignKey: 'relatedClassId',
-  sourceKey: 'classId',
+  foreignKey: 'related_class_id',
+  sourceKey: 'class_id',
   as: 'reports',
 });
 StaffReport.belongsTo(GymClass, {
-  foreignKey: 'relatedClassId',
-  targetKey: 'classId',
+  foreignKey: 'related_class_id',
+  targetKey: 'class_id',
   as: 'relatedClass',
 });
 
 // Notification & NotificationRecipient associations
 User.hasMany(Notification, {
-  foreignKey: 'createdByUserId',
-  sourceKey: 'userId',
+  foreignKey: 'created_by_user_id',
+  sourceKey: 'user_id',
   as: 'createdNotifications',
 });
 Notification.belongsTo(User, {
-  foreignKey: 'createdByUserId',
-  targetKey: 'userId',
+  foreignKey: 'created_by_user_id',
+  targetKey: 'user_id',
   as: 'creator',
 });
 
 Member.hasMany(Notification, {
-  foreignKey: 'memberId',
-  sourceKey: 'memberId',
+  foreignKey: 'member_id',
+  sourceKey: 'member_id',
   as: 'notifications',
 });
 Notification.belongsTo(Member, {
-  foreignKey: 'memberId',
-  targetKey: 'memberId',
+  foreignKey: 'member_id',
+  targetKey: 'member_id',
   as: 'member',
 });
 
 Subscription.hasMany(Notification, {
-  foreignKey: 'subscriptionId',
-  sourceKey: 'subscriptionId',
+  foreignKey: 'subscription_id',
+  sourceKey: 'subscription_id',
   as: 'notifications',
 });
 Notification.belongsTo(Subscription, {
-  foreignKey: 'subscriptionId',
-  targetKey: 'subscriptionId',
+  foreignKey: 'subscription_id',
+  targetKey: 'subscription_id',
   as: 'subscription',
 });
 
 StaffReport.hasMany(Notification, {
-  foreignKey: 'reportId',
-  sourceKey: 'reportId',
+  foreignKey: 'report_id',
+  sourceKey: 'report_id',
   as: 'notifications',
 });
 Notification.belongsTo(StaffReport, {
-  foreignKey: 'reportId',
-  targetKey: 'reportId',
+  foreignKey: 'report_id',
+  targetKey: 'report_id',
   as: 'report',
 });
 
 GymClass.hasMany(Notification, {
-  foreignKey: 'relatedClassId',
-  sourceKey: 'classId',
+  foreignKey: 'related_class_id',
+  sourceKey: 'class_id',
   as: 'notifications',
 });
 Notification.belongsTo(GymClass, {
-  foreignKey: 'relatedClassId',
-  targetKey: 'classId',
+  foreignKey: 'related_class_id',
+  targetKey: 'class_id',
   as: 'relatedClass',
 });
 
 Notification.hasMany(NotificationRecipient, {
-  foreignKey: 'notificationId',
-  sourceKey: 'notificationId',
+  foreignKey: 'notification_id',
+  sourceKey: 'notification_id',
   as: 'recipients',
 });
 NotificationRecipient.belongsTo(Notification, {
-  foreignKey: 'notificationId',
-  targetKey: 'notificationId',
+  foreignKey: 'notification_id',
+  targetKey: 'notification_id',
   as: 'notification',
 });
 
 User.hasMany(NotificationRecipient, {
-  foreignKey: 'recipientUserId',
-  sourceKey: 'userId',
+  foreignKey: 'recipient_user_id',
+  sourceKey: 'user_id',
   as: 'receivedNotifications',
 });
 NotificationRecipient.belongsTo(User, {
-  foreignKey: 'recipientUserId',
-  targetKey: 'userId',
+  foreignKey: 'recipient_user_id',
+  targetKey: 'user_id',
   as: 'recipientUser',
 });
 
