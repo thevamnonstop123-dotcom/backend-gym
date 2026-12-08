@@ -1,57 +1,206 @@
-'use strict';
-
-const { DataTypes } = require('sequelize');
-const sequelize = require('../config/database');
-const initializeRole = require('./role.model');
-const initializeUser = require('./user.model');
-const initializeStaff = require('./staff.model');
-const initializeAuthSession = require('./auth-session.model');
-
-const Role = initializeRole(sequelize, DataTypes);
-const User = initializeUser(sequelize, DataTypes);
-const Staff = initializeStaff(sequelize, DataTypes);
-const AuthSession = initializeAuthSession(sequelize, DataTypes);
-
-Role.hasMany(User, {
-  foreignKey: 'roleId',
-  sourceKey: 'roleId',
-  as: 'users'
-});
-
-User.belongsTo(Role, {
-  foreignKey: 'roleId',
-  targetKey: 'roleId',
-  as: 'role'
-});
-
-User.hasOne(Staff, {
-  foreignKey: 'userId',
-  sourceKey: 'userId',
-  as: 'staff'
-});
-
-Staff.belongsTo(User, {
-  foreignKey: 'userId',
-  targetKey: 'userId',
-  as: 'user'
-});
-
-User.hasMany(AuthSession, {
-  foreignKey: 'userId',
-  sourceKey: 'userId',
-  as: 'authSessions'
-});
-
-AuthSession.belongsTo(User, {
-  foreignKey: 'userId',
-  targetKey: 'userId',
-  as: 'user'
-});
-
-AuthSession.belongsTo(AuthSession, {
-  foreignKey: 'replacedBySessionId',
-  targetKey: 'sessionId',
-  as: 'replacedBySession'
-});
-
-module.exports = { sequelize, Role, User, Staff, AuthSession };
+"use strict";
+const { DataTypes } = require("sequelize");
+const sequelize = require("../config/database");
+const entries = [
+  ["Role", "role"],
+  ["User", "user"],
+  ["Staff", "staff"],
+  ["AuthSession", "auth-session"],
+  ["Member", "member"],
+  ["Guest", "guest"],
+  ["MembershipPlan", "membership-plan"],
+  ["DailyPass", "daily-pass"],
+  ["Promotion", "promotion"],
+  ["Equipment", "equipment"],
+  ["ExpenseCategory", "expense-category"],
+  ["Trainer", "trainer"],
+  ["Subscription", "subscription"],
+  ["GymClass", "gym-class"],
+  ["GymMemberAttendance", "gym-member-attendance"],
+  ["StaffWorkAttendance", "staff-work-attendance"],
+  ["Expense", "expense"],
+  ["Payment", "payment"],
+  ["ClassBooking", "class-booking"],
+  ["StaffReport", "staff-report"],
+  ["ClassAttendance", "class-attendance"],
+  ["Notification", "notification"],
+  ["NotificationRecipient", "notification-recipient"],
+];
+const models = Object.fromEntries(
+  entries.map(([name, file]) => [
+    name,
+    require(`./${file}.model`)(sequelize, DataTypes),
+  ]),
+);
+const {
+  Role,
+  User,
+  Staff,
+  AuthSession,
+  Member,
+  Guest,
+  MembershipPlan,
+  DailyPass,
+  Promotion,
+  ExpenseCategory,
+  Trainer,
+  Subscription,
+  GymClass,
+  GymMemberAttendance,
+  StaffWorkAttendance,
+  Expense,
+  Payment,
+  ClassBooking,
+  StaffReport,
+  ClassAttendance,
+  Notification,
+  NotificationRecipient,
+} = models;
+const restrict = { onDelete: "RESTRICT", onUpdate: "RESTRICT" };
+const bt = (a, b, f, as, t, options = restrict) =>
+  a.belongsTo(b, { foreignKey: f, targetKey: t, as, ...options });
+const hm = (a, b, f, as, k, options = restrict) =>
+  a.hasMany(b, { foreignKey: f, sourceKey: k, as, ...options });
+const ho = (a, b, f, as, k, options = restrict) => a.hasOne(b, { foreignKey: f, sourceKey: k, as, ...options });
+hm(Role, User, "roleId", "users", "roleId");
+bt(User, Role, "roleId", "role", "roleId");
+ho(User, Staff, "userId", "staff", "userId");
+bt(Staff, User, "userId", "user", "userId");
+hm(User, AuthSession, "userId", "authSessions", "userId");
+bt(AuthSession, User, "userId", "user", "userId");
+bt(
+  AuthSession,
+  AuthSession,
+  "replacedBySessionId",
+  "replacedBySession",
+  "sessionId",
+  { onDelete: "SET NULL", onUpdate: "RESTRICT" },
+);
+ho(Staff, Trainer, "staffId", "trainer", "staffId");
+bt(Trainer, Staff, "staffId", "staff", "staffId");
+bt(Subscription, Member, "memberId", "member", "memberId");
+hm(Member, Subscription, "memberId", "subscriptions", "memberId");
+bt(Subscription, MembershipPlan, "planId", "membershipPlan", "planId");
+hm(MembershipPlan, Subscription, "planId", "subscriptions", "planId");
+bt(Subscription, Promotion, "promotionId", "promotion", "promotionId");
+hm(Promotion, Subscription, "promotionId", "subscriptions", "promotionId");
+bt(GymClass, Trainer, "trainerId", "trainer", "trainerId");
+hm(Trainer, GymClass, "trainerId", "gymClasses", "trainerId");
+bt(GymClass, User, "createdBy", "createdByUser", "userId");
+hm(User, GymClass, "createdBy", "createdGymClasses", "userId");
+bt(GymMemberAttendance, Member, "memberId", "member", "memberId");
+hm(Member, GymMemberAttendance, "memberId", "gymMemberAttendances", "memberId");
+bt(GymMemberAttendance, User, "checkedInBy", "checkedInByUser", "userId");
+hm(
+  User,
+  GymMemberAttendance,
+  "checkedInBy",
+  "gymAttendancesCheckedIn",
+  "userId",
+);
+bt(GymMemberAttendance, User, "checkedOutBy", "checkedOutByUser", "userId");
+hm(
+  User,
+  GymMemberAttendance,
+  "checkedOutBy",
+  "gymAttendancesCheckedOut",
+  "userId",
+);
+bt(StaffWorkAttendance, Staff, "staffId", "staff", "staffId");
+hm(Staff, StaffWorkAttendance, "staffId", "workAttendances", "staffId");
+bt(StaffWorkAttendance, User, "recordedBy", "recordedByUser", "userId");
+hm(
+  User,
+  StaffWorkAttendance,
+  "recordedBy",
+  "recordedStaffWorkAttendances",
+  "userId",
+);
+bt(Expense, ExpenseCategory, "categoryId", "expenseCategory", "categoryId");
+hm(ExpenseCategory, Expense, "categoryId", "expenses", "categoryId");
+bt(Expense, User, "recordedBy", "recordedByUser", "userId");
+hm(User, Expense, "recordedBy", "recordedExpenses", "userId");
+for (const [target, f, as, inverse, key] of [
+  [Member, "memberId", "member", "payments", "memberId"],
+  [Guest, "guestId", "guest", "payments", "guestId"],
+  [
+    Subscription,
+    "subscriptionId",
+    "subscription",
+    "payments",
+    "subscriptionId",
+  ],
+  [DailyPass, "dailyPassId", "dailyPass", "payments", "dailyPassId"],
+]) {
+  bt(Payment, target, f, as, key);
+  hm(target, Payment, f, inverse, key);
+}
+bt(ClassBooking, GymClass, "classId", "gymClass", "classId");
+hm(GymClass, ClassBooking, "classId", "classBookings", "classId");
+bt(ClassBooking, Member, "memberId", "member", "memberId");
+hm(Member, ClassBooking, "memberId", "classBookings", "memberId");
+bt(ClassBooking, User, "bookedBy", "bookedByUser", "userId");
+hm(User, ClassBooking, "bookedBy", "classBookingsCreated", "userId");
+bt(ClassBooking, User, "cancelledBy", "cancelledByUser", "userId");
+hm(User, ClassBooking, "cancelledBy", "classBookingsCancelled", "userId");
+bt(StaffReport, User, "submittedByUserId", "submittedByUser", "userId");
+hm(User, StaffReport, "submittedByUserId", "submittedReports", "userId");
+bt(StaffReport, User, "reviewedByUserId", "reviewedByUser", "userId");
+hm(User, StaffReport, "reviewedByUserId", "reviewedReports", "userId");
+bt(StaffReport, GymClass, "relatedClassId", "relatedGymClass", "classId");
+hm(GymClass, StaffReport, "relatedClassId", "staffReports", "classId");
+bt(ClassAttendance, GymClass, "classId", "gymClass", "classId");
+hm(GymClass, ClassAttendance, "classId", "classAttendances", "classId");
+bt(ClassAttendance, Member, "memberId", "member", "memberId");
+hm(Member, ClassAttendance, "memberId", "classAttendances", "memberId");
+bt(ClassAttendance, Guest, "guestId", "guest", "guestId");
+hm(Guest, ClassAttendance, "guestId", "classAttendances", "guestId");
+bt(ClassAttendance, ClassBooking, "bookingId", "classBooking", "bookingId");
+ho(ClassBooking, ClassAttendance, "bookingId", "classAttendance", "bookingId");
+bt(ClassAttendance, User, "recordedBy", "recordedByUser", "userId");
+hm(User, ClassAttendance, "recordedBy", "recordedClassAttendances", "userId");
+bt(Notification, User, "createdByUserId", "createdByUser", "userId");
+hm(User, Notification, "createdByUserId", "createdNotifications", "userId");
+bt(Notification, Member, "memberId", "member", "memberId");
+hm(Member, Notification, "memberId", "notifications", "memberId");
+bt(
+  Notification,
+  Subscription,
+  "subscriptionId",
+  "subscription",
+  "subscriptionId",
+);
+hm(
+  Subscription,
+  Notification,
+  "subscriptionId",
+  "notifications",
+  "subscriptionId",
+);
+bt(Notification, StaffReport, "reportId", "staffReport", "reportId");
+hm(StaffReport, Notification, "reportId", "notifications", "reportId");
+bt(Notification, GymClass, "relatedClassId", "relatedGymClass", "classId");
+hm(GymClass, Notification, "relatedClassId", "notifications", "classId");
+bt(
+  NotificationRecipient,
+  Notification,
+  "notificationId",
+  "notification",
+  "notificationId",
+);
+hm(
+  Notification,
+  NotificationRecipient,
+  "notificationId",
+  "recipients",
+  "notificationId",
+);
+bt(NotificationRecipient, User, "recipientUserId", "recipientUser", "userId");
+hm(
+  User,
+  NotificationRecipient,
+  "recipientUserId",
+  "notificationRecipients",
+  "userId",
+);
+module.exports = { sequelize, ...models };
