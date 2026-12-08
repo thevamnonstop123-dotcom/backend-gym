@@ -55,14 +55,110 @@ const migrationNames = [
   '20261202000000-create-roles.js',
   '20261202000001-create-users.js',
   '20261202000002-create-staff.js',
-  '20261202000003-create-auth-sessions.js'
+  '20261202000003-create-auth-sessions.js',
+  '20261208000000-create-members.js',
+  '20261208000001-create-guests.js',
+  '20261208000002-create-membership-plans.js',
+  '20261208000003-create-daily-passes.js',
+  '20261208000004-create-promotions.js',
+  '20261208000005-create-equipment.js',
+  '20261208000006-create-expense-categories.js',
+  '20261208000007-create-trainers.js',
+  '20261208000008-create-subscriptions.js',
+  '20261208000009-create-gym-classes.js',
+  '20261208000010-create-gym-member-attendances.js',
+  '20261208000011-create-staff-work-attendance.js',
+  '20261208000012-create-expenses.js',
+  '20261208000013-create-payments.js',
+  '20261208000014-create-class-bookings.js',
+  '20261208000015-create-staff-reports.js',
+  '20261208000016-create-class-attendance.js',
+  '20261208000017-create-notifications.js',
+  '20261208000018-create-notification-recipients.js'
+];
+const baselineMigrationNames = migrationNames.slice(0, 4);
+const pendingMigrationNames = migrationNames.slice(4);
+const expectedModelTables = {
+  Role: 'roles', User: 'users', Staff: 'staff', AuthSession: 'auth_sessions',
+  Member: 'members', Guest: 'guests', MembershipPlan: 'membership_plans', DailyPass: 'daily_passes',
+  Promotion: 'promotions', Equipment: 'equipment', ExpenseCategory: 'expense_categories', Trainer: 'trainers',
+  Subscription: 'subscriptions', GymClass: 'gym_classes', GymMemberAttendance: 'gym_member_attendances',
+  StaffWorkAttendance: 'staff_work_attendance', Expense: 'expenses', Payment: 'payments',
+  ClassBooking: 'class_bookings', StaffReport: 'staff_reports', ClassAttendance: 'class_attendance',
+  Notification: 'notifications', NotificationRecipient: 'notification_recipients'
+};
+const expectedAssociations = [
+  ['Role', 'users', 'HasMany', 'User', 'roleId'], ['User', 'role', 'BelongsTo', 'Role', 'roleId'],
+  ['User', 'staff', 'HasOne', 'Staff', 'userId'], ['Staff', 'user', 'BelongsTo', 'User', 'userId'],
+  ['User', 'authSessions', 'HasMany', 'AuthSession', 'userId'], ['AuthSession', 'user', 'BelongsTo', 'User', 'userId'],
+  ['AuthSession', 'replacedBySession', 'BelongsTo', 'AuthSession', 'replacedBySessionId'],
+  ['Staff', 'trainer', 'HasOne', 'Trainer', 'staffId'], ['Trainer', 'staff', 'BelongsTo', 'Staff', 'staffId'],
+  ['Member', 'subscriptions', 'HasMany', 'Subscription', 'memberId'], ['Subscription', 'member', 'BelongsTo', 'Member', 'memberId'],
+  ['MembershipPlan', 'subscriptions', 'HasMany', 'Subscription', 'planId'], ['Subscription', 'membershipPlan', 'BelongsTo', 'MembershipPlan', 'planId'],
+  ['Promotion', 'subscriptions', 'HasMany', 'Subscription', 'promotionId'], ['Subscription', 'promotion', 'BelongsTo', 'Promotion', 'promotionId'],
+  ['Trainer', 'gymClasses', 'HasMany', 'GymClass', 'trainerId'], ['GymClass', 'trainer', 'BelongsTo', 'Trainer', 'trainerId'],
+  ['User', 'createdGymClasses', 'HasMany', 'GymClass', 'createdBy'], ['GymClass', 'createdByUser', 'BelongsTo', 'User', 'createdBy'],
+  ['Member', 'gymMemberAttendances', 'HasMany', 'GymMemberAttendance', 'memberId'], ['GymMemberAttendance', 'member', 'BelongsTo', 'Member', 'memberId'],
+  ['User', 'gymAttendancesCheckedIn', 'HasMany', 'GymMemberAttendance', 'checkedInBy'], ['GymMemberAttendance', 'checkedInByUser', 'BelongsTo', 'User', 'checkedInBy'],
+  ['User', 'gymAttendancesCheckedOut', 'HasMany', 'GymMemberAttendance', 'checkedOutBy'], ['GymMemberAttendance', 'checkedOutByUser', 'BelongsTo', 'User', 'checkedOutBy'],
+  ['Staff', 'workAttendances', 'HasMany', 'StaffWorkAttendance', 'staffId'], ['StaffWorkAttendance', 'staff', 'BelongsTo', 'Staff', 'staffId'],
+  ['User', 'recordedStaffWorkAttendances', 'HasMany', 'StaffWorkAttendance', 'recordedBy'], ['StaffWorkAttendance', 'recordedByUser', 'BelongsTo', 'User', 'recordedBy'],
+  ['ExpenseCategory', 'expenses', 'HasMany', 'Expense', 'categoryId'], ['Expense', 'expenseCategory', 'BelongsTo', 'ExpenseCategory', 'categoryId'],
+  ['User', 'recordedExpenses', 'HasMany', 'Expense', 'recordedBy'], ['Expense', 'recordedByUser', 'BelongsTo', 'User', 'recordedBy'],
+  ['Member', 'payments', 'HasMany', 'Payment', 'memberId'], ['Guest', 'payments', 'HasMany', 'Payment', 'guestId'],
+  ['Subscription', 'payments', 'HasMany', 'Payment', 'subscriptionId'], ['DailyPass', 'payments', 'HasMany', 'Payment', 'dailyPassId'],
+  ['Payment', 'member', 'BelongsTo', 'Member', 'memberId'], ['Payment', 'guest', 'BelongsTo', 'Guest', 'guestId'],
+  ['Payment', 'subscription', 'BelongsTo', 'Subscription', 'subscriptionId'], ['Payment', 'dailyPass', 'BelongsTo', 'DailyPass', 'dailyPassId'],
+  ['GymClass', 'classBookings', 'HasMany', 'ClassBooking', 'classId'], ['ClassBooking', 'gymClass', 'BelongsTo', 'GymClass', 'classId'],
+  ['Member', 'classBookings', 'HasMany', 'ClassBooking', 'memberId'], ['ClassBooking', 'member', 'BelongsTo', 'Member', 'memberId'],
+  ['User', 'classBookingsCreated', 'HasMany', 'ClassBooking', 'bookedBy'], ['ClassBooking', 'bookedByUser', 'BelongsTo', 'User', 'bookedBy'],
+  ['User', 'classBookingsCancelled', 'HasMany', 'ClassBooking', 'cancelledBy'], ['ClassBooking', 'cancelledByUser', 'BelongsTo', 'User', 'cancelledBy'],
+  ['User', 'submittedReports', 'HasMany', 'StaffReport', 'submittedByUserId'], ['StaffReport', 'submittedByUser', 'BelongsTo', 'User', 'submittedByUserId'],
+  ['User', 'reviewedReports', 'HasMany', 'StaffReport', 'reviewedByUserId'], ['StaffReport', 'reviewedByUser', 'BelongsTo', 'User', 'reviewedByUserId'],
+  ['GymClass', 'staffReports', 'HasMany', 'StaffReport', 'relatedClassId'], ['StaffReport', 'relatedGymClass', 'BelongsTo', 'GymClass', 'relatedClassId'],
+  ['GymClass', 'classAttendances', 'HasMany', 'ClassAttendance', 'classId'], ['ClassAttendance', 'gymClass', 'BelongsTo', 'GymClass', 'classId'],
+  ['Member', 'classAttendances', 'HasMany', 'ClassAttendance', 'memberId'], ['ClassAttendance', 'member', 'BelongsTo', 'Member', 'memberId'],
+  ['Guest', 'classAttendances', 'HasMany', 'ClassAttendance', 'guestId'], ['ClassAttendance', 'guest', 'BelongsTo', 'Guest', 'guestId'],
+  ['ClassBooking', 'classAttendance', 'HasOne', 'ClassAttendance', 'bookingId'], ['ClassAttendance', 'classBooking', 'BelongsTo', 'ClassBooking', 'bookingId'],
+  ['User', 'recordedClassAttendances', 'HasMany', 'ClassAttendance', 'recordedBy'], ['ClassAttendance', 'recordedByUser', 'BelongsTo', 'User', 'recordedBy'],
+  ['User', 'createdNotifications', 'HasMany', 'Notification', 'createdByUserId'], ['Notification', 'createdByUser', 'BelongsTo', 'User', 'createdByUserId'],
+  ['Member', 'notifications', 'HasMany', 'Notification', 'memberId'], ['Notification', 'member', 'BelongsTo', 'Member', 'memberId'],
+  ['Subscription', 'notifications', 'HasMany', 'Notification', 'subscriptionId'], ['Notification', 'subscription', 'BelongsTo', 'Subscription', 'subscriptionId'],
+  ['StaffReport', 'notifications', 'HasMany', 'Notification', 'reportId'], ['Notification', 'staffReport', 'BelongsTo', 'StaffReport', 'reportId'],
+  ['GymClass', 'notifications', 'HasMany', 'Notification', 'relatedClassId'], ['Notification', 'relatedGymClass', 'BelongsTo', 'GymClass', 'relatedClassId'],
+  ['Notification', 'recipients', 'HasMany', 'NotificationRecipient', 'notificationId'], ['NotificationRecipient', 'notification', 'BelongsTo', 'Notification', 'notificationId'],
+  ['User', 'notificationRecipients', 'HasMany', 'NotificationRecipient', 'recipientUserId'], ['NotificationRecipient', 'recipientUser', 'BelongsTo', 'User', 'recipientUserId']
 ];
 const expectedSchemaTables = [
   'auth_sessions',
+  'daily_passes',
+  'equipment',
+  'expense_categories',
+  'expenses',
+  'guests',
+  'gym_classes',
+  'gym_member_attendances',
+  'members',
+  'membership_plans',
+  'notification_recipients',
+  'notifications',
+  'payments',
+  'promotions',
   'roles',
   'staff',
-  'users'
+  'staff_reports',
+  'staff_work_attendance',
+  'subscriptions',
+  'trainers',
+  'users',
+  'class_bookings',
+  'class_attendance'
 ];
+expectedSchemaTables.sort();
+const foundationTables = ['daily_passes', 'equipment', 'expense_categories', 'guests', 'members', 'membership_plans', 'promotions', 'trainers'];
+const remainingTables = expectedSchemaTables.filter((name) => ![
+  'auth_sessions', 'roles', 'staff', 'users', ...foundationTables
+].includes(name));
 const testDatabaseName = process.env.TEST_DB_NAME;
 
 if (process.env.NODE_ENV !== 'test') {
@@ -134,6 +230,26 @@ function nextTokenFamily() {
   return `00000000-0000-4000-8000-${nextValue().toString().padStart(12, '0')}`;
 }
 
+function assertCompatibleColumnType(attribute, column, label) {
+  const type = attribute.type.key;
+  const physical = column.COLUMN_TYPE.toLowerCase();
+  const length = attribute.type.options?.length;
+  if (type === 'STRING') assert.match(physical, new RegExp(`^varchar\\(${length}\\)$`), label);
+  else if (type === 'CHAR') assert.match(physical, new RegExp(`^char\\(${length}\\)$`), label);
+  else if (type === 'DECIMAL') assert.match(physical, new RegExp(`^decimal\\(${attribute.type.options.precision},${attribute.type.options.scale}\\)$`), label);
+  else if (type === 'BIGINT') assert.match(physical, /^bigint unsigned$/, label);
+  else if (['INTEGER', 'TINYINT'].includes(type)) {
+    const unsigned = attribute.type.options?.unsigned ? ' unsigned' : '';
+    assert.match(physical, new RegExp(`^${type === 'INTEGER' ? 'int' : 'tinyint'}(\\(1\\))?${unsigned}$`), label);
+  }
+  else if (type === 'ENUM') assert.match(physical, /^enum\(/, label);
+  else if (type === 'DATEONLY') assert.equal(physical, 'date', label);
+  else if (type === 'DATE') assert.match(physical, /^(datetime|datetime\(3\)|timestamp)$/, label);
+  else if (type === 'TIME') assert.equal(physical, 'time', label);
+  else if (type === 'TEXT') assert.equal(physical, 'text', label);
+  else if (type === 'JSON') assert.equal(physical, 'json', label);
+}
+
 async function assertTestDatabase() {
   const rows = await sequelize.query('SELECT DATABASE() AS database_name', {
     type: Sequelize.QueryTypes.SELECT
@@ -179,6 +295,170 @@ async function assertApplicationCollations() {
     { columnName: 'token_family', charset: 'ascii', collation: 'ascii_bin' },
     { columnName: 'token_hash', charset: 'ascii', collation: 'ascii_bin' }
   ]);
+}
+
+async function assertFoundationSchema() {
+  const columns = await queryRows(
+    `SELECT TABLE_NAME AS tableName, COLUMN_NAME AS columnName, COLUMN_TYPE AS columnType,
+            IS_NULLABLE AS isNullable
+     FROM information_schema.columns
+     WHERE table_schema = DATABASE()
+       AND table_name IN (:foundationTables)
+     ORDER BY table_name, ordinal_position`,
+    { foundationTables }
+  );
+  const actual = Object.fromEntries(foundationTables.map((table) => [table, []]));
+  for (const column of columns) {
+    actual[column.tableName].push([column.columnName, column.columnType, column.isNullable]);
+  }
+
+  assert.deepEqual(actual, {
+    daily_passes: [
+      ['daily_pass_id', 'bigint unsigned', 'NO'], ['tier', "enum('express','standard','premium')", 'NO'],
+      ['price', 'decimal(12,2)', 'NO'], ['currency', 'varchar(10)', 'NO'], ['facilities', 'json', 'YES'],
+      ['announced', 'tinyint(1)', 'NO'], ['status', "enum('active','inactive')", 'NO'],
+      ['created_at', 'timestamp', 'YES']
+    ],
+    equipment: [
+      ['equipment_id', 'bigint unsigned', 'NO'], ['name', 'varchar(120)', 'NO'], ['quantity', 'int unsigned', 'NO'],
+      ['condition_status', "enum('Good','NeedsRepair','OutOfService')", 'NO'], ['last_maintenance_on', 'date', 'YES'],
+      ['next_maintenance_on', 'date', 'YES'], ['notes', 'text', 'YES'], ['created_at', 'datetime', 'NO'],
+      ['updated_at', 'datetime', 'NO']
+    ],
+    expense_categories: [
+      ['category_id', 'bigint unsigned', 'NO'], ['name', 'varchar(80)', 'NO'],
+      ['status', "enum('Active','Inactive')", 'NO']
+    ],
+    guests: [
+      ['guest_id', 'bigint unsigned', 'NO'], ['full_name', 'varchar(120)', 'NO'], ['phone', 'varchar(40)', 'YES'],
+      ['guest_type', "enum('daily_pass','class','both')", 'NO'], ['visit_count', 'int unsigned', 'NO'],
+      ['last_visited_at', 'datetime', 'YES'], ['created_at', 'timestamp', 'YES'], ['updated_at', 'timestamp', 'YES']
+    ],
+    members: [
+      ['member_id', 'bigint unsigned', 'NO'], ['member_code', 'varchar(30)', 'NO'], ['full_name', 'varchar(120)', 'NO'],
+      ['image', 'varchar(255)', 'YES'], ['email', 'varchar(150)', 'YES'], ['phone', 'varchar(30)', 'NO'],
+      ['stripe_customer_id', 'varchar(100)', 'YES'], ['status', "enum('active','inactive','blocked')", 'NO'],
+      ['created_at', 'timestamp', 'YES'], ['updated_at', 'timestamp', 'YES']
+    ],
+    membership_plans: [
+      ['plan_id', 'bigint unsigned', 'NO'], ['name', 'varchar(100)', 'NO'], ['tier', 'varchar(50)', 'YES'],
+      ['duration_months', 'int unsigned', 'NO'], ['price', 'decimal(12,2)', 'NO'],
+      ['registration_fee', 'decimal(12,2)', 'NO'], ['facilities', 'json', 'YES'], ['currency', 'varchar(10)', 'NO'],
+      ['stripe_price_id', 'varchar(100)', 'YES'], ['announced', 'tinyint(1)', 'NO'],
+      ['status', "enum('active','inactive')", 'NO'], ['created_at', 'timestamp', 'YES']
+    ],
+    promotions: [
+      ['promotion_id', 'bigint unsigned', 'NO'], ['code', 'varchar(50)', 'NO'], ['title', 'varchar(120)', 'NO'],
+      ['start_date', 'date', 'YES'], ['end_date', 'date', 'YES'], ['max_uses', 'int unsigned', 'YES'],
+      ['used_count', 'int unsigned', 'NO'], ['plan_benefits', 'json', 'YES'],
+      ['status', "enum('active','inactive','expired')", 'NO'], ['created_at', 'timestamp', 'YES']
+    ],
+    trainers: [
+      ['trainer_id', 'int unsigned', 'NO'], ['staff_id', 'int unsigned', 'NO'], ['specialty', 'varchar(255)', 'YES'],
+      ['session_rate', 'decimal(12,2)', 'YES'], ['bio', 'text', 'YES'], ['status', 'varchar(20)', 'NO'],
+      ['created_at', 'datetime(3)', 'NO'], ['updated_at', 'datetime(3)', 'NO']
+    ]
+  });
+
+  const constraints = await queryRows(
+    `SELECT tc.TABLE_NAME AS tableName, tc.CONSTRAINT_NAME AS constraintName, tc.CONSTRAINT_TYPE AS constraintType
+     FROM information_schema.table_constraints AS tc
+     WHERE tc.constraint_schema = DATABASE()
+       AND tc.table_name IN (:foundationTables)
+       AND tc.constraint_type IN ('FOREIGN KEY', 'UNIQUE', 'CHECK')
+     ORDER BY tc.table_name, tc.constraint_name`,
+    { foundationTables }
+  );
+  const names = constraints.map((constraint) => constraint.constraintName);
+  for (const name of [
+    'members_member_code_unique', 'members_email_unique', 'members_stripe_customer_id_unique',
+    'guests_phone_unique', 'daily_passes_tier_unique', 'promotions_code_unique',
+    'expense_categories_name_unique', 'trainers_staff_id_unique', 'trainers_staff_id_foreign_key',
+    'membership_plans_duration_months_positive_check', 'membership_plans_price_non_negative_check',
+    'membership_plans_registration_fee_non_negative_check', 'membership_plans_announced_boolean_check',
+    'daily_passes_price_non_negative_check', 'daily_passes_announced_boolean_check',
+    'promotions_date_range_check', 'promotions_used_count_limit_check',
+    'equipment_quantity_non_negative_check', 'equipment_maintenance_date_order_check',
+    'trainers_session_rate_non_negative_check', 'trainers_status_check'
+  ]) {
+    assert.ok(names.includes(name), `Expected constraint ${name}.`);
+  }
+
+  const primaryKeys = await queryRows(
+    `SELECT TABLE_NAME AS tableName
+     FROM information_schema.table_constraints
+     WHERE constraint_schema = DATABASE()
+       AND table_name IN (:foundationTables)
+       AND constraint_type = 'PRIMARY KEY'
+     ORDER BY table_name`,
+    { foundationTables }
+  );
+  assert.deepEqual(primaryKeys.map((constraint) => constraint.tableName), foundationTables);
+}
+
+async function assertRemainingSchema() {
+  const expectedColumns = {
+    class_attendance: ['class_attendance_id', 'attendance_date', 'class_id', 'member_id', 'guest_id', 'booking_id', 'checked_in_at', 'status', 'recorded_by'],
+    class_bookings: ['booking_id', 'class_id', 'member_id', 'booked_by', 'status', 'booked_at', 'cancelled_at', 'cancelled_by'],
+    expenses: ['expense_id', 'category_id', 'recorded_by', 'expense_date', 'amount', 'description', 'created_at', 'updated_at'],
+    gym_classes: ['class_id', 'trainer_id', 'created_by', 'name', 'starts_at', 'ends_at', 'capacity', 'status', 'location', 'created_at', 'updated_at'],
+    gym_member_attendances: ['attendance_id', 'member_id', 'checked_in_by', 'checked_out_by', 'check_in_at', 'check_out_at'],
+    notification_recipients: ['notification_recipient_id', 'notification_id', 'recipient_user_id', 'status', 'read_at'],
+    notifications: ['notification_id', 'category', 'source_module', 'target_role', 'created_by_user_id', 'member_id', 'subscription_id', 'report_id', 'related_class_id', 'type', 'title', 'message', 'status', 'created_at'],
+    payments: ['payment_id', 'receipt_no', 'payment_type', 'member_id', 'guest_id', 'subscription_id', 'daily_pass_id', 'payment_method', 'amount', 'currency', 'reference_id', 'receipt_printed', 'print_count', 'paid_at', 'status', 'created_at'],
+    staff_reports: ['report_id', 'submitted_by_user_id', 'report_type', 'related_class_id', 'title', 'content', 'status', 'reviewed_by_user_id', 'reviewed_at', 'created_at', 'updated_at'],
+    staff_work_attendance: ['staff_work_attendance_id', 'staff_id', 'date', 'scheduled_in', 'scheduled_out', 'actual_in', 'actual_out', 'status', 'notes', 'recorded_by'],
+    subscriptions: ['subscription_id', 'member_id', 'plan_id', 'promotion_id', 'billing_provider', 'stripe_subscription_id', 'bonus_days', 'start_date', 'end_date', 'trial_ends_at', 'canceled_at', 'status', 'created_at', 'updated_at']
+  };
+  const columns = await queryRows(
+    `SELECT TABLE_NAME AS tableName, COLUMN_NAME AS columnName
+     FROM information_schema.columns
+     WHERE table_schema = DATABASE() AND table_name IN (:remainingTables)
+     ORDER BY table_name, ordinal_position`,
+    { remainingTables }
+  );
+  const actual = Object.fromEntries(remainingTables.map((table) => [table, []]));
+  for (const column of columns) actual[column.tableName].push(column.columnName);
+  assert.deepEqual(actual, expectedColumns);
+
+  const typedColumns = await queryRows(
+    `SELECT TABLE_NAME AS tableName, COLUMN_NAME AS columnName, COLUMN_TYPE AS columnType, IS_NULLABLE AS isNullable
+     FROM information_schema.columns
+     WHERE table_schema = DATABASE() AND (
+       (table_name = 'expenses' AND column_name IN ('expense_id', 'category_id', 'amount')) OR
+       (table_name = 'gym_classes' AND column_name IN ('class_id', 'starts_at', 'ends_at', 'capacity')) OR
+       (table_name = 'payments' AND column_name IN ('payment_id', 'amount', 'receipt_printed', 'print_count')) OR
+       (table_name = 'subscriptions' AND column_name IN ('subscription_id', 'member_id', 'plan_id', 'promotion_id')) OR
+       (table_name = 'class_attendance' AND column_name IN ('class_attendance_id', 'attendance_date', 'member_id', 'guest_id'))
+     ) ORDER BY table_name, column_name`
+  );
+  assert.deepEqual(typedColumns, [
+    { tableName: 'class_attendance', columnName: 'attendance_date', columnType: 'date', isNullable: 'NO' },
+    { tableName: 'class_attendance', columnName: 'class_attendance_id', columnType: 'bigint unsigned', isNullable: 'NO' },
+    { tableName: 'class_attendance', columnName: 'guest_id', columnType: 'bigint unsigned', isNullable: 'YES' },
+    { tableName: 'class_attendance', columnName: 'member_id', columnType: 'bigint unsigned', isNullable: 'YES' },
+    { tableName: 'expenses', columnName: 'amount', columnType: 'decimal(12,2)', isNullable: 'NO' },
+    { tableName: 'expenses', columnName: 'category_id', columnType: 'bigint unsigned', isNullable: 'NO' },
+    { tableName: 'expenses', columnName: 'expense_id', columnType: 'bigint unsigned', isNullable: 'NO' },
+    { tableName: 'gym_classes', columnName: 'capacity', columnType: 'int unsigned', isNullable: 'NO' },
+    { tableName: 'gym_classes', columnName: 'class_id', columnType: 'int unsigned', isNullable: 'NO' },
+    { tableName: 'gym_classes', columnName: 'ends_at', columnType: 'datetime(3)', isNullable: 'NO' },
+    { tableName: 'gym_classes', columnName: 'starts_at', columnType: 'datetime(3)', isNullable: 'NO' },
+    { tableName: 'payments', columnName: 'amount', columnType: 'decimal(12,2)', isNullable: 'NO' },
+    { tableName: 'payments', columnName: 'payment_id', columnType: 'bigint unsigned', isNullable: 'NO' },
+    { tableName: 'payments', columnName: 'print_count', columnType: 'int unsigned', isNullable: 'NO' },
+    { tableName: 'payments', columnName: 'receipt_printed', columnType: 'tinyint(1)', isNullable: 'NO' },
+    { tableName: 'subscriptions', columnName: 'member_id', columnType: 'bigint unsigned', isNullable: 'NO' },
+    { tableName: 'subscriptions', columnName: 'plan_id', columnType: 'bigint unsigned', isNullable: 'NO' },
+    { tableName: 'subscriptions', columnName: 'promotion_id', columnType: 'bigint unsigned', isNullable: 'YES' },
+    { tableName: 'subscriptions', columnName: 'subscription_id', columnType: 'bigint unsigned', isNullable: 'NO' }
+  ]);
+  const names = (await queryRows(
+    `SELECT CONSTRAINT_NAME AS name FROM information_schema.table_constraints
+     WHERE constraint_schema = DATABASE() AND table_name IN (:remainingTables)
+       AND constraint_type IN ('FOREIGN KEY', 'UNIQUE', 'CHECK')`, { remainingTables }
+  )).map((constraint) => constraint.name);
+  for (const name of ['subscriptions_stripe_subscription_id_unique', 'subscriptions_date_range_check', 'gym_classes_capacity_positive_check', 'gym_classes_time_order_check', 'expenses_amount_positive_check', 'payments_receipt_no_unique', 'payments_receipt_printed_boolean_check', 'payments_amount_non_negative_check', 'class_attendance_class_date_member_unique', 'class_attendance_class_date_guest_unique', 'class_attendance_booking_id_unique', 'class_attendance_exactly_one_participant_check', 'notification_recipients_notification_user_unique']) assert.ok(names.includes(name), `Expected constraint ${name}.`);
 }
 
 async function tableNames() {
@@ -403,14 +683,13 @@ async function cleanupTemporaryRecords() {
 
 test('database migrations and constraints', { timeout: 60000 }, async (t) => {
   await sequelize.authenticate();
+  let preflightPassed = false;
 
   try {
     await assertTestDatabase();
     await assertTestDatabaseCollation();
-
-    await t.test('starts with an empty disposable test database', async () => {
-      assert.deepEqual(await tableNames(), []);
-    });
+    assert.deepEqual(await tableNames(), [], 'database integration preflight requires an empty disposable database');
+    preflightPassed = true;
 
     await assertTestDatabase();
     runCli('db:migrate', '--env', 'test');
@@ -427,6 +706,37 @@ test('database migrations and constraints', { timeout: 60000 }, async (t) => {
 
     await t.test('uses the project UTF-8 collation while retaining binary token columns', async () => {
       await assertApplicationCollations();
+    });
+
+    await t.test('creates the approved foundation table definitions and named constraints', async () => {
+      await assertFoundationSchema();
+    });
+
+    await t.test('creates the remaining approved ERD table definitions and key constraints', async () => {
+      await assertRemainingSchema();
+    });
+
+    await assertTestDatabase();
+    for (const migrationName of pendingMigrationNames) {
+      runCli('db:migrate:undo', '--env', 'test');
+    }
+
+    await t.test('rolls the eight foundation migrations back to the four-table baseline', async () => {
+      const migrations = await queryRows('SELECT name FROM SequelizeMeta ORDER BY name');
+      assert.deepEqual(migrations.map((migration) => migration.name), baselineMigrationNames);
+      const tables = await tableNames();
+      assert.deepEqual(pendingMigrationNames.length, 19);
+      assert.deepEqual([...foundationTables, ...remainingTables].some((name) => tables.includes(name)), false);
+    });
+
+    await assertTestDatabase();
+    runCli('db:migrate', '--env', 'test');
+
+    await t.test('reapplies the foundation migrations incrementally from the baseline', async () => {
+      const migrations = await queryRows('SELECT name FROM SequelizeMeta ORDER BY name');
+      assert.deepEqual(migrations.map((migration) => migration.name), migrationNames);
+      await assertFoundationSchema();
+      await assertRemainingSchema();
     });
 
     await t.test('creates all Staff columns with nullable compensation and image fields', async () => {
@@ -476,11 +786,376 @@ test('database migrations and constraints', { timeout: 60000 }, async (t) => {
       assert.deepEqual(counts.map((role) => Number(role.count)).sort(), [1, 1, 1, 1]);
     });
 
+    await t.test('maps all registered Sequelize models and associations to the migrated schema', async () => {
+      assert.deepEqual(
+        Object.keys(expectedModelTables).sort(),
+        Object.keys(databaseModels).filter((name) => name !== 'sequelize').sort()
+      );
+      const actualAssociations = Object.entries(databaseModels)
+        .filter(([name]) => name !== 'sequelize')
+        .flatMap(([sourceName, model]) => Object.values(model.associations).map((association) => [
+          sourceName, association.as, association.associationType, association.target.name, association.foreignKey
+        ]))
+        .sort((left, right) => left.join(':').localeCompare(right.join(':')));
+      assert.deepEqual(
+        actualAssociations,
+        [...expectedAssociations].sort((left, right) => left.join(':').localeCompare(right.join(':'))),
+        'association inventory contains no implicit or missing associations'
+      );
+
+      for (const [modelName, tableName] of Object.entries(expectedModelTables)) {
+        const model = databaseModels[modelName];
+        assert.equal(model.getTableName(), tableName, `${modelName} table name`);
+        const columns = await queryRows(
+          `SELECT COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLUMN_KEY, EXTRA, COLUMN_DEFAULT
+           FROM information_schema.columns
+           WHERE table_schema = DATABASE() AND table_name = :tableName`,
+          { tableName }
+        );
+        const columnsByName = new Map(columns.map((column) => [column.COLUMN_NAME, column]));
+
+        for (const [attributeName, attribute] of Object.entries(model.rawAttributes)) {
+          const fieldName = attribute.field || attributeName;
+          const column = columnsByName.get(fieldName);
+          assert.ok(column, `${modelName}.${attributeName} maps to ${tableName}.${fieldName}`);
+          assert.equal(column.IS_NULLABLE === 'YES', attribute.allowNull !== false, `${modelName}.${attributeName} nullability`);
+          assert.equal(column.COLUMN_KEY === 'PRI', attribute.primaryKey === true, `${modelName}.${attributeName} primary key`);
+          assert.equal(column.EXTRA.includes('auto_increment'), attribute.autoIncrement === true, `${modelName}.${attributeName} auto increment`);
+          assertCompatibleColumnType(attribute, column, `${modelName}.${attributeName} physical type`);
+          if (attribute.type.key === 'ENUM') {
+            const enumValues = [...column.COLUMN_TYPE.matchAll(/'([^']*)'/g)].map((match) => match[1]);
+            assert.deepEqual(enumValues, attribute.type.values, `${modelName}.${attributeName} enum values`);
+          }
+          if (attribute.defaultValue !== undefined && typeof attribute.defaultValue !== 'object') {
+            assert.equal(String(column.COLUMN_DEFAULT), String(attribute.defaultValue), `${modelName}.${attributeName} default`);
+          }
+          if (attribute.defaultValue !== undefined && typeof attribute.defaultValue === 'object') {
+            assert.notEqual(column.COLUMN_DEFAULT, null, `${modelName}.${attributeName} database-generated default`);
+          }
+          if (fieldName === 'updated_at') assert.match(column.EXTRA, /on update/i, `${modelName}.${attributeName} database-managed update`);
+        }
+      }
+
+      for (const [sourceName, alias, associationType, targetName, foreignKey] of expectedAssociations) {
+        const association = databaseModels[sourceName].associations[alias];
+        assert.ok(association, `${sourceName}.${alias} association is registered`);
+        assert.equal(association.associationType, associationType, `${sourceName}.${alias} cardinality`);
+        assert.equal(association.target.name, targetName, `${sourceName}.${alias} target`);
+        assert.equal(association.foreignKey, foreignKey, `${sourceName}.${alias} foreign key attribute`);
+        assert.ok(association.sourceKey || association.targetKey, `${sourceName}.${alias} has an explicit endpoint key`);
+
+        const foreignKeyModelName = associationType === 'BelongsTo' ? sourceName : targetName;
+        const referencedModelName = associationType === 'BelongsTo' ? targetName : sourceName;
+        const fieldName = databaseModels[foreignKeyModelName].rawAttributes[foreignKey]?.field || foreignKey;
+        const keyRows = await queryRows(
+          `SELECT k.REFERENCED_TABLE_NAME, k.REFERENCED_COLUMN_NAME, r.UPDATE_RULE, r.DELETE_RULE
+           FROM information_schema.key_column_usage AS k
+           JOIN information_schema.referential_constraints AS r
+             ON r.CONSTRAINT_SCHEMA = k.CONSTRAINT_SCHEMA AND r.CONSTRAINT_NAME = k.CONSTRAINT_NAME
+           WHERE k.table_schema = DATABASE() AND k.table_name = :tableName
+             AND k.column_name = :fieldName AND k.referenced_table_name IS NOT NULL`,
+          { tableName: expectedModelTables[foreignKeyModelName], fieldName }
+        );
+        assert.ok(
+          keyRows.some((row) => row.REFERENCED_TABLE_NAME === expectedModelTables[referencedModelName]),
+          `${sourceName}.${foreignKey} has a migrated foreign key to ${referencedModelName}`
+        );
+        const keyRow = keyRows.find((row) => row.REFERENCED_TABLE_NAME === expectedModelTables[referencedModelName]);
+        const referencedKey = associationType === 'BelongsTo' ? association.targetKey : association.sourceKey;
+        const referencedField = databaseModels[referencedModelName].rawAttributes[referencedKey]?.field || referencedKey;
+        assert.equal(keyRow.REFERENCED_COLUMN_NAME, referencedField, `${sourceName}.${alias} physical target key`);
+        assert.equal(keyRow.UPDATE_RULE, 'RESTRICT', `${sourceName}.${alias} update action`);
+        assert.equal(keyRow.DELETE_RULE, sourceName === 'AuthSession' && alias === 'replacedBySession' ? 'SET NULL' : 'RESTRICT', `${sourceName}.${alias} delete action`);
+      }
+    });
+
+    await t.test('performs model CRUD, eager loading, and database-enforced invalid-write checks', async () => {
+      const m = databaseModels;
+      const suffix = `models-${Date.now()}-${nextValue()}`;
+      const role = await m.Role.findOne({ where: { name: 'Trainer' } });
+      const user = await m.User.create({ roleId: role.roleId, email: `${suffix}@example.test`, passwordHash: 'x'.repeat(60) });
+      const staff = await m.Staff.create({ userId: user.userId, fullName: suffix });
+      const trainer = await m.Trainer.create({ staffId: staff.staffId, specialty: 'Strength', sessionRate: '0.10' });
+      const member = await m.Member.create({ memberCode: `${suffix}-member`, fullName: suffix, phone: '+95900000001' });
+      const guest = await m.Guest.create({ fullName: suffix, phone: '+95900000002', guestType: 'both' });
+      const plan = await m.MembershipPlan.create({ name: `${suffix}-plan`, durationMonths: 1, price: '0.10', currency: 'MMK' });
+      const dailyPass = await m.DailyPass.create({ tier: 'express', price: '0.29', currency: 'MMK' });
+      const promotion = await m.Promotion.create({ code: `${suffix}-promo`, title: suffix });
+      const equipment = await m.Equipment.create({ name: suffix, quantity: 1, conditionStatus: 'Good' });
+      const category = await m.ExpenseCategory.create({ name: suffix });
+      const subscription = await m.Subscription.create({ memberId: member.memberId, planId: plan.planId, promotionId: promotion.promotionId });
+      const gymClass = await m.GymClass.create({ trainerId: trainer.trainerId, createdBy: user.userId, name: suffix, startsAt: '2026-12-10 10:00:00.000', endsAt: '2026-12-10 11:00:00.000', capacity: 1 });
+      const gymAttendance = await m.GymMemberAttendance.create({ memberId: member.memberId, checkedInBy: user.userId, checkInAt: '2026-12-10 09:00:00.000' });
+      const workAttendance = await m.StaffWorkAttendance.create({ staffId: staff.staffId, date: '2026-12-10', scheduledIn: '09:00:00', scheduledOut: '17:00:00', status: 'present', recordedBy: user.userId });
+      const expense = await m.Expense.create({ categoryId: category.categoryId, recordedBy: user.userId, expenseDate: '2026-12-10', amount: '0.29', description: suffix });
+      const payment = await m.Payment.create({ receiptNo: `${suffix}-receipt`, paymentType: 'membership', memberId: member.memberId, subscriptionId: subscription.subscriptionId, paymentMethod: 'cash', amount: '12345678.91', currency: 'MMK' });
+      const booking = await m.ClassBooking.create({ classId: gymClass.classId, memberId: member.memberId, bookedBy: user.userId });
+      const report = await m.StaffReport.create({ submittedByUserId: user.userId, reviewedByUserId: user.userId, reportType: 'class_timetable', relatedClassId: gymClass.classId, title: suffix, content: suffix });
+      const attendance = await m.ClassAttendance.create({ attendanceDate: '2026-12-10', classId: gymClass.classId, memberId: member.memberId, bookingId: booking.bookingId, status: 'attended', recordedBy: user.userId });
+      const notification = await m.Notification.create({ category: 'report', sourceModule: 'test', targetRole: 'Trainer', createdByUserId: user.userId, memberId: member.memberId, subscriptionId: subscription.subscriptionId, reportId: report.reportId, relatedClassId: gymClass.classId, type: 'test', title: suffix, message: suffix });
+      const recipient = await m.NotificationRecipient.create({ notificationId: notification.notificationId, recipientUserId: user.userId });
+
+      await member.update({ fullName: `${suffix}-updated` });
+      assert.equal((await m.Member.findByPk(member.memberId)).fullName, `${suffix}-updated`);
+      const modelUpdates = [
+        [guest, { fullName: `${suffix}-guest-updated` }], [plan, { tier: 'updated' }], [dailyPass, { currency: 'USD' }],
+        [promotion, { title: `${suffix}-promotion-updated` }], [equipment, { notes: 'updated' }], [category, { status: 'Inactive' }],
+        [trainer, { specialty: 'Updated' }], [subscription, { bonusDays: 1 }], [gymClass, { location: 'Studio A' }],
+        [gymAttendance, { checkOutAt: '2026-12-10 10:00:00.000' }], [workAttendance, { notes: 'updated' }],
+        [expense, { description: `${suffix}-expense-updated` }], [payment, { referenceId: 'updated' }],
+        [booking, { status: 'cancelled', cancelledBy: user.userId }], [report, { title: `${suffix}-report-updated` }],
+        [attendance, { status: 'missed' }], [notification, { title: `${suffix}-notification-updated` }], [recipient, { status: 'read' }]
+      ];
+      for (const [record, values] of modelUpdates) {
+        await record.update(values);
+        await record.reload();
+        for (const [attribute, value] of Object.entries(values)) {
+          const actual = record.get(attribute);
+          if (actual instanceof Date) assert.ok(!Number.isNaN(actual.getTime()), `${record.constructor.name}.${attribute} persisted as a date`);
+          else assert.equal(actual, value, `${record.constructor.name}.${attribute} persisted`);
+        }
+      }
+      for (const record of [member, guest, plan, dailyPass, promotion, equipment, category, trainer, subscription, gymClass, gymAttendance, workAttendance, expense, payment, booking, report, attendance, notification, recipient]) assert.ok(record.get(record.constructor.primaryKeyAttribute) !== undefined);
+      const loaded = await m.Notification.findByPk(notification.notificationId, { include: [{ model: m.Member, as: 'member' }, { model: m.Subscription, as: 'subscription', include: [{ model: m.MembershipPlan, as: 'membershipPlan' }, { model: m.Payment, as: 'payments' }] }, { model: m.StaffReport, as: 'staffReport', include: [{ model: m.GymClass, as: 'relatedGymClass', include: [{ model: m.Trainer, as: 'trainer', include: [{ model: m.Staff, as: 'staff' }] }, { model: m.ClassBooking, as: 'classBookings', include: [{ model: m.ClassAttendance, as: 'classAttendance' }] }] }] }, { model: m.NotificationRecipient, as: 'recipients', include: [{ model: m.User, as: 'recipientUser' }] }] });
+      assert.equal(loaded.member.memberId, String(member.memberId));
+      assert.equal(loaded.subscription.membershipPlan.planId, String(plan.planId));
+      assert.equal(loaded.staffReport.relatedGymClass.trainer.staff.staffId, staff.staffId);
+      assert.equal(loaded.recipients[0].recipientUser.userId, user.userId);
+      assert.equal((await m.GymMemberAttendance.findByPk(gymAttendance.attendanceId, { include: [{ model: m.User, as: 'checkedInByUser' }] })).checkedInByUser.userId, user.userId);
+      assert.equal((await m.StaffWorkAttendance.findByPk(workAttendance.staffWorkAttendanceId, { include: [{ model: m.Staff, as: 'staff' }] })).staff.staffId, staff.staffId);
+      assert.equal((await m.Expense.findByPk(expense.expenseId, { include: [{ model: m.ExpenseCategory, as: 'expenseCategory' }] })).expenseCategory.categoryId, String(category.categoryId));
+      assert.equal((await m.Promotion.findByPk(promotion.promotionId, { include: [{ model: m.Subscription, as: 'subscriptions' }] })).subscriptions.length, 1);
+      assert.equal((await m.Guest.findByPk(guest.guestId, { include: [{ model: m.ClassAttendance, as: 'classAttendances' }, { model: m.Payment, as: 'payments' }] })).classAttendances.length, 0);
+      assert.equal((await m.DailyPass.findByPk(dailyPass.dailyPassId, { include: [{ model: m.Payment, as: 'payments' }] })).payments.length, 0);
+      assert.equal((await m.Member.findByPk(member.memberId, { include: [{ model: m.GymMemberAttendance, as: 'gymMemberAttendances' }, { model: m.ClassAttendance, as: 'classAttendances' }, { model: m.Notification, as: 'notifications' }] })).notifications.length, 1);
+      await assert.rejects(m.NotificationRecipient.create({ notificationId: notification.notificationId, recipientUserId: user.userId }));
+      await assert.rejects(m.Payment.create({ receiptNo: `${suffix}-bad-fk`, paymentType: 'daily', memberId: '18446744073709551614', paymentMethod: 'cash', amount: '0.10', currency: 'MMK' }));
+      await assert.rejects(m.Equipment.create({ name: `${suffix}-bad`, quantity: -1, conditionStatus: 'Good' }));
+
+      for (const [model, where] of [[m.NotificationRecipient, { notificationRecipientId: recipient.notificationRecipientId }], [m.Notification, { notificationId: notification.notificationId }], [m.ClassAttendance, { classAttendanceId: attendance.classAttendanceId }], [m.StaffReport, { reportId: report.reportId }], [m.ClassBooking, { bookingId: booking.bookingId }], [m.Payment, { paymentId: payment.paymentId }], [m.Expense, { expenseId: expense.expenseId }], [m.StaffWorkAttendance, { staffWorkAttendanceId: workAttendance.staffWorkAttendanceId }], [m.GymMemberAttendance, { attendanceId: gymAttendance.attendanceId }], [m.GymClass, { classId: gymClass.classId }], [m.Subscription, { subscriptionId: subscription.subscriptionId }], [m.Equipment, { equipmentId: equipment.equipmentId }], [m.Trainer, { trainerId: trainer.trainerId }], [m.ExpenseCategory, { categoryId: category.categoryId }], [m.DailyPass, { dailyPassId: dailyPass.dailyPassId }], [m.Promotion, { promotionId: promotion.promotionId }], [m.MembershipPlan, { planId: plan.planId }], [m.Guest, { guestId: guest.guestId }], [m.Member, { memberId: member.memberId }], [m.Staff, { staffId: staff.staffId }], [m.User, { userId: user.userId }]]) {
+        const primaryKey = model.primaryKeyAttribute;
+        const primaryKeyValue = where[primaryKey];
+        await model.destroy({ where });
+        assert.equal(await model.findByPk(primaryKeyValue), null, `${model.name} deletion persisted`);
+      }
+    });
+
+    await t.test('enforces foundation defaults, unique keys, checks, and the trainer one-to-one foreign key', async () => {
+      const suffix = `foundation-${Date.now()}-${nextValue()}`;
+      const memberCode = `m${Date.now()}${nextValue()}`;
+      const guestPhone = `+95${nextValue().toString().padStart(8, '0')}`;
+      const promotionCode = `${suffix}-promo`;
+      const categoryName = `${suffix}-category`;
+      let staffId;
+
+      try {
+        await sequelize.query(
+          'INSERT INTO members (member_code, full_name, phone) VALUES (:memberCode, :fullName, :phone)',
+          { replacements: { memberCode, fullName: 'Foundation Member', phone: `+959${nextValue()}` } }
+        );
+        const memberId = (await queryRows('SELECT member_id FROM members WHERE member_code = :memberCode', {
+          memberCode
+        }))[0].member_id;
+        await expectRejected(sequelize.query(
+          `INSERT INTO members (member_id, member_code, full_name, phone)
+           VALUES (:memberId, :duplicateCode, :fullName, :phone)`,
+          {
+            replacements: {
+              memberId, duplicateCode: `d${Date.now()}${nextValue()}`,
+              fullName: 'Duplicate Primary Key', phone: `+959${nextValue()}`
+            }
+          }
+        ));
+        await expectRejected(sequelize.query(
+          'INSERT INTO members (member_code, full_name, phone) VALUES (:memberCode, :fullName, :phone)',
+          { replacements: { memberCode, fullName: 'Duplicate Member', phone: `+959${nextValue()}` } }
+        ));
+
+        await sequelize.query(
+          'INSERT INTO guests (full_name, phone, guest_type) VALUES (:fullName, :phone, :guestType)',
+          { replacements: { fullName: 'Foundation Guest', phone: guestPhone, guestType: 'both' } }
+        );
+        await expectRejected(sequelize.query(
+          'INSERT INTO guests (full_name, phone, guest_type) VALUES (:fullName, :phone, :guestType)',
+          { replacements: { fullName: 'Duplicate Guest', phone: guestPhone, guestType: 'class' } }
+        ));
+
+        await sequelize.query(
+          `INSERT INTO membership_plans (name, duration_months, price, currency)
+           VALUES (:name, :durationMonths, :price, :currency)`,
+          { replacements: { name: `${suffix}-plan`, durationMonths: 1, price: '100.00', currency: 'MMK' } }
+        );
+        await expectRejected(sequelize.query(
+          `INSERT INTO membership_plans (name, duration_months, price, currency)
+           VALUES (:name, :durationMonths, :price, :currency)`,
+          { replacements: { name: `${suffix}-invalid-plan`, durationMonths: 0, price: '100.00', currency: 'MMK' } }
+        ));
+
+        await sequelize.query(
+          'INSERT INTO daily_passes (tier, price, currency) VALUES (:tier, :price, :currency)',
+          { replacements: { tier: 'express', price: '25.00', currency: 'MMK' } }
+        );
+        await expectRejected(sequelize.query(
+          'INSERT INTO daily_passes (tier, price, currency) VALUES (:tier, :price, :currency)',
+          { replacements: { tier: 'express', price: '25.00', currency: 'MMK' } }
+        ));
+        await expectRejected(sequelize.query(
+          'INSERT INTO daily_passes (tier, price, currency) VALUES (:tier, :price, :currency)',
+          { replacements: { tier: 'standard', price: '-1.00', currency: 'MMK' } }
+        ));
+
+        await sequelize.query(
+          'INSERT INTO promotions (code, title, max_uses) VALUES (:code, :title, :maxUses)',
+          { replacements: { code: promotionCode, title: 'Foundation Promotion', maxUses: 2 } }
+        );
+        await expectRejected(sequelize.query(
+          `INSERT INTO promotions (code, title, start_date, end_date)
+           VALUES (:code, :title, :startDate, :endDate)`,
+          { replacements: { code: `${suffix}-dates`, title: 'Invalid Dates', startDate: '2026-12-02', endDate: '2026-12-01' } }
+        ));
+        await expectRejected(sequelize.query(
+          'INSERT INTO promotions (code, title, max_uses, used_count) VALUES (:code, :title, :maxUses, :usedCount)',
+          { replacements: { code: `${suffix}-uses`, title: 'Invalid Uses', maxUses: 1, usedCount: 2 } }
+        ));
+
+        await sequelize.query(
+          `INSERT INTO equipment (name, quantity, condition_status, last_maintenance_on, next_maintenance_on)
+           VALUES (:name, :quantity, :conditionStatus, :lastMaintenanceOn, :nextMaintenanceOn)`,
+          {
+            replacements: {
+              name: `${suffix}-equipment`, quantity: 1, conditionStatus: 'Good',
+              lastMaintenanceOn: '2026-12-01', nextMaintenanceOn: '2026-12-02'
+            }
+          }
+        );
+        await expectRejected(sequelize.query(
+          `INSERT INTO equipment (name, quantity, condition_status, last_maintenance_on, next_maintenance_on)
+           VALUES (:name, :quantity, :conditionStatus, :lastMaintenanceOn, :nextMaintenanceOn)`,
+          {
+            replacements: {
+              name: `${suffix}-invalid-equipment`, quantity: 1, conditionStatus: 'Good',
+              lastMaintenanceOn: '2026-12-02', nextMaintenanceOn: '2026-12-01'
+            }
+          }
+        ));
+
+        await sequelize.query('INSERT INTO expense_categories (name) VALUES (:name)', {
+          replacements: { name: categoryName }
+        });
+        await expectRejected(sequelize.query('INSERT INTO expense_categories (name) VALUES (:name)', {
+          replacements: { name: categoryName }
+        }));
+
+        await sequelize.query('INSERT INTO staff (full_name) VALUES (:fullName)', {
+          replacements: { fullName: `${suffix}-staff` }
+        });
+        staffId = (await queryRows('SELECT staff_id FROM staff WHERE full_name = :fullName', {
+          fullName: `${suffix}-staff`
+        }))[0].staff_id;
+        await sequelize.query('INSERT INTO trainers (staff_id) VALUES (:staffId)', { replacements: { staffId } });
+        await expectRejected(sequelize.query('INSERT INTO trainers (staff_id) VALUES (:staffId)', { replacements: { staffId } }));
+        await expectRejected(sequelize.query('INSERT INTO trainers (staff_id) VALUES (:staffId)', {
+          replacements: { staffId: 4294967295 }
+        }));
+        await expectRejected(sequelize.query('INSERT INTO trainers (staff_id, session_rate) VALUES (:staffId, :sessionRate)', {
+          replacements: { staffId: 4294967294, sessionRate: '-1.00' }
+        }));
+
+        const defaults = await queryRows(
+          `SELECT
+             (SELECT status FROM members WHERE member_code = :memberCode) AS memberStatus,
+             (SELECT visit_count FROM guests WHERE phone = :guestPhone) AS guestVisits,
+             (SELECT registration_fee FROM membership_plans WHERE name = :planName) AS registrationFee,
+             (SELECT announced FROM membership_plans WHERE name = :planName) AS planAnnounced,
+             (SELECT status FROM membership_plans WHERE name = :planName) AS planStatus,
+             (SELECT announced FROM daily_passes WHERE tier = 'express') AS passAnnounced,
+             (SELECT status FROM daily_passes WHERE tier = 'express') AS passStatus,
+             (SELECT used_count FROM promotions WHERE code = :promotionCode) AS promotionUses,
+             (SELECT status FROM promotions WHERE code = :promotionCode) AS promotionStatus,
+             (SELECT status FROM expense_categories WHERE name = :categoryName) AS categoryStatus,
+             (SELECT status FROM trainers WHERE staff_id = :staffId) AS trainerStatus`,
+          { memberCode, guestPhone, planName: `${suffix}-plan`, promotionCode, categoryName, staffId }
+        );
+        assert.deepEqual(defaults[0], {
+          memberStatus: 'active', guestVisits: 0, registrationFee: '0.00', planAnnounced: 0,
+          planStatus: 'inactive', passAnnounced: 0, passStatus: 'inactive', promotionUses: 0,
+          promotionStatus: 'inactive', categoryStatus: 'Active', trainerStatus: 'Active'
+        });
+      } finally {
+        if (staffId) {
+          await sequelize.query('DELETE FROM trainers WHERE staff_id = :staffId', { replacements: { staffId } });
+          await sequelize.query('DELETE FROM staff WHERE staff_id = :staffId', { replacements: { staffId } });
+        }
+        await sequelize.query('DELETE FROM members WHERE member_code = :memberCode', { replacements: { memberCode } });
+        await sequelize.query('DELETE FROM guests WHERE phone = :guestPhone', { replacements: { guestPhone } });
+        await sequelize.query('DELETE FROM membership_plans WHERE name = :planName', { replacements: { planName: `${suffix}-plan` } });
+        await sequelize.query('DELETE FROM daily_passes WHERE tier IN (\'express\', \'standard\')');
+        await sequelize.query('DELETE FROM promotions WHERE code LIKE :prefix', { replacements: { prefix: `${suffix}%` } });
+        await sequelize.query('DELETE FROM equipment WHERE name LIKE :prefix', { replacements: { prefix: `${suffix}%` } });
+        await sequelize.query('DELETE FROM expense_categories WHERE name = :categoryName', { replacements: { categoryName } });
+      }
+    });
+
     const adminRole = (await queryRows(
       'SELECT role_id FROM roles WHERE name = :name',
       { name: 'Admin' }
     ))[0];
     let compensationStaffId;
+
+    await t.test('enforces DB-002B relationships, nullable unique values, composite keys, and checks', async () => {
+      const suffix = `b${Date.now()}${nextValue()}`;
+      const email = `${suffix}@example.test`;
+      let userId;
+      const ids = {};
+      try {
+        await sequelize.query(
+          'INSERT INTO users (role_id, email, password_hash) VALUES (:roleId, :email, :passwordHash)',
+          { replacements: { roleId: adminRole.role_id, email, passwordHash: 'database-test-password-hash' } }
+        );
+        userId = (await queryRows('SELECT user_id FROM users WHERE email = :email', { email }))[0].user_id;
+        await sequelize.query('INSERT INTO staff (user_id, full_name) VALUES (:userId, :fullName)', { replacements: { userId, fullName: suffix } });
+        const staffId = (await queryRows('SELECT staff_id FROM staff WHERE user_id = :userId', { userId }))[0].staff_id;
+        await sequelize.query('INSERT INTO trainers (staff_id) VALUES (:staffId)', { replacements: { staffId } });
+        const trainerId = (await queryRows('SELECT trainer_id FROM trainers WHERE staff_id = :staffId', { staffId }))[0].trainer_id;
+        await sequelize.query('INSERT INTO members (member_code, full_name, phone) VALUES (:code, :name, :phone)', { replacements: { code: suffix, name: suffix, phone: `+959${nextValue()}` } });
+        ids.memberId = (await queryRows('SELECT member_id FROM members WHERE member_code = :code', { code: suffix }))[0].member_id;
+        await sequelize.query('INSERT INTO guests (full_name, guest_type) VALUES (:name, :type)', { replacements: { name: suffix, type: 'class' } });
+        ids.guestId = (await queryRows('SELECT guest_id FROM guests WHERE full_name = :name', { name: suffix }))[0].guest_id;
+        await sequelize.query('INSERT INTO membership_plans (name, duration_months, price, currency) VALUES (:name, 1, 1.00, :currency)', { replacements: { name: suffix, currency: 'MMK' } });
+        ids.planId = (await queryRows('SELECT plan_id FROM membership_plans WHERE name = :name', { name: suffix }))[0].plan_id;
+        await sequelize.query('INSERT INTO promotions (code, title) VALUES (:code, :title)', { replacements: { code: suffix, title: suffix } });
+        ids.promotionId = (await queryRows('SELECT promotion_id FROM promotions WHERE code = :code', { code: suffix }))[0].promotion_id;
+        await sequelize.query('INSERT INTO daily_passes (tier, price, currency) VALUES (:tier, 1.00, :currency)', { replacements: { tier: 'premium', currency: 'MMK' } });
+        ids.dailyPassId = (await queryRows("SELECT daily_pass_id FROM daily_passes WHERE tier = 'premium'"))[0].daily_pass_id;
+        await sequelize.query('INSERT INTO expense_categories (name) VALUES (:name)', { replacements: { name: suffix } });
+        ids.categoryId = (await queryRows('SELECT category_id FROM expense_categories WHERE name = :name', { name: suffix }))[0].category_id;
+        await sequelize.query('INSERT INTO subscriptions (member_id, plan_id, promotion_id) VALUES (:memberId, :planId, :promotionId)', { replacements: ids });
+        ids.subscriptionId = (await queryRows('SELECT subscription_id FROM subscriptions WHERE member_id = :memberId ORDER BY subscription_id DESC LIMIT 1', ids))[0].subscription_id;
+        await sequelize.query('INSERT INTO subscriptions (member_id, plan_id) VALUES (:memberId, :planId)', { replacements: ids });
+        await expectRejected(sequelize.query('INSERT INTO subscriptions (member_id, plan_id, start_date, end_date) VALUES (:memberId, :planId, :startDate, :endDate)', { replacements: { ...ids, startDate: '2026-02-02', endDate: '2026-02-01' } }));
+        await sequelize.query('INSERT INTO gym_classes (trainer_id, created_by, name, starts_at, ends_at, capacity) VALUES (:trainerId, :userId, :name, :startsAt, :endsAt, 1)', { replacements: { trainerId, userId, name: suffix, startsAt: '2026-02-01 10:00:00.000', endsAt: '2026-02-01 11:00:00.000' } });
+        ids.classId = (await queryRows('SELECT class_id FROM gym_classes WHERE name = :name', { name: suffix }))[0].class_id;
+        await expectRejected(sequelize.query('INSERT INTO gym_classes (trainer_id, created_by, name, starts_at, ends_at, capacity) VALUES (:trainerId, :userId, :name, :startsAt, :endsAt, 0)', { replacements: { trainerId, userId, name: `${suffix}x`, startsAt: '2026-02-01 10:00:00.000', endsAt: '2026-02-01 11:00:00.000' } }));
+        await sequelize.query('INSERT INTO class_bookings (class_id, member_id, booked_by) VALUES (:classId, :memberId, :userId)', { replacements: { ...ids, userId } });
+        ids.bookingId = (await queryRows('SELECT booking_id FROM class_bookings WHERE class_id = :classId', ids))[0].booking_id;
+        await sequelize.query('INSERT INTO class_attendance (attendance_date, class_id, member_id, booking_id, status, recorded_by) VALUES (:date, :classId, :memberId, :bookingId, :status, :userId)', { replacements: { ...ids, userId, date: '2026-02-01', status: 'attended' } });
+        await expectRejected(sequelize.query('INSERT INTO class_attendance (attendance_date, class_id, status, recorded_by) VALUES (:date, :classId, :status, :userId)', { replacements: { ...ids, userId, date: '2026-02-02', status: 'attended' } }));
+        await expectRejected(sequelize.query('INSERT INTO class_attendance (attendance_date, class_id, member_id, guest_id, status, recorded_by) VALUES (:date, :classId, :memberId, :guestId, :status, :userId)', { replacements: { ...ids, userId, date: '2026-02-02', status: 'attended' } }));
+        await sequelize.query('INSERT INTO expenses (category_id, recorded_by, expense_date, amount, description) VALUES (:categoryId, :userId, :date, 1.00, :description)', { replacements: { ...ids, userId, date: '2026-02-01', description: suffix } });
+        await expectRejected(sequelize.query('INSERT INTO expenses (category_id, recorded_by, expense_date, amount, description) VALUES (:categoryId, :userId, :date, 0.00, :description)', { replacements: { ...ids, userId, date: '2026-02-01', description: `${suffix}x` } }));
+        await sequelize.query('INSERT INTO payments (receipt_no, payment_type, amount, currency, payment_method) VALUES (:receiptNo, :type, 0.00, :currency, :method)', { replacements: { receiptNo: suffix, type: 'daily', currency: 'MMK', method: 'cash' } });
+        await expectRejected(sequelize.query('INSERT INTO payments (receipt_no, payment_type, amount, currency, payment_method, receipt_printed) VALUES (:receiptNo, :type, 1.00, :currency, :method, 2)', { replacements: { receiptNo: `${suffix}x`, type: 'daily', currency: 'MMK', method: 'cash' } }));
+        await sequelize.query('INSERT INTO staff_reports (submitted_by_user_id, report_type, title, content) VALUES (:userId, :type, :title, :content)', { replacements: { userId, type: 'general', title: suffix, content: suffix } });
+        ids.reportId = (await queryRows('SELECT report_id FROM staff_reports WHERE title = :title', { title: suffix }))[0].report_id;
+        await sequelize.query('INSERT INTO notifications (category, source_module, target_role, report_id, type, title, message) VALUES (:category, :sourceModule, :targetRole, :reportId, :type, :title, :message)', { replacements: { ...ids, category: 'report', sourceModule: 'staff_reports', targetRole: 'admin', type: 'report_submitted', title: suffix, message: suffix } });
+        ids.notificationId = (await queryRows('SELECT notification_id FROM notifications WHERE title = :title', { title: suffix }))[0].notification_id;
+        await sequelize.query('INSERT INTO notification_recipients (notification_id, recipient_user_id) VALUES (:notificationId, :userId)', { replacements: { ...ids, userId } });
+        await expectRejected(sequelize.query('INSERT INTO notification_recipients (notification_id, recipient_user_id) VALUES (:notificationId, :userId)', { replacements: { ...ids, userId } }));
+      } finally {
+        for (const [table, field, value] of [['notification_recipients', 'notification_id', ids.notificationId], ['notifications', 'notification_id', ids.notificationId], ['staff_reports', 'report_id', ids.reportId], ['class_attendance', 'booking_id', ids.bookingId], ['class_bookings', 'booking_id', ids.bookingId], ['gym_classes', 'class_id', ids.classId], ['payments', 'receipt_no', suffix], ['expenses', 'description', suffix], ['subscriptions', 'member_id', ids.memberId], ['daily_passes', 'daily_pass_id', ids.dailyPassId], ['promotions', 'promotion_id', ids.promotionId], ['membership_plans', 'plan_id', ids.planId], ['expense_categories', 'category_id', ids.categoryId], ['guests', 'guest_id', ids.guestId], ['members', 'member_id', ids.memberId]]) if (value !== undefined) await sequelize.query(`DELETE FROM ${table} WHERE ${field} = :value`, { replacements: { value } });
+        if (userId) { await sequelize.query('DELETE FROM trainers WHERE staff_id IN (SELECT staff_id FROM staff WHERE user_id = :userId)', { replacements: { userId } }); await sequelize.query('DELETE FROM staff WHERE user_id = :userId', { replacements: { userId } }); await sequelize.query('DELETE FROM users WHERE user_id = :userId', { replacements: { userId } }); }
+      }
+    });
 
     await t.test('enforces role and user constraints', async () => {
       await expectRejected(
@@ -1620,6 +2295,35 @@ test('database migrations and constraints', { timeout: 60000 }, async (t) => {
       assert.equal(Number(preservedAfter.count), 1);
     });
 
+    await t.test('returns BIGINT identifiers and DECIMAL monetary values as exact strings', async () => {
+      const m = databaseModels;
+      const suffix = `numeric-${Date.now()}-${nextValue()}`;
+      const identifiers = ['9007199254740991', '9007199254740993', '18446744073709551615'];
+      const amounts = ['0.10', '0.29', '12345678.91', '9999999999.99'];
+      try {
+        for (const [index, memberId] of identifiers.entries()) {
+          await m.Member.create({ memberId, memberCode: `${suffix}-${index}`, fullName: suffix, phone: `+95900000${index}` });
+        }
+        const members = await m.Member.findAll({ where: { memberCode: identifiers.map((_, index) => `${suffix}-${index}`) }, order: [['memberId', 'ASC']] });
+        assert.deepEqual(members.map((member) => member.memberId), identifiers);
+        members.forEach((member) => assert.equal(typeof member.memberId, 'string'));
+        for (const [index, amount] of amounts.entries()) {
+          await m.Payment.create({ receiptNo: `${suffix}-${index}`, paymentType: 'daily', memberId: identifiers[2], paymentMethod: 'cash', amount, currency: 'MMK' });
+        }
+        const payments = await m.Payment.findAll({ where: { receiptNo: amounts.map((_, index) => `${suffix}-${index}`) }, order: [['receiptNo', 'ASC']] });
+        assert.deepEqual(payments.map((payment) => payment.amount), amounts);
+        payments.forEach((payment) => {
+          assert.equal(typeof payment.paymentId, 'string');
+          assert.equal(typeof payment.memberId, 'string');
+          assert.equal(typeof payment.amount, 'string');
+          assert.equal(payment.memberId, identifiers[2]);
+        });
+      } finally {
+        await m.Payment.destroy({ where: { receiptNo: amounts.map((_, index) => `${suffix}-${index}`) } });
+        await m.Member.destroy({ where: { memberCode: identifiers.map((_, index) => `${suffix}-${index}`) } });
+      }
+    });
+
     await cleanupTemporaryRecords();
     await assertTestDatabase();
     runCli('db:migrate:undo:all', '--env', 'test');
@@ -1684,10 +2388,7 @@ test('database migrations and constraints', { timeout: 60000 }, async (t) => {
       assert.deepEqual(await tableNames(), []);
     });
   } finally {
-    try {
-      await cleanupTemporaryRecords();
-    } finally {
-      await Promise.all([sequelize.close(), databaseModels.sequelize.close()]);
-    }
+    if (preflightPassed) await cleanupTemporaryRecords();
+    await Promise.all([sequelize.close(), databaseModels.sequelize.close()]);
   }
 });
