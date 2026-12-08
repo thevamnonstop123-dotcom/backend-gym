@@ -1,0 +1,153 @@
+# OTM Gym repository secret-scanning configuration.
+#
+# Compatible with Gitleaks 8.30.1. Built-in detection rules are inherited and
+# none are disabled. Additions below target the credential formats this project
+# actually uses: JWT signing secrets and MySQL passwords. All exceptions are
+# scoped to a specific path AND a specific synthetic value or documented
+# placeholder. No real credential is allowlisted.
+
+title = "OTM Gym secret scanning"
+minVersion = "v8.30.1"
+
+[extend]
+useDefault = true
+
+# ---------------------------------------------------------------------------
+# Project-specific detection rules
+# ---------------------------------------------------------------------------
+
+[[rules]]
+id = "otm-jwt-signing-secret"
+description = "Hardcoded JWT signing secret assigned to JWT_SECRET."
+regex = '''(?i)\bJWT[_-]?SECRET\s*[:=]\s*["'`]?([A-Za-z0-9+/=_-]{16,})["'`]?'''
+secretGroup = 1
+entropy = 3.0
+keywords = ["jwt", "secret"]
+
+[[rules]]
+id = "otm-database-password"
+description = "Hardcoded MySQL password assigned to DB_PASSWORD."
+regex = '''(?i)\bDB[_-]?PASSWORD\s*[:=]\s*["'`]?([^\s"'`]+)["'`]?'''
+secretGroup = 1
+keywords = ["db_password", "password"]
+
+[[rules]]
+id = "otm-high-entropy-secret-assignment"
+description = "High-entropy value assigned to a secret-like configuration key."
+regex = '''(?i)\b[A-Z0-9_]*(?:SECRET|TOKEN|PASSWORD|API[_-]?KEY|ACCESS[_-]?KEY|PRIVATE[_-]?KEY)[A-Z0-9_]*\s*[:=]\s*["'`]?([A-Za-z0-9+/=_-]{24,})["'`]?'''
+secretGroup = 1
+entropy = 4.0
+keywords = ["secret", "token", "password", "api", "key", "access", "private"]
+
+# ---------------------------------------------------------------------------
+# Exceptions. Every entry states why it exists and is restricted to a path.
+# ---------------------------------------------------------------------------
+
+# The committed environment template intentionally contains inert placeholder
+# text. These strings cannot authenticate to anything.
+[[allowlists]]
+description = "Documented placeholders in the committed environment template"
+condition = "AND"
+paths = ['''(?:^|/)\.env\.example$''']
+regexTarget = "secret"
+regexes = [
+  '''^replace_with_a_local_secret$''',
+  '''^replace_with_a_private_32_byte_minimum_secret$'''
+]
+
+# The database setup guide repeats the same inert placeholder in a copyable
+# example; it is not a usable credential.
+[[allowlists]]
+description = "Documented placeholder in the database setup guide"
+condition = "AND"
+paths = ['''(?:^|/)docs/guides/database-setup\.md$''']
+regexTarget = "secret"
+regexes = [
+  '''^replace_with_a_local_secret$''',
+  '''^your_private_local_password$'''
+]
+
+# This configuration test intentionally exercises a documented placeholder and
+# supplies a generated test-secret variable. The latter is not secret material;
+# the assignment scanner sees the variable name rather than its runtime value.
+[[allowlists]]
+description = "Placeholder and generated test-secret variable in database configuration tests"
+condition = "AND"
+paths = ['''(?:^|/)test/database-config\.test\.js$''']
+regexTarget = "secret"
+regexes = [
+  '''^replace_with_a_private_32_byte_minimum_secret$''',
+  '''^validTestJwtSecret$'''
+]
+
+# Fixed, nonfunctional signing strings used by isolated unit tests. They never
+# reach a real environment and are asserted as test data only.
+[[allowlists]]
+description = "Synthetic JWT signing strings in isolated unit tests"
+condition = "AND"
+paths = [
+  '''(?:^|/)test/auth/authenticate\.test\.js$''',
+  '''(?:^|/)test/auth/auth\.service\.test\.js$''',
+  '''(?:^|/)test/auth/auth\.refresh\.test\.js$''',
+  '''(?:^|/)test/integration/routes\.integration\.test\.js$''',
+  '''(?:^|/)test/integration/staff\.routes\.integration\.test\.js$''',
+  '''(?:^|/)database-tests/database\.integration\.js$'''
+]
+regexTarget = "secret"
+regexes = [
+  '''^test-signing-secret-that-is-longer-than-32-bytes$''',
+  '''^route-test-signing-secret-that-is-longer-than-32-bytes$''',
+  '''^staff-route-test-signing-secret-that-is-longer-than-32-bytes$''',
+  '''^database-integration-test-signing-secret-32-bytes$''',
+  '''^wrong-secret$'''
+]
+
+# A fixed UUID is used as a refresh-token family identifier in test fixtures.
+# It contains no authentication material and is not a token.
+[[rules]]
+id = "generic-api-key"
+description = "Inherited rule with a scoped exception for a synthetic token-family fixture UUID."
+[[rules.allowlists]]
+description = "Synthetic token-family UUID in isolated test fixtures, not a credential"
+condition = "AND"
+paths = [
+  '''(?:^|/)test/auth/authenticate\.test\.js$''',
+  '''(?:^|/)test/auth/auth\.logout\.test\.js$''',
+  '''(?:^|/)test/auth/auth\.refresh\.test\.js$''',
+  '''(?:^|/)test/integration/routes\.integration\.test\.js$''',
+  '''(?:^|/)test/integration/staff\.routes\.integration\.test\.js$'''
+]
+regexTarget = "secret"
+regexes = ['''^c4d5f81d-04eb-43f9-b756-0e82119077ea$''']
+
+# A deliberate sentinel string used to assert that CLI output never contains
+# secret-like values. It is not a credential and cannot authenticate.
+[[allowlists]]
+description = "Deliberate redaction sentinel in the revocation output test"
+condition = "AND"
+paths = [
+  '''(?:^|/)test/scripts/revoke-all-sessions\.test\.js$'''
+]
+regexTarget = "secret"
+regexes = ['''^DO-NOT-PRINT-JWT-SECRET$''']
+
+# Synthetic MySQL passwords set in process.env by tests that run against an
+# isolated test database. They are not development or production credentials.
+[[allowlists]]
+description = "Synthetic DB passwords exposed only to isolated tests"
+condition = "AND"
+paths = [
+  '''(?:^|/)test/database-config\.test\.js$''',
+  '''(?:^|/)test/integration/routes\.integration\.test\.js$''',
+  '''(?:^|/)test/integration/staff\.routes\.integration\.test\.js$''',
+  '''(?:^|/)database-tests/database\.integration\.js$'''
+]
+regexTarget = "secret"
+regexes = [
+  '''^local_password$''',
+  '''^production_password$''',
+  '''^route-test-password$''',
+  '''^staff-route-test-password$''',
+  '''^database-test-password$''',
+  '''^  local password  $'''
+]
