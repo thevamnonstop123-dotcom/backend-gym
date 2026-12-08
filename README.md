@@ -1,0 +1,154 @@
+# OTM Gym backend
+
+This directory contains the OTM Gym Express API, Sequelize/MySQL schema, application tests, and guarded database integration tests. It implements authentication, fixed-role authorization, Staff Management, and local administrative CLI commands. The React frontend is not included.
+
+## Prerequisites
+
+- Node.js 24 LTS. The project declares `>=24.0.0`; compatibility with later major Node.js releases has not been verified.
+- MySQL 8.4 for database-backed commands.
+- A local development database and a separate empty test database when running `npm run test:db`.
+
+## Quick start — API health check
+
+From this directory:
+
+```bash
+npm ci
+npm run dev
+```
+
+`npm run dev` is a persistent server process. Keep it running, then open a second terminal and run a health check:
+
+Linux or macOS:
+
+```bash
+curl http://localhost:3000/api/health
+```
+
+Windows PowerShell:
+
+```powershell
+Invoke-RestMethod http://localhost:3000/api/health
+```
+
+`npm ci` installs the dependency versions committed in `package-lock.json`. The health endpoint works without `.env` or MySQL when `NODE_ENV` is absent because the application starts in development mode. Configure `.env` before using authentication, database, migration, administrative, or database-test commands. The npm commands below are intended for Linux, macOS, and Windows PowerShell except where a shell limitation is noted.
+
+## Full local development setup
+
+1. Install committed dependencies:
+
+   ```bash
+   npm ci
+   ```
+
+2. Create `.env` only when it does not already exist:
+
+   Linux/macOS terminal:
+
+   ```bash
+   [ -e .env ] && echo ".env already exists; not overwritten." || cp .env.example .env
+   ```
+
+   Windows PowerShell:
+
+   ```powershell
+   if (Test-Path .env) { Write-Host '.env already exists; not overwritten.' } else { Copy-Item .env.example .env }
+   ```
+
+3. Configure `.env` before running database commands. Supply the required database settings, JWT secret, token settings, issuer, audience, and other applicable environment variables. See the [database setup guide](docs/guides/database-setup.md) for the complete configuration and safe local MySQL examples.
+
+4. Restrict access to `.env` as local security hardening. This is not an application startup requirement:
+
+   Linux/macOS:
+
+   ```bash
+   chmod 600 .env
+   ```
+
+   Windows: keep the repository in a user-private directory and use appropriate filesystem access permissions. Do not apply broad ACL commands without reviewing their effect on the local account.
+
+5. Create `otm_gym_dev` locally. Create a separate empty test database only when database integration testing is required.
+
+6. Verify configuration and initialize the development database:
+
+   ```bash
+   npm run db:check
+   npm run db:migrate
+   npm run db:seed
+   ```
+
+   `npm run db:check` only verifies connectivity and inspects the Staff schema. It succeeds for a newly created empty database and reports that migrations are still required. Run migrations before seeding. Use `npm run db:migrate:status` whenever you need to inspect migration state.
+
+7. Create an initial Admin account through the trusted local CLI:
+
+   ```bash
+   npm run admin:create
+   ```
+
+8. Start the API and verify it from a second terminal:
+
+   ```bash
+   npm run dev
+   ```
+
+   Linux/macOS:
+
+   ```bash
+   curl http://localhost:3000/api/health
+   ```
+
+   Windows PowerShell:
+
+   ```powershell
+   Invoke-RestMethod http://localhost:3000/api/health
+   ```
+
+Use the [database setup guide](docs/guides/database-setup.md) for supported passwordless loopback development, migration compatibility, production account separation, and database-test safeguards.
+
+## Available commands
+
+Run these from `backend/`.
+
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Start the API with Node watch mode. |
+| `npm start` | Start the API normally. |
+| `npm test` | Run database-independent application tests. |
+| `npm run test:db` | Run guarded MySQL integration tests against `TEST_DB_NAME`. |
+| `npm run db:check` | Verify database connectivity and inspect the expected Staff schema without writing data. |
+| `npm run db:migrate:status` | Show Sequelize migration status. |
+| `npm run db:migrate` | Apply approved migrations. |
+| `npm run db:seed` | Add missing fixed system roles. |
+| `npm run admin:create` | Interactively create a local-development Admin account. |
+| `npm run admin:deactivate` | Interactively deactivate an Admin account while preserving at least one eligible Admin. |
+| `npm run admin:reactivate` | Interactively reactivate an Admin account. |
+| `npm run auth:revoke-all:dry-run` | Read-only local report before global session revocation. |
+| `npm run auth:revoke-all` | Interactively revoke all local-development sessions after a reviewed dry run. |
+
+`admin:create`, `admin:deactivate`, `admin:reactivate`, and `auth:revoke-all` are deliberately limited local-development tools. Do not treat them as production administration procedures. The global revocation command requires a stopped backend server, an interactive terminal, and the exact confirmation described in the [authentication documentation](docs/project/authentication.md).
+
+## Common setup issues
+
+- **Health works but database commands fail:** create `.env`, verify the local MySQL service, then run `npm run db:check`.
+- **RSA public-key retrieval error:** use `DB_ALLOW_PUBLIC_KEY_RETRIEVAL=true` only for a loopback development or test database when required by local MySQL authentication. Never use it for remote or production connections.
+- **Staff schema compatibility warning:** do not alter tables manually. Follow the existing-installation guidance in the [database setup guide](docs/guides/database-setup.md).
+- **Database tests refuse to run:** configure a separate empty database named by `TEST_DB_NAME`, and configure `DB_HOST` as a loopback host. The suite intentionally refuses development, remote, populated, and unexpected databases.
+
+## Documentation
+
+### Guides
+
+- [Getting started](docs/guides/getting-started.md) — minimal install, startup, and health check.
+- [Database setup](docs/guides/database-setup.md) — MySQL, migrations, seed data, Admin CLI, and safeguards.
+- [Development workflow](docs/guides/development-workflow.md) — contribution workflow, architecture, API conventions, and testing expectations.
+- [Middleware guide](docs/guides/middleware-guide.md) — authentication and authorization usage in routes.
+
+### Project reference
+
+- [Architecture](docs/project/architecture.md)
+- [Database design](docs/project/database-design.md)
+- [Authentication and account administration API](docs/project/authentication.md)
+- [Staff Management API](docs/project/staff-management.md)
+- [Role-Permission Matrix](docs/project/role-permission-matrix.md)
+- [Testing strategy](docs/project/testing-strategy.md)
+- [Known limitations](docs/project/known-limitations.md)
