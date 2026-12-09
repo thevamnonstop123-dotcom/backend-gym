@@ -146,6 +146,10 @@ test('staff creation route is Admin-only and executes its controller for an Admi
   const accessToken = createAccessToken({ userId: 41, authVersion: 0, tokenFamily }, getAuthConfig());
   const storageDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'otm-gym-route-images-'));
   const previousStorageDirectory = process.env.STAFF_IMAGE_STORAGE_DIR;
+  const employment = {
+    fullName: 'John Smith', phone: '09123456789', position: 'Trainer',
+    hireDate: '2026-12-01', salaryType: 'monthly', baseSalary: '125000.00'
+  };
   process.env.STAFF_IMAGE_STORAGE_DIR = storageDirectory;
 
   try {
@@ -170,13 +174,13 @@ test('staff creation route is Admin-only and executes its controller for an Admi
 
     currentRole = ROLES.ADMIN;
     const response = await request(server, {
-      token: accessToken, body: { fullName: 'John Smith', account: { mode: 'none' } }
+      token: accessToken, body: { ...employment, account: { mode: 'none' } }
     });
     assert.equal(response.status, 201);
     assert.deepEqual(response.body.data.staff.user, null);
     assert.equal((await request(server, {
       token: accessToken,
-      body: { fullName: 'John Smith', image: 'not-allowed.png', account: { mode: 'none' } }
+      body: { ...employment, image: 'not-allowed.png', account: { mode: 'none' } }
     })).status, 400);
 
     await t.test('Staff image routes authenticate before multipart parsing and manage private images safely', async () => {
@@ -230,11 +234,16 @@ test('staff creation route is Admin-only and executes its controller for an Admi
     const update = await request(server, {
       method: 'PUT', path: '/api/staff/7', token: accessToken, body: { fullName: 'Updated Name' }
     });
-    assert.equal(update.status, 200);
-    assert.equal(update.body.data.staff.fullName, 'Updated Name');
+    assert.equal(update.status, 400);
+    const correctedUpdate = await request(server, {
+      method: 'PUT', path: '/api/staff/7', token: accessToken,
+      body: { ...employment, fullName: 'Updated Name' }
+    });
+    assert.equal(correctedUpdate.status, 200);
+    assert.equal(correctedUpdate.body.data.staff.fullName, 'Updated Name');
     assert.equal((await request(server, {
       method: 'PUT', path: '/api/staff/7', token: accessToken,
-      body: { fullName: 'Updated Name', image: 'not-allowed.png' }
+      body: { ...employment, fullName: 'Updated Name', image: 'not-allowed.png' }
     })).status, 400);
 
     const roleChange = await request(server, {
