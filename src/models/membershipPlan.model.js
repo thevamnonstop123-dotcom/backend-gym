@@ -49,6 +49,22 @@ module.exports = (sequelize, DataTypes) => {
         allowNull: false,
         defaultValue: 0,
       },
+      announced_at: {
+        type: DataTypes.DATE,
+        allowNull: true,
+      },
+      effective_from: {
+        type: DataTypes.DATEONLY,
+        allowNull: true,
+      },
+      effective_to: {
+        type: DataTypes.DATEONLY,
+        allowNull: true,
+      },
+      history: {
+        type: DataTypes.JSON,
+        allowNull: true,
+      },
       status: {
         type: DataTypes.ENUM('active', 'inactive'),
         allowNull: false,
@@ -66,7 +82,10 @@ module.exports = (sequelize, DataTypes) => {
   );
 
   MembershipPlan.associate = (models) => {
-    MembershipPlan.hasMany(models.Subscription, { foreignKey: 'plan_id', as: 'subscriptions' });
+    MembershipPlan.hasMany(models.Subscription, {
+      foreignKey: 'plan_id',
+      as: 'subscriptions',
+    });
   };
 
   return MembershipPlan;

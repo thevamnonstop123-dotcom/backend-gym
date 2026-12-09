@@ -64,6 +64,41 @@ function normalizeStatus(rawStatus) {
   return status;
 }
 
+function normalizeDateOnly(value) {
+  if (value === undefined) return undefined;
+  if (value === null || String(value).trim() === '') return null;
+  return String(value).trim().slice(0, 10);
+}
+
+function parseHistory(value) {
+  if (Array.isArray(value)) return value;
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (!trimmed) return [];
+    try {
+      const parsed = JSON.parse(trimmed);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+function appendHistory(existingHistory, entry) {
+  const list = parseHistory(existingHistory);
+  return [
+    {
+      id: `hist_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      action: entry.action,
+      at: entry.at || new Date().toISOString(),
+      previous: entry.previous ?? null,
+      current: entry.current ?? null,
+    },
+    ...list,
+  ];
+}
+
 function normalizeFacilities(facilities) {
   if (facilities === undefined) {
     return undefined;
@@ -108,6 +143,11 @@ function normalizePlan(record) {
 
   const resolvedId = getAttr(plain, 'dailyPassId', 'daily_pass_id') ?? plain.id;
   const createdAt = getAttr(plain, 'createdAt', 'created_at') ?? null;
+  const announcedAt = getAttr(plain, 'announcedAt', 'announced_at') ?? null;
+  const effectiveFrom = getAttr(plain, 'effectiveFrom', 'effective_from') ?? null;
+  const effectiveTo = getAttr(plain, 'effectiveTo', 'effective_to') ?? null;
+  const history = parseHistory(getAttr(plain, 'history', 'history'));
+
   const facilitiesValue = Array.isArray(plain.facilities)
     ? plain.facilities
     : (plain.facilities ?? []);
@@ -124,6 +164,13 @@ function normalizePlan(record) {
     facilities: facilitiesValue,
     status: plain.status || 'active',
     announced: Boolean(plain.announced),
+    announced_at: announcedAt,
+    announcedAt,
+    effective_from: effectiveFrom,
+    effectiveFrom,
+    effective_to: effectiveTo,
+    effectiveTo,
+    history,
     createdAt,
     created_at: createdAt,
   };
@@ -148,43 +195,73 @@ function buildCreatePayload(data = {}, modelAttributes = {}) {
     throw err;
   }
 
+  const now = new Date();
+  const currency = String(data.currency || 'MMK').trim().toUpperCase();
+  const facilities = normalizeFacilities(data.facilities);
+  const status = normalizeStatus(data.status) || 'active';
+  const isAnnounced = data.announced !== undefined ? Boolean(data.announced) : false;
+  const announcedAt = isAnnounced ? now : null;
+
+  const rawEffectiveFrom =
+    data.effective_from !== undefined ? data.effective_from : data.effectiveFrom;
+  const rawEffectiveTo =
+    data.effective_to !== undefined ? data.effective_to : data.effectiveTo;
+  const effectiveFrom = normalizeDateOnly(rawEffectiveFrom) ?? null;
+  const effectiveTo = normalizeDateOnly(rawEffectiveTo) ?? null;
+
+  const initialHistory = appendHistory([], {
+    action: 'created',
+    at: now.toISOString(),
+    current: {
+      tier,
+      price,
+      currency,
+      facilities: facilities ?? [],
+      status,
+      announced: isAnnounced ? 1 : 0,
+      announced_at: announcedAt,
+      effective_from: effectiveFrom,
+      effective_to: effectiveTo,
+    },
+  });
+
   const payload = {};
   setModelField(payload, modelAttributes, 'tier', 'tier', tier);
   setModelField(payload, modelAttributes, 'price', 'price', price);
-  setModelField(
-    payload,
-    modelAttributes,
-    'currency',
-    'currency',
-    String(data.currency || 'MMK').trim().toUpperCase()
-  );
+  setModelField(payload, modelAttributes, 'currency', 'currency', currency);
 
-  const facilities = normalizeFacilities(data.facilities);
   if (facilities !== undefined) {
     setModelField(payload, modelAttributes, 'facilities', 'facilities', facilities);
   }
 
-  const status = normalizeStatus(data.status);
-  if (status !== undefined) {
-    setModelField(payload, modelAttributes, 'status', 'status', status);
-  }
-
-  if (data.announced !== undefined) {
-    setModelField(payload, modelAttributes, 'announced', 'announced', Boolean(data.announced) ? 1 : 0);
-  }
-
-  setModelField(payload, modelAttributes, 'createdAt', 'created_at', new Date());
+  setModelField(payload, modelAttributes, 'status', 'status', status);
+  setModelField(payload, modelAttributes, 'announced', 'announced', isAnnounced ? 1 : 0);
+  setModelField(payload, modelAttributes, 'announcedAt', 'announced_at', announcedAt);
+  setModelField(payload, modelAttributes, 'effectiveFrom', 'effective_from', effectiveFrom);
+  setModelField(payload, modelAttributes, 'effectiveTo', 'effective_to', effectiveTo);
+  setModelField(payload, modelAttributes, 'history', 'history', initialHistory);
+  setModelField(payload, modelAttributes, 'createdAt', 'created_at', now);
 
   return payload;
 }
 
-function buildUpdatePayload(data = {}, modelAttributes = {}) {
+function buildUpdatePayload(data = {}, existingPlain = {}, modelAttributes = {}) {
   const payload = {};
+  const previous = {};
+  const current = {};
+
+  const trackChange = (camelKey, snakeKey, prevVal, nextVal) => {
+    if (String(prevVal ?? '') !== String(nextVal ?? '')) {
+      previous[snakeKey] = prevVal ?? null;
+      current[snakeKey] = nextVal ?? null;
+      setModelField(payload, modelAttributes, camelKey, snakeKey, nextVal);
+    }
+  };
 
   const rawTier = data.tier !== undefined ? data.tier : data.name;
   const tier = normalizeTier(rawTier);
   if (tier !== undefined) {
-    setModelField(payload, modelAttributes, 'tier', 'tier', tier);
+    trackChange('tier', 'tier', existingPlain.tier, tier);
   }
 
   if (data.price !== undefined && data.price !== '') {
@@ -195,31 +272,70 @@ function buildUpdatePayload(data = {}, modelAttributes = {}) {
       err.status = 400;
       throw err;
     }
-    setModelField(payload, modelAttributes, 'price', 'price', price);
+    trackChange('price', 'price', existingPlain.price, price);
   }
 
   if (data.currency !== undefined) {
-    setModelField(
-      payload,
-      modelAttributes,
-      'currency',
-      'currency',
-      String(data.currency || 'MMK').trim().toUpperCase()
-    );
+    const currency = String(data.currency || 'MMK').trim().toUpperCase();
+    trackChange('currency', 'currency', existingPlain.currency, currency);
   }
 
   const facilities = normalizeFacilities(data.facilities);
   if (facilities !== undefined) {
-    setModelField(payload, modelAttributes, 'facilities', 'facilities', facilities);
+    const prevFac = existingPlain.facilities ?? null;
+    if (JSON.stringify(prevFac) !== JSON.stringify(facilities)) {
+      previous.facilities = prevFac;
+      current.facilities = facilities;
+      setModelField(payload, modelAttributes, 'facilities', 'facilities', facilities);
+    }
   }
 
   const status = normalizeStatus(data.status);
   if (status !== undefined) {
-    setModelField(payload, modelAttributes, 'status', 'status', status);
+    trackChange('status', 'status', existingPlain.status, status);
+  }
+
+  const rawEffectiveFrom =
+    data.effective_from !== undefined ? data.effective_from : data.effectiveFrom;
+  const effFrom = normalizeDateOnly(rawEffectiveFrom);
+  if (effFrom !== undefined) {
+    const prevEffFrom = normalizeDateOnly(
+      getAttr(existingPlain, 'effectiveFrom', 'effective_from')
+    );
+    trackChange('effectiveFrom', 'effective_from', prevEffFrom, effFrom);
+  }
+
+  const rawEffectiveTo =
+    data.effective_to !== undefined ? data.effective_to : data.effectiveTo;
+  const effTo = normalizeDateOnly(rawEffectiveTo);
+  if (effTo !== undefined) {
+    const prevEffTo = normalizeDateOnly(
+      getAttr(existingPlain, 'effectiveTo', 'effective_to')
+    );
+    trackChange('effectiveTo', 'effective_to', prevEffTo, effTo);
   }
 
   if (data.announced !== undefined) {
-    setModelField(payload, modelAttributes, 'announced', 'announced', Boolean(data.announced) ? 1 : 0);
+    const nextAnnounced = Boolean(data.announced) ? 1 : 0;
+    const prevAnnounced = Boolean(existingPlain.announced) ? 1 : 0;
+    trackChange('announced', 'announced', prevAnnounced, nextAnnounced);
+
+    const prevAnnouncedAt = getAttr(existingPlain, 'announcedAt', 'announced_at');
+    if (nextAnnounced === 1 && !prevAnnouncedAt) {
+      const now = new Date();
+      trackChange('announcedAt', 'announced_at', prevAnnouncedAt, now);
+    }
+  }
+
+  if (Object.keys(current).length > 0) {
+    const existingHistory = getAttr(existingPlain, 'history', 'history');
+    const nextHistory = appendHistory(existingHistory, {
+      action: 'updated',
+      at: new Date().toISOString(),
+      previous,
+      current,
+    });
+    setModelField(payload, modelAttributes, 'history', 'history', nextHistory);
   }
 
   return payload;
@@ -295,10 +411,13 @@ async function update(id, data = {}) {
   }
 
   const attrs = DailyPass.rawAttributes || {};
-  const payload = buildUpdatePayload(data, attrs);
+  const existingPlain = record.get({ plain: true });
+  const payload = buildUpdatePayload(data, existingPlain, attrs);
 
   try {
-    await record.update(payload);
+    if (Object.keys(payload).length > 0) {
+      await record.update(payload);
+    }
     return normalizePlan(record);
   } catch (err) {
     if (err.name === 'SequelizeUniqueConstraintError') {
@@ -324,25 +443,33 @@ async function announce(id) {
   }
 
   const attrs = DailyPass.rawAttributes || {};
+  const existingPlain = record.get({ plain: true });
+  const now = new Date();
+  const prevAnnounced = Boolean(existingPlain.announced) ? 1 : 0;
+  const prevAnnouncedAt = getAttr(existingPlain, 'announcedAt', 'announced_at');
+  const nextAnnouncedAt = prevAnnouncedAt || now;
+  const existingHistory = getAttr(existingPlain, 'history', 'history');
+
+  const nextHistory = appendHistory(existingHistory, {
+    action: 'announced',
+    at: now.toISOString(),
+    previous: {
+      announced: prevAnnounced,
+      announced_at: prevAnnouncedAt ?? null,
+    },
+    current: {
+      announced: 1,
+      announced_at: nextAnnouncedAt,
+    },
+  });
+
   const updates = {};
   setModelField(updates, attrs, 'announced', 'announced', 1);
+  setModelField(updates, attrs, 'announcedAt', 'announced_at', nextAnnouncedAt);
+  setModelField(updates, attrs, 'history', 'history', nextHistory);
 
   await record.update(updates);
   return normalizePlan(record);
-}
-
-async function remove(id) {
-  const planId = Number(id);
-  if (!Number.isInteger(planId) || planId <= 0) {
-    return false;
-  }
-
-  const attrs = DailyPass.rawAttributes || {};
-  const where = {};
-  setModelField(where, attrs, 'dailyPassId', 'daily_pass_id', planId);
-
-  const deletedCount = await DailyPass.destroy({ where });
-  return deletedCount > 0;
 }
 
 module.exports = {
@@ -351,5 +478,4 @@ module.exports = {
   create,
   update,
   announce,
-  remove,
 };

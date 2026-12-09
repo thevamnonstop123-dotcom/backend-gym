@@ -9,10 +9,10 @@ const membershipPlanController = require('../controllers/membershipPlan.controll
 
 router.get('/', membershipPlanController.list);
 router.get('/:id', membershipPlanController.detail);
+
 router.post('/', membershipPlanController.create);
 router.patch('/:id', membershipPlanController.update);
 router.put('/:id', membershipPlanController.update);
 router.patch('/:id/announce', membershipPlanController.announce);
-router.delete('/:id', membershipPlanController.remove);
 
 module.exports = router;

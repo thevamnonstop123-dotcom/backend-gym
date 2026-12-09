@@ -13,6 +13,7 @@ const initializeGuest = require('./guest.model');
 const initializeMembershipPlan = require('./membershipPlan.model');
 const initializeDailyPass = require('./dailyPass.model');
 const initializePromotion = require('./promotion.model');
+const initializePendingRegistration = require('./pendingRegistration.model');
 const initializeSubscription = require('./subscription.model');
 const initializePayment = require('./payment.model');
 const initializeGymClass = require('./gymClass.model');
@@ -37,6 +38,7 @@ const Guest = initializeGuest(sequelize, DataTypes);
 const MembershipPlan = initializeMembershipPlan(sequelize, DataTypes);
 const DailyPass = initializeDailyPass(sequelize, DataTypes);
 const Promotion = initializePromotion(sequelize, DataTypes);
+const PendingRegistration = initializePendingRegistration(sequelize, DataTypes);
 const Subscription = initializeSubscription(sequelize, DataTypes);
 const Payment = initializePayment(sequelize, DataTypes);
 const GymClass = initializeGymClass(sequelize, DataTypes);
@@ -101,6 +103,62 @@ Trainer.belongsTo(Staff, {
   foreignKey: 'staff_id',
   targetKey: 'staff_id',
   as: 'staff',
+});
+
+// PendingRegistration associations
+MembershipPlan.hasMany(PendingRegistration, {
+  foreignKey: 'plan_id',
+  sourceKey: 'plan_id',
+  as: 'pendingRegistrations',
+});
+PendingRegistration.belongsTo(MembershipPlan, {
+  foreignKey: 'plan_id',
+  targetKey: 'plan_id',
+  as: 'plan',
+});
+
+Promotion.hasMany(PendingRegistration, {
+  foreignKey: 'promotion_id',
+  sourceKey: 'promotion_id',
+  as: 'pendingRegistrations',
+});
+PendingRegistration.belongsTo(Promotion, {
+  foreignKey: 'promotion_id',
+  targetKey: 'promotion_id',
+  as: 'promotion',
+});
+
+Member.hasMany(PendingRegistration, {
+  foreignKey: 'completed_member_id',
+  sourceKey: 'member_id',
+  as: 'completedRegistrations',
+});
+PendingRegistration.belongsTo(Member, {
+  foreignKey: 'completed_member_id',
+  targetKey: 'member_id',
+  as: 'completedMember',
+});
+
+Subscription.hasOne(PendingRegistration, {
+  foreignKey: 'completed_subscription_id',
+  sourceKey: 'subscription_id',
+  as: 'pendingRegistration',
+});
+PendingRegistration.belongsTo(Subscription, {
+  foreignKey: 'completed_subscription_id',
+  targetKey: 'subscription_id',
+  as: 'completedSubscription',
+});
+
+User.hasMany(PendingRegistration, {
+  foreignKey: 'recorded_by',
+  sourceKey: 'user_id',
+  as: 'recordedPendingRegistrations',
+});
+PendingRegistration.belongsTo(User, {
+  foreignKey: 'recorded_by',
+  targetKey: 'user_id',
+  as: 'recorder',
 });
 
 // Member & MembershipPlan & Promotion <-> Subscription
@@ -510,6 +568,7 @@ module.exports = {
   MembershipPlan,
   DailyPass,
   Promotion,
+  PendingRegistration,
   Subscription,
   Payment,
   GymClass,

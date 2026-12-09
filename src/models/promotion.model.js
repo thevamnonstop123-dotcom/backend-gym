@@ -5,7 +5,7 @@ module.exports = (sequelize, DataTypes) => {
     'Promotion',
     {
       promotion_id: {
-        type: DataTypes.BIGINT.UNSIGNED,
+        type: DataTypes.INTEGER.UNSIGNED,
         allowNull: false,
         autoIncrement: true,
         primaryKey: true,
@@ -19,6 +19,35 @@ module.exports = (sequelize, DataTypes) => {
         type: DataTypes.STRING(120),
         allowNull: false,
       },
+      description: {
+        type: DataTypes.JSON,
+        allowNull: true,
+      },
+      benefit_type: {
+        type: DataTypes.STRING(30),
+        allowNull: false,
+        defaultValue: 'discount_percent',
+      },
+      discount_percent: {
+        type: DataTypes.DECIMAL(5, 2),
+        allowNull: true,
+      },
+      discount_amount: {
+        type: DataTypes.DECIMAL(12, 2),
+        allowNull: true,
+      },
+      bonus_days: {
+        type: DataTypes.INTEGER,
+        allowNull: true,
+      },
+      stripe_coupon_id: {
+        type: DataTypes.STRING(100),
+        allowNull: true,
+      },
+      stripe_promo_code_id: {
+        type: DataTypes.STRING(100),
+        allowNull: true,
+      },
       start_date: {
         type: DataTypes.DATEONLY,
         allowNull: true,
@@ -28,7 +57,7 @@ module.exports = (sequelize, DataTypes) => {
         allowNull: true,
       },
       max_uses: {
-        type: DataTypes.INTEGER.UNSIGNED,
+        type: DataTypes.INTEGER,
         allowNull: true,
       },
       used_count: {
@@ -36,18 +65,20 @@ module.exports = (sequelize, DataTypes) => {
         allowNull: false,
         defaultValue: 0,
       },
-      plan_benefits: {
-        type: DataTypes.JSON,
-        allowNull: true,
-      },
       status: {
-        type: DataTypes.ENUM('active', 'inactive', 'expired'),
+        type: DataTypes.STRING(20),
         allowNull: false,
         defaultValue: 'active',
       },
+      announced: {
+        type: DataTypes.BOOLEAN,
+        allowNull: false,
+        defaultValue: false,
+      },
       created_at: {
         type: DataTypes.DATE,
-        allowNull: true,
+        allowNull: false,
+        defaultValue: DataTypes.NOW,
       },
     },
     {
@@ -57,7 +88,10 @@ module.exports = (sequelize, DataTypes) => {
   );
 
   Promotion.associate = (models) => {
-    Promotion.hasMany(models.Subscription, { foreignKey: 'promotion_id', as: 'subscriptions' });
+    Promotion.hasMany(models.Subscription, {
+      foreignKey: 'promotion_id',
+      as: 'subscriptions',
+    });
   };
 
   return Promotion;

@@ -2,6 +2,14 @@
 
 const dailyPassPlanService = require('../services/dailyPassPlan.service');
 
+function resolvePlanId(req) {
+  return req.params.id ?? req.params.dailyPassId ?? req.params.planId;
+}
+
+function resolveActorId(req) {
+  return req.user?.id ?? req.user?.user_id ?? null;
+}
+
 function handleError(err, next, res) {
   console.error('DAILY PASS ERROR:', err);
 
@@ -39,7 +47,7 @@ const dailyPassPlanController = {
 
   async detail(req, res, next) {
     try {
-      const planId = req.params.id ?? req.params.dailyPassId;
+      const planId = resolvePlanId(req);
       const data = await dailyPassPlanService.getById(planId);
       if (!data) {
         return res.status(404).json({ message: 'Daily pass plan not found' });
@@ -52,7 +60,11 @@ const dailyPassPlanController = {
 
   async create(req, res, next) {
     try {
-      const data = await dailyPassPlanService.create(req.body);
+      const payload = {
+        ...req.body,
+        actorId: resolveActorId(req),
+      };
+      const data = await dailyPassPlanService.create(payload);
       return res.status(201).json({ data });
     } catch (err) {
       return handleError(err, next, res);
@@ -61,8 +73,12 @@ const dailyPassPlanController = {
 
   async update(req, res, next) {
     try {
-      const planId = req.params.id ?? req.params.dailyPassId;
-      const data = await dailyPassPlanService.update(planId, req.body);
+      const planId = resolvePlanId(req);
+      const payload = {
+        ...req.body,
+        actorId: resolveActorId(req),
+      };
+      const data = await dailyPassPlanService.update(planId, payload);
       if (!data) {
         return res.status(404).json({ message: 'Daily pass plan not found' });
       }
@@ -74,25 +90,14 @@ const dailyPassPlanController = {
 
   async announce(req, res, next) {
     try {
-      const planId = req.params.id ?? req.params.dailyPassId;
-      const data = await dailyPassPlanService.announce(planId);
+      const planId = resolvePlanId(req);
+      const data = await dailyPassPlanService.announce(planId, {
+        actorId: resolveActorId(req),
+      });
       if (!data) {
         return res.status(404).json({ message: 'Daily pass plan not found' });
       }
       return res.status(200).json({ data });
-    } catch (err) {
-      return handleError(err, next, res);
-    }
-  },
-
-  async remove(req, res, next) {
-    try {
-      const planId = req.params.id ?? req.params.dailyPassId;
-      const deleted = await dailyPassPlanService.remove(planId);
-      if (!deleted) {
-        return res.status(404).json({ message: 'Daily pass plan not found' });
-      }
-      return res.status(200).json({ deleted: true });
     } catch (err) {
       return handleError(err, next, res);
     }

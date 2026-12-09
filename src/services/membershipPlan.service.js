@@ -46,6 +46,42 @@ function parseFacilities(value) {
   return [];
 }
 
+function parseHistory(value) {
+  if (Array.isArray(value)) return value;
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (!trimmed) return [];
+    try {
+      const parsed = JSON.parse(trimmed);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+function appendHistory(existingHistory, entry) {
+  const list = parseHistory(existingHistory);
+  return [
+    {
+      id: `hist_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      action: entry.action,
+      at: entry.at || new Date().toISOString(),
+      previous: entry.previous ?? null,
+      current: entry.current ?? null,
+    },
+    ...list,
+  ];
+}
+
+function normalizeDateOnly(value) {
+  if (!value) return null;
+  const str = String(value).trim();
+  if (!str) return null;
+  return str.slice(0, 10);
+}
+
 function normalizePlan(record) {
   if (!record) return null;
   const plain = typeof record.get === 'function'
@@ -64,6 +100,17 @@ function normalizePlan(record) {
 
   const stripePriceId =
     getAttr(plain, 'stripePriceId', 'stripe_price_id') ?? null;
+
+  const announcedAt =
+    getAttr(plain, 'announcedAt', 'announced_at') ?? null;
+
+  const effectiveFrom =
+    getAttr(plain, 'effectiveFrom', 'effective_from') ?? null;
+
+  const effectiveTo =
+    getAttr(plain, 'effectiveTo', 'effective_to') ?? null;
+
+  const history = parseHistory(getAttr(plain, 'history', 'history'));
 
   const rawFacilities =
     getAttr(plain, 'facilities', 'facilities') ??
@@ -88,6 +135,13 @@ function normalizePlan(record) {
     stripe_price_id: stripePriceId,
     status: plain.status === 'inactive' ? 'inactive' : 'active',
     announced: Boolean(plain.announced),
+    announced_at: announcedAt,
+    announcedAt,
+    effective_from: effectiveFrom,
+    effectiveFrom,
+    effective_to: effectiveTo,
+    effectiveTo,
+    history,
     facilities,
     benefits: facilities,
   };
@@ -152,6 +206,13 @@ const membershipPlanService = {
         ? payload.stripe_price_id
         : payload.stripePriceId;
 
+    const rawEffectiveFrom =
+      payload.effective_from !== undefined ? payload.effective_from : payload.effectiveFrom;
+    const rawEffectiveTo =
+      payload.effective_to !== undefined ? payload.effective_to : payload.effectiveTo;
+    const effectiveFrom = normalizeDateOnly(rawEffectiveFrom);
+    const effectiveTo = normalizeDateOnly(rawEffectiveTo);
+
     if (!name) {
       const err = new Error('Plan name is required.');
       err.status = 400;
@@ -168,25 +229,38 @@ const membershipPlanService = {
       throw err;
     }
 
+    const now = new Date();
+    const cleanRegFee =
+      Number.isFinite(registrationFee) && registrationFee >= 0 ? registrationFee : 0;
+    const currency = String(payload.currency || 'MMK').trim().toUpperCase();
+    const status = payload.status === 'inactive' ? 'inactive' : 'active';
+    const isAnnounced = Boolean(payload.announced);
+    const announcedAt = isAnnounced ? now : null;
+
+    const initialHistory = appendHistory([], {
+      action: 'created',
+      at: now.toISOString(),
+      current: {
+        name,
+        tier: tierRaw || null,
+        duration_months: durationMonths,
+        price,
+        registration_fee: cleanRegFee,
+        currency,
+        effective_from: effectiveFrom,
+        effective_to: effectiveTo,
+        announced: isAnnounced ? 1 : 0,
+        status,
+      },
+    });
+
     const data = {};
     setModelField(data, attrs, 'name', 'name', name);
     setModelField(data, attrs, 'tier', 'tier', tierRaw || null);
     setModelField(data, attrs, 'durationMonths', 'duration_months', durationMonths);
     setModelField(data, attrs, 'price', 'price', price);
-    setModelField(
-      data,
-      attrs,
-      'registrationFee',
-      'registration_fee',
-      Number.isFinite(registrationFee) && registrationFee >= 0 ? registrationFee : 0
-    );
-    setModelField(
-      data,
-      attrs,
-      'currency',
-      'currency',
-      String(payload.currency || 'MMK').trim().toUpperCase()
-    );
+    setModelField(data, attrs, 'registrationFee', 'registration_fee', cleanRegFee);
+    setModelField(data, attrs, 'currency', 'currency', currency);
     setModelField(
       data,
       attrs,
@@ -194,14 +268,12 @@ const membershipPlanService = {
       'stripe_price_id',
       rawStripePriceId ? String(rawStripePriceId).trim() : null
     );
-    setModelField(
-      data,
-      attrs,
-      'status',
-      'status',
-      payload.status === 'inactive' ? 'inactive' : 'active'
-    );
-    setModelField(data, attrs, 'announced', 'announced', 0);
+    setModelField(data, attrs, 'status', 'status', status);
+    setModelField(data, attrs, 'announced', 'announced', isAnnounced ? 1 : 0);
+    setModelField(data, attrs, 'announcedAt', 'announced_at', announcedAt);
+    setModelField(data, attrs, 'effectiveFrom', 'effective_from', effectiveFrom);
+    setModelField(data, attrs, 'effectiveTo', 'effective_to', effectiveTo);
+    setModelField(data, attrs, 'history', 'history', initialHistory);
     setModelField(data, attrs, 'facilities', 'facilities', facilities);
 
     const created = await MembershipPlan.create(data);
@@ -217,7 +289,18 @@ const membershipPlanService = {
       throw err;
     }
 
+    const plain = item.get({ plain: true });
     const updates = {};
+    const previous = {};
+    const current = {};
+
+    const trackChange = (camelKey, snakeKey, prevVal, nextVal) => {
+      if (String(prevVal ?? '') !== String(nextVal ?? '')) {
+        previous[snakeKey] = prevVal ?? null;
+        current[snakeKey] = nextVal ?? null;
+        setModelField(updates, attrs, camelKey, snakeKey, nextVal);
+      }
+    };
 
     if (payload.name !== undefined) {
       const name = String(payload.name).trim();
@@ -226,12 +309,12 @@ const membershipPlanService = {
         err.status = 400;
         throw err;
       }
-      setModelField(updates, attrs, 'name', 'name', name);
+      trackChange('name', 'name', plain.name, name);
     }
 
     if (payload.tier !== undefined) {
-      const tier = String(payload.tier).trim();
-      setModelField(updates, attrs, 'tier', 'tier', tier || null);
+      const tier = String(payload.tier).trim() || null;
+      trackChange('tier', 'tier', plain.tier, tier);
     }
 
     const hasDuration =
@@ -245,7 +328,8 @@ const membershipPlanService = {
         err.status = 400;
         throw err;
       }
-      setModelField(updates, attrs, 'durationMonths', 'duration_months', durationMonths);
+      const prevDur = getAttr(plain, 'durationMonths', 'duration_months');
+      trackChange('durationMonths', 'duration_months', prevDur, durationMonths);
     }
 
     if (payload.price !== undefined) {
@@ -255,7 +339,7 @@ const membershipPlanService = {
         err.status = 400;
         throw err;
       }
-      setModelField(updates, attrs, 'price', 'price', price);
+      trackChange('price', 'price', plain.price, price);
     }
 
     const hasRegFee =
@@ -271,7 +355,8 @@ const membershipPlanService = {
         err.status = 400;
         throw err;
       }
-      setModelField(updates, attrs, 'registrationFee', 'registration_fee', registrationFee);
+      const prevFee = getAttr(plain, 'registrationFee', 'registration_fee');
+      trackChange('registrationFee', 'registration_fee', prevFee, registrationFee);
     }
 
     const hasStripePriceId =
@@ -281,50 +366,82 @@ const membershipPlanService = {
         payload.stripe_price_id !== undefined
           ? payload.stripe_price_id
           : payload.stripePriceId;
-      setModelField(
-        updates,
-        attrs,
-        'stripePriceId',
-        'stripe_price_id',
-        rawStripePriceId ? String(rawStripePriceId).trim() : null
-      );
+      const stripeVal = rawStripePriceId ? String(rawStripePriceId).trim() : null;
+      const prevStripe = getAttr(plain, 'stripePriceId', 'stripe_price_id');
+      trackChange('stripePriceId', 'stripe_price_id', prevStripe, stripeVal);
     }
 
     if (payload.currency !== undefined) {
-      setModelField(
-        updates,
-        attrs,
-        'currency',
-        'currency',
-        String(payload.currency || 'MMK').trim().toUpperCase()
-      );
+      const currency = String(payload.currency || 'MMK').trim().toUpperCase();
+      trackChange('currency', 'currency', plain.currency, currency);
     }
 
     if (payload.status !== undefined) {
-      setModelField(
-        updates,
-        attrs,
-        'status',
-        'status',
-        payload.status === 'inactive' ? 'inactive' : 'active'
+      const status = payload.status === 'inactive' ? 'inactive' : 'active';
+      trackChange('status', 'status', plain.status, status);
+    }
+
+    const hasEffectiveFrom =
+      payload.effective_from !== undefined || payload.effectiveFrom !== undefined;
+    if (hasEffectiveFrom) {
+      const rawEffFrom =
+        payload.effective_from !== undefined ? payload.effective_from : payload.effectiveFrom;
+      const effFrom = normalizeDateOnly(rawEffFrom);
+      const prevEffFrom = normalizeDateOnly(
+        getAttr(plain, 'effectiveFrom', 'effective_from')
       );
+      trackChange('effectiveFrom', 'effective_from', prevEffFrom, effFrom);
+    }
+
+    const hasEffectiveTo =
+      payload.effective_to !== undefined || payload.effectiveTo !== undefined;
+    if (hasEffectiveTo) {
+      const rawEffTo =
+        payload.effective_to !== undefined ? payload.effective_to : payload.effectiveTo;
+      const effTo = normalizeDateOnly(rawEffTo);
+      const prevEffTo = normalizeDateOnly(
+        getAttr(plain, 'effectiveTo', 'effective_to')
+      );
+      trackChange('effectiveTo', 'effective_to', prevEffTo, effTo);
     }
 
     if (payload.announced !== undefined) {
-      setModelField(updates, attrs, 'announced', 'announced', Boolean(payload.announced) ? 1 : 0);
+      const nextAnnounced = Boolean(payload.announced) ? 1 : 0;
+      const prevAnnounced = Boolean(plain.announced) ? 1 : 0;
+      trackChange('announced', 'announced', prevAnnounced, nextAnnounced);
+
+      const prevAnnouncedAt = getAttr(plain, 'announcedAt', 'announced_at');
+      if (nextAnnounced === 1 && !prevAnnouncedAt) {
+        const now = new Date();
+        trackChange('announcedAt', 'announced_at', prevAnnouncedAt, now);
+      }
     }
 
     if (payload.facilities !== undefined || payload.benefits !== undefined) {
-      setModelField(
-        updates,
-        attrs,
-        'facilities',
-        'facilities',
-        parseFacilities(payload.facilities ?? payload.benefits)
+      const nextFac = parseFacilities(payload.facilities ?? payload.benefits);
+      const prevFac = parseFacilities(
+        getAttr(plain, 'facilities', 'facilities') ??
+          getAttr(plain, 'benefits', 'benefits')
       );
+      if (JSON.stringify(prevFac) !== JSON.stringify(nextFac)) {
+        previous.facilities = prevFac;
+        current.facilities = nextFac;
+        setModelField(updates, attrs, 'facilities', 'facilities', nextFac);
+      }
     }
 
-    await item.update(updates);
+    if (Object.keys(current).length > 0) {
+      const existingHistory = getAttr(plain, 'history', 'history');
+      const nextHistory = appendHistory(existingHistory, {
+        action: 'updated',
+        at: new Date().toISOString(),
+        previous,
+        current,
+      });
+      setModelField(updates, attrs, 'history', 'history', nextHistory);
+      await item.update(updates);
+    }
+
     return normalizePlan(item);
   },
 
@@ -337,25 +454,33 @@ const membershipPlanService = {
       throw err;
     }
 
+    const plain = item.get({ plain: true });
+    const now = new Date();
+    const prevAnnounced = Boolean(plain.announced) ? 1 : 0;
+    const prevAnnouncedAt = getAttr(plain, 'announcedAt', 'announced_at');
+    const nextAnnouncedAt = prevAnnouncedAt || now;
+    const existingHistory = getAttr(plain, 'history', 'history');
+
+    const nextHistory = appendHistory(existingHistory, {
+      action: 'announced',
+      at: now.toISOString(),
+      previous: {
+        announced: prevAnnounced,
+        announced_at: prevAnnouncedAt ?? null,
+      },
+      current: {
+        announced: 1,
+        announced_at: nextAnnouncedAt,
+      },
+    });
+
     const updates = {};
     setModelField(updates, attrs, 'announced', 'announced', 1);
+    setModelField(updates, attrs, 'announcedAt', 'announced_at', nextAnnouncedAt);
+    setModelField(updates, attrs, 'history', 'history', nextHistory);
+
     await item.update(updates);
     return normalizePlan(item);
-  },
-
-  async remove(id) {
-    const item = await MembershipPlan.findByPk(id);
-    if (!item) {
-      const err = new Error('Membership plan not found.');
-      err.status = 404;
-      throw err;
-    }
-
-    const plain = item.toJSON();
-    const resolvedId = getAttr(plain, 'planId', 'plan_id') ?? id;
-
-    await item.destroy();
-    return { deleted: true, id: resolvedId, plan_id: resolvedId };
   },
 };
 

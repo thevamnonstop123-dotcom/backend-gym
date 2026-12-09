@@ -35,6 +35,27 @@ module.exports = (sequelize, DataTypes) => {
         type: DataTypes.BIGINT.UNSIGNED,
         allowNull: true,
       },
+      item_name_snapshot: {
+        type: DataTypes.STRING(120),
+        allowNull: true,
+      },
+      base_amount_snapshot: {
+        type: DataTypes.DECIMAL(12, 2),
+        allowNull: true,
+      },
+      promo_code_snapshot: {
+        type: DataTypes.STRING(50),
+        allowNull: true,
+      },
+      discount_amount_snapshot: {
+        type: DataTypes.DECIMAL(12, 2),
+        allowNull: true,
+        defaultValue: 0.0,
+      },
+      paid_amount_snapshot: {
+        type: DataTypes.DECIMAL(12, 2),
+        allowNull: true,
+      },
       payment_method: {
         type: DataTypes.STRING(40),
         allowNull: false,
@@ -49,6 +70,14 @@ module.exports = (sequelize, DataTypes) => {
         defaultValue: 'MMK',
       },
       reference_id: {
+        type: DataTypes.STRING(120),
+        allowNull: true,
+      },
+      stripe_invoice_id: {
+        type: DataTypes.STRING(120),
+        allowNull: true,
+      },
+      stripe_payment_intent_id: {
         type: DataTypes.STRING(120),
         allowNull: true,
       },

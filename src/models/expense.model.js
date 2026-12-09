@@ -30,6 +30,14 @@ module.exports = (sequelize, DataTypes) => {
         type: DataTypes.STRING(255),
         allowNull: false,
       },
+      payment_method: {
+        type: DataTypes.STRING(40),
+        allowNull: true,
+      },
+      reference_no: {
+        type: DataTypes.STRING(100),
+        allowNull: true,
+      },
       created_at: {
         type: DataTypes.DATE,
         allowNull: false,
