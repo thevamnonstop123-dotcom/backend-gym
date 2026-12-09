@@ -67,8 +67,11 @@ function validateText(value, fieldName, maximumLength, { required = false, allow
   return text;
 }
 
-function validatePhone(value) {
+function validatePhone(value, { required = false } = {}) {
   if (value === undefined || value === null) {
+    if (required) {
+      throw new TypeError('Phone is required.');
+    }
     return null;
   }
 
@@ -83,8 +86,11 @@ function validatePhone(value) {
   return value;
 }
 
-function validateHireDate(value) {
+function validateHireDate(value, { required = false } = {}) {
   if (value === undefined || value === null) {
+    if (required) {
+      throw new TypeError('Hire date is required.');
+    }
     return null;
   }
 
@@ -104,20 +110,30 @@ function validateHireDate(value) {
   return value;
 }
 
-function validateSalaryFields(body) {
+function validateSalaryFields(body, { required = false } = {}) {
   const hasSalaryType = Object.hasOwn(body, 'salaryType');
   const hasBaseSalary = Object.hasOwn(body, 'baseSalary');
 
   if (!hasSalaryType && !hasBaseSalary) {
+    if (required) {
+      throw new TypeError('Salary type is required.');
+    }
     return { salaryType: null, baseSalary: null };
   }
 
-  if (!hasSalaryType || !hasBaseSalary) {
-    throw new RangeError('Salary type and base salary must be provided together.');
+  if (!hasSalaryType) {
+    throw new TypeError('Salary type is required.');
+  }
+
+  if (!hasBaseSalary) {
+    throw new TypeError('Base salary is required.');
   }
 
   const { salaryType, baseSalary } = body;
   if (salaryType === null && baseSalary === null) {
+    if (required) {
+      throw new TypeError('Salary type is required.');
+    }
     return { salaryType: null, baseSalary: null };
   }
 
@@ -136,16 +152,16 @@ function validateSalaryFields(body) {
   };
 }
 
-function normalizeEmploymentFields(body, { requireFullName }) {
+function normalizeEmploymentFields(body) {
   return {
-    fullName: validateText(body.fullName, 'Full name', 150, { required: requireFullName }),
-    phone: validatePhone(body.phone),
+    fullName: validateText(body.fullName, 'Full name', 150, { required: true }),
+    phone: validatePhone(body.phone, { required: true }),
     contactEmail: body.contactEmail === undefined || body.contactEmail === null
       ? null
       : normalizeEmail(body.contactEmail),
-    position: validateText(body.position, 'Position', 100),
-    hireDate: validateHireDate(body.hireDate),
-    ...validateSalaryFields(body)
+    position: validateText(body.position, 'Position', 100, { required: true }),
+    hireDate: validateHireDate(body.hireDate, { required: true }),
+    ...validateSalaryFields(body, { required: true })
   };
 }
 
@@ -213,7 +229,7 @@ function validateCreateStaff(req, _res, next) {
   }
 
   try {
-    req.validated = { body: { ...normalizeEmploymentFields(body, { requireFullName: true }), account: validateAccount(body.account) } };
+    req.validated = { body: { ...normalizeEmploymentFields(body), account: validateAccount(body.account) } };
     next();
   } catch (error) {
     next(error.code === 'ADMIN_PROVISIONING_FORBIDDEN' ? error : validationError(error.message));
@@ -276,7 +292,7 @@ function validateUpdateStaff(req, _res, next) {
   try {
     req.validated = {
       ...(req.validated || {}),
-      body: normalizeEmploymentFields(body, { requireFullName: true })
+      body: normalizeEmploymentFields(body)
     };
     next();
   } catch (error) {
