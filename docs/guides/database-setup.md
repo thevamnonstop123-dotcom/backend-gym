@@ -127,6 +127,41 @@ The seeder adds missing `Admin`, `Receptionist`, `Trainer`, and `Accountant` rol
 
 For an existing database, inspect status and back up needed local data before any coordinated recovery. A rebuild removes schema data and history; it is never normal troubleshooting and must not be used for shared, production, or unknown databases.
 
+## Synchronize an existing local database
+
+Sequelize records completed migration filenames in `SequelizeMeta`. It does not rerun a migration merely because its file later changes. The current 23-migration set includes columns and CHECK constraints that were consolidated into original table-creation migrations, so a database that already recorded those migrations is not changed automatically.
+
+Use the path that matches your database:
+
+### Fresh database
+
+Create the database as shown above, then run:
+
+```bash
+npm run db:check
+npm run db:migrate:status
+npm run db:migrate
+npm run db:seed
+npm run admin:create
+```
+
+`admin:create` is interactive and is needed only when you need a local Admin login. An explicitly empty `DB_PASSWORD` for local loopback `root` is supported as described in [Local MySQL account choices](#local-mysql-account-choices).
+
+### Disposable development database
+
+Only if the database contains no needed data, stop the backend, drop and recreate that development database in MySQL, then follow the **Fresh database** steps. **`DROP DATABASE` permanently deletes every table and all data in that database.** Never use it for shared, production, unknown, or important-data databases.
+
+### Database with important data
+
+Do not drop the database, delete `SequelizeMeta`, or edit tables by hand. First make a verified backup, then inspect:
+
+```bash
+npm run db:check
+npm run db:migrate:status
+```
+
+If the status already shows the original migrations as applied, running `npm run db:migrate` will not reapply their consolidated definitions. If columns or CHECK constraints are missing, stop and obtain an approved additive reconciliation migration or a controlled schema comparison. Do not try to repair the migration history manually. `npm run db:seed` may be run after review to add any missing fixed roles; it does not overwrite existing roles.
+
 ## Guarded database integration tests
 
 Run this only after configuring a separate, empty loopback test database:
