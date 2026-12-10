@@ -1,54 +1,98 @@
-"use strict";
-module.exports = (sequelize, DataTypes) =>
-  sequelize.define(
-    "Promotion",
+'use strict';
+
+module.exports = (sequelize, DataTypes) => {
+  const Promotion = sequelize.define(
+    'Promotion',
     {
-      promotionId: {
+      promotion_id: {
         type: DataTypes.BIGINT.UNSIGNED,
-        field: "promotion_id",
         allowNull: false,
-        primaryKey: true,
         autoIncrement: true,
+        primaryKey: true,
       },
       code: {
         type: DataTypes.STRING(50),
         allowNull: false,
-        unique: "promotions_code_unique",
+        unique: true,
       },
-      title: { type: DataTypes.STRING(120), allowNull: false },
-      startDate: {
+      title: {
+        type: DataTypes.STRING(120),
+        allowNull: false,
+      },
+      description: {
+        type: DataTypes.JSON,
+        allowNull: true,
+      },
+      // Retained legacy field from the approved schema; it is not backfilled.
+      plan_benefits: {
+        type: DataTypes.JSON,
+        allowNull: true,
+      },
+      benefit_type: {
+        type: DataTypes.STRING(30),
+        // NULL is retained only for rows created before the additive benefit
+        // migration. New promotions are required to provide a benefit in the
+        // request validator.
+        allowNull: true,
+      },
+      discount_percent: {
+        type: DataTypes.DECIMAL(5, 2),
+        allowNull: true,
+      },
+      discount_amount: {
+        type: DataTypes.DECIMAL(12, 2),
+        allowNull: true,
+      },
+      bonus_days: {
+        type: DataTypes.INTEGER.UNSIGNED,
+        allowNull: true,
+      },
+      start_date: {
         type: DataTypes.DATEONLY,
-        field: "start_date",
         allowNull: true,
       },
-      endDate: { type: DataTypes.DATEONLY, field: "end_date", allowNull: true },
-      maxUses: {
-        type: DataTypes.INTEGER.UNSIGNED,
-        field: "max_uses",
+      end_date: {
+        type: DataTypes.DATEONLY,
         allowNull: true,
       },
-      usedCount: {
+      max_uses: {
         type: DataTypes.INTEGER.UNSIGNED,
-        field: "used_count",
+        allowNull: true,
+      },
+      used_count: {
+        type: DataTypes.INTEGER.UNSIGNED,
         allowNull: false,
         defaultValue: 0,
       },
-      planBenefits: {
-        type: DataTypes.JSON,
-        field: "plan_benefits",
-        allowNull: true,
-      },
       status: {
-        type: DataTypes.ENUM("active", "inactive", "expired"),
+        type: DataTypes.ENUM('active', 'inactive', 'expired'),
         allowNull: false,
-        defaultValue: "inactive",
+        defaultValue: 'inactive',
       },
-      createdAt: {
+      announced: {
+        type: DataTypes.TINYINT(1),
+        allowNull: false,
+        defaultValue: 0,
+      },
+      announced_at: {
         type: DataTypes.DATE,
-        field: "created_at",
         allowNull: true,
-        defaultValue: sequelize.literal("CURRENT_TIMESTAMP"),
+      },
+      history: {
+        type: DataTypes.JSON,
+        allowNull: true,
+      },
+      created_at: {
+        type: DataTypes.DATE,
+        allowNull: true,
+        defaultValue: DataTypes.NOW,
       },
     },
-    { tableName: "promotions", timestamps: false },
+    {
+      tableName: 'promotions',
+      timestamps: false,
+    }
   );
+
+  return Promotion;
+};

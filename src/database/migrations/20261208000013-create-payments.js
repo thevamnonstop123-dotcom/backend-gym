@@ -41,6 +41,11 @@ module.exports = {
           defaultValue: "pending",
         },
         created_at: { type: "TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP" },
+        item_name_snapshot: { type: Sequelize.STRING(120), allowNull: true },
+        base_amount_snapshot: { type: Sequelize.DECIMAL(12, 2), allowNull: true },
+        promo_code_snapshot: { type: Sequelize.STRING(50), allowNull: true },
+        discount_amount_snapshot: { type: Sequelize.DECIMAL(12, 2), allowNull: true },
+        paid_amount_snapshot: { type: Sequelize.DECIMAL(12, 2), allowNull: true },
       },
       { engine: "InnoDB", charset: "utf8mb4", collate: "utf8mb4_general_ci" },
     );
