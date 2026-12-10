@@ -317,7 +317,8 @@ async function assertFoundationSchema() {
       ['daily_pass_id', 'bigint unsigned', 'NO'], ['tier', "enum('express','standard','premium')", 'NO'],
       ['price', 'decimal(12,2)', 'NO'], ['currency', 'varchar(10)', 'NO'], ['facilities', 'json', 'YES'],
       ['announced', 'tinyint(1)', 'NO'], ['status', "enum('active','inactive')", 'NO'],
-      ['created_at', 'timestamp', 'YES']
+      ['created_at', 'timestamp', 'YES'], ['announced_at', 'datetime', 'YES'],
+      ['effective_from', 'date', 'YES'], ['effective_to', 'date', 'YES'], ['history', 'json', 'YES']
     ],
     equipment: [
       ['equipment_id', 'bigint unsigned', 'NO'], ['name', 'varchar(120)', 'NO'], ['quantity', 'int unsigned', 'NO'],
@@ -345,13 +346,18 @@ async function assertFoundationSchema() {
       ['duration_months', 'int unsigned', 'NO'], ['price', 'decimal(12,2)', 'NO'],
       ['registration_fee', 'decimal(12,2)', 'NO'], ['facilities', 'json', 'YES'], ['currency', 'varchar(10)', 'NO'],
       ['stripe_price_id', 'varchar(100)', 'YES'], ['announced', 'tinyint(1)', 'NO'],
-      ['status', "enum('active','inactive')", 'NO'], ['created_at', 'timestamp', 'YES']
+      ['status', "enum('active','inactive')", 'NO'], ['created_at', 'timestamp', 'YES'],
+      ['announced_at', 'datetime', 'YES'], ['effective_from', 'date', 'YES'],
+      ['effective_to', 'date', 'YES'], ['history', 'json', 'YES']
     ],
     promotions: [
       ['promotion_id', 'bigint unsigned', 'NO'], ['code', 'varchar(50)', 'NO'], ['title', 'varchar(120)', 'NO'],
       ['start_date', 'date', 'YES'], ['end_date', 'date', 'YES'], ['max_uses', 'int unsigned', 'YES'],
       ['used_count', 'int unsigned', 'NO'], ['plan_benefits', 'json', 'YES'],
-      ['status', "enum('active','inactive','expired')", 'NO'], ['created_at', 'timestamp', 'YES']
+      ['status', "enum('active','inactive','expired')", 'NO'], ['created_at', 'timestamp', 'YES'],
+      ['benefit_type', 'varchar(30)', 'YES'], ['discount_percent', 'decimal(5,2)', 'YES'],
+      ['discount_amount', 'decimal(12,2)', 'YES'], ['bonus_days', 'int unsigned', 'YES'], ['announced', 'tinyint(1)', 'NO'],
+      ['description', 'json', 'YES'], ['announced_at', 'datetime', 'YES'], ['history', 'json', 'YES']
     ],
     trainers: [
       ['trainer_id', 'int unsigned', 'NO'], ['staff_id', 'int unsigned', 'NO'], ['specialty', 'varchar(255)', 'YES'],
@@ -377,7 +383,8 @@ async function assertFoundationSchema() {
     'membership_plans_duration_months_positive_check', 'membership_plans_price_non_negative_check',
     'membership_plans_registration_fee_non_negative_check', 'membership_plans_announced_boolean_check',
     'daily_passes_price_non_negative_check', 'daily_passes_announced_boolean_check',
-    'promotions_date_range_check', 'promotions_used_count_limit_check',
+    'daily_passes_effective_date_range_check', 'membership_plans_effective_date_range_check',
+    'promotions_date_range_check', 'promotions_used_count_limit_check', 'promotions_benefit_type_check', 'promotions_benefit_values_check',
     'equipment_quantity_non_negative_check', 'equipment_maintenance_date_order_check',
     'trainers_session_rate_non_negative_check', 'trainers_status_check'
   ]) {
@@ -405,10 +412,10 @@ async function assertRemainingSchema() {
     gym_member_attendances: ['attendance_id', 'member_id', 'checked_in_by', 'checked_out_by', 'check_in_at', 'check_out_at'],
     notification_recipients: ['notification_recipient_id', 'notification_id', 'recipient_user_id', 'status', 'read_at'],
     notifications: ['notification_id', 'category', 'source_module', 'target_role', 'created_by_user_id', 'member_id', 'subscription_id', 'report_id', 'related_class_id', 'type', 'title', 'message', 'status', 'created_at'],
-    payments: ['payment_id', 'receipt_no', 'payment_type', 'member_id', 'guest_id', 'subscription_id', 'daily_pass_id', 'payment_method', 'amount', 'currency', 'reference_id', 'receipt_printed', 'print_count', 'paid_at', 'status', 'created_at'],
+    payments: ['payment_id', 'receipt_no', 'payment_type', 'member_id', 'guest_id', 'subscription_id', 'daily_pass_id', 'payment_method', 'amount', 'currency', 'reference_id', 'receipt_printed', 'print_count', 'paid_at', 'status', 'created_at', 'item_name_snapshot', 'base_amount_snapshot', 'promo_code_snapshot', 'discount_amount_snapshot', 'paid_amount_snapshot'],
     staff_reports: ['report_id', 'submitted_by_user_id', 'report_type', 'related_class_id', 'title', 'content', 'status', 'reviewed_by_user_id', 'reviewed_at', 'created_at', 'updated_at'],
     staff_work_attendance: ['staff_work_attendance_id', 'staff_id', 'date', 'scheduled_in', 'scheduled_out', 'actual_in', 'actual_out', 'status', 'notes', 'recorded_by'],
-    subscriptions: ['subscription_id', 'member_id', 'plan_id', 'promotion_id', 'billing_provider', 'stripe_subscription_id', 'bonus_days', 'start_date', 'end_date', 'trial_ends_at', 'canceled_at', 'status', 'created_at', 'updated_at']
+    subscriptions: ['subscription_id', 'member_id', 'plan_id', 'promotion_id', 'billing_provider', 'stripe_subscription_id', 'bonus_days', 'start_date', 'end_date', 'trial_ends_at', 'canceled_at', 'status', 'created_at', 'updated_at', 'plan_name_snapshot', 'duration_months_snapshot', 'base_price_snapshot', 'registration_fee_snapshot', 'promo_code_snapshot', 'discount_amount_snapshot', 'final_amount_snapshot']
   };
   const columns = await queryRows(
     `SELECT TABLE_NAME AS tableName, COLUMN_NAME AS columnName
@@ -427,8 +434,8 @@ async function assertRemainingSchema() {
      WHERE table_schema = DATABASE() AND (
        (table_name = 'expenses' AND column_name IN ('expense_id', 'category_id', 'amount')) OR
        (table_name = 'gym_classes' AND column_name IN ('class_id', 'starts_at', 'ends_at', 'capacity')) OR
-       (table_name = 'payments' AND column_name IN ('payment_id', 'amount', 'receipt_printed', 'print_count')) OR
-       (table_name = 'subscriptions' AND column_name IN ('subscription_id', 'member_id', 'plan_id', 'promotion_id')) OR
+       (table_name = 'payments' AND column_name IN ('payment_id', 'amount', 'receipt_printed', 'print_count', 'base_amount_snapshot', 'paid_amount_snapshot')) OR
+       (table_name = 'subscriptions' AND column_name IN ('subscription_id', 'member_id', 'plan_id', 'promotion_id', 'base_price_snapshot', 'final_amount_snapshot')) OR
        (table_name = 'class_attendance' AND column_name IN ('class_attendance_id', 'attendance_date', 'member_id', 'guest_id'))
      ) ORDER BY table_name, column_name`
   );
@@ -445,9 +452,13 @@ async function assertRemainingSchema() {
     { tableName: 'gym_classes', columnName: 'ends_at', columnType: 'datetime(3)', isNullable: 'NO' },
     { tableName: 'gym_classes', columnName: 'starts_at', columnType: 'datetime(3)', isNullable: 'NO' },
     { tableName: 'payments', columnName: 'amount', columnType: 'decimal(12,2)', isNullable: 'NO' },
+    { tableName: 'payments', columnName: 'base_amount_snapshot', columnType: 'decimal(12,2)', isNullable: 'YES' },
+    { tableName: 'payments', columnName: 'paid_amount_snapshot', columnType: 'decimal(12,2)', isNullable: 'YES' },
     { tableName: 'payments', columnName: 'payment_id', columnType: 'bigint unsigned', isNullable: 'NO' },
     { tableName: 'payments', columnName: 'print_count', columnType: 'int unsigned', isNullable: 'NO' },
     { tableName: 'payments', columnName: 'receipt_printed', columnType: 'tinyint(1)', isNullable: 'NO' },
+    { tableName: 'subscriptions', columnName: 'base_price_snapshot', columnType: 'decimal(12,2)', isNullable: 'YES' },
+    { tableName: 'subscriptions', columnName: 'final_amount_snapshot', columnType: 'decimal(12,2)', isNullable: 'YES' },
     { tableName: 'subscriptions', columnName: 'member_id', columnType: 'bigint unsigned', isNullable: 'NO' },
     { tableName: 'subscriptions', columnName: 'plan_id', columnType: 'bigint unsigned', isNullable: 'NO' },
     { tableName: 'subscriptions', columnName: 'promotion_id', columnType: 'bigint unsigned', isNullable: 'YES' },
@@ -878,17 +889,17 @@ test('database migrations and constraints', { timeout: 60000 }, async (t) => {
       const trainer = await m.Trainer.create({ staffId: staff.staffId, specialty: 'Strength', sessionRate: '0.10' });
       const member = await m.Member.create({ memberCode: `${suffix}-member`, fullName: suffix, phone: '+95900000001' });
       const guest = await m.Guest.create({ fullName: suffix, phone: '+95900000002', guestType: 'both' });
-      const plan = await m.MembershipPlan.create({ name: `${suffix}-plan`, durationMonths: 1, price: '0.10', currency: 'MMK' });
+      const plan = await m.MembershipPlan.create({ name: `${suffix}-plan`, duration_months: 1, price: '0.10', currency: 'MMK' });
       const dailyPass = await m.DailyPass.create({ tier: 'express', price: '0.29', currency: 'MMK' });
       const promotion = await m.Promotion.create({ code: `${suffix}-promo`, title: suffix });
       const equipment = await m.Equipment.create({ name: suffix, quantity: 1, conditionStatus: 'Good' });
       const category = await m.ExpenseCategory.create({ name: suffix });
-      const subscription = await m.Subscription.create({ memberId: member.memberId, planId: plan.planId, promotionId: promotion.promotionId });
+      const subscription = await m.Subscription.create({ memberId: member.memberId, planId: plan.plan_id, promotionId: promotion.promotion_id, planNameSnapshot: `${suffix}-plan`, durationMonthsSnapshot: 1, basePriceSnapshot: '12345678.91', registrationFeeSnapshot: '0.09', promoCodeSnapshot: `${suffix}-promo`, discountAmountSnapshot: '0.10', finalAmountSnapshot: '12345678.90' });
       const gymClass = await m.GymClass.create({ trainerId: trainer.trainerId, createdBy: user.userId, name: suffix, startsAt: '2026-12-10 10:00:00.000', endsAt: '2026-12-10 11:00:00.000', capacity: 1 });
       const gymAttendance = await m.GymMemberAttendance.create({ memberId: member.memberId, checkedInBy: user.userId, checkInAt: '2026-12-10 09:00:00.000' });
       const workAttendance = await m.StaffWorkAttendance.create({ staffId: staff.staffId, date: '2026-12-10', scheduledIn: '09:00:00', scheduledOut: '17:00:00', status: 'present', recordedBy: user.userId });
       const expense = await m.Expense.create({ categoryId: category.categoryId, recordedBy: user.userId, expenseDate: '2026-12-10', amount: '0.29', description: suffix });
-      const payment = await m.Payment.create({ receiptNo: `${suffix}-receipt`, paymentType: 'membership', memberId: member.memberId, subscriptionId: subscription.subscriptionId, paymentMethod: 'cash', amount: '12345678.91', currency: 'MMK' });
+      const payment = await m.Payment.create({ receiptNo: `${suffix}-receipt`, paymentType: 'membership', memberId: member.memberId, subscriptionId: subscription.subscriptionId, itemNameSnapshot: `${suffix}-plan`, baseAmountSnapshot: '12345678.91', promoCodeSnapshot: `${suffix}-promo`, discountAmountSnapshot: '0.10', paidAmountSnapshot: '12345678.90', paymentMethod: 'cash', amount: '12345678.91', currency: 'MMK' });
       const booking = await m.ClassBooking.create({ classId: gymClass.classId, memberId: member.memberId, bookedBy: user.userId });
       const report = await m.StaffReport.create({ submittedByUserId: user.userId, reviewedByUserId: user.userId, reportType: 'class_timetable', relatedClassId: gymClass.classId, title: suffix, content: suffix });
       const attendance = await m.ClassAttendance.create({ attendanceDate: '2026-12-10', classId: gymClass.classId, memberId: member.memberId, bookingId: booking.bookingId, status: 'attended', recordedBy: user.userId });
@@ -918,21 +929,23 @@ test('database migrations and constraints', { timeout: 60000 }, async (t) => {
       for (const record of [member, guest, plan, dailyPass, promotion, equipment, category, trainer, subscription, gymClass, gymAttendance, workAttendance, expense, payment, booking, report, attendance, notification, recipient]) assert.ok(record.get(record.constructor.primaryKeyAttribute) !== undefined);
       const loaded = await m.Notification.findByPk(notification.notificationId, { include: [{ model: m.Member, as: 'member' }, { model: m.Subscription, as: 'subscription', include: [{ model: m.MembershipPlan, as: 'membershipPlan' }, { model: m.Payment, as: 'payments' }] }, { model: m.StaffReport, as: 'staffReport', include: [{ model: m.GymClass, as: 'relatedGymClass', include: [{ model: m.Trainer, as: 'trainer', include: [{ model: m.Staff, as: 'staff' }] }, { model: m.ClassBooking, as: 'classBookings', include: [{ model: m.ClassAttendance, as: 'classAttendance' }] }] }] }, { model: m.NotificationRecipient, as: 'recipients', include: [{ model: m.User, as: 'recipientUser' }] }] });
       assert.equal(loaded.member.memberId, String(member.memberId));
-      assert.equal(loaded.subscription.membershipPlan.planId, String(plan.planId));
+      assert.equal(loaded.subscription.membershipPlan.plan_id, String(plan.plan_id));
       assert.equal(loaded.staffReport.relatedGymClass.trainer.staff.staffId, staff.staffId);
       assert.equal(loaded.recipients[0].recipientUser.userId, user.userId);
       assert.equal((await m.GymMemberAttendance.findByPk(gymAttendance.attendanceId, { include: [{ model: m.User, as: 'checkedInByUser' }] })).checkedInByUser.userId, user.userId);
       assert.equal((await m.StaffWorkAttendance.findByPk(workAttendance.staffWorkAttendanceId, { include: [{ model: m.Staff, as: 'staff' }] })).staff.staffId, staff.staffId);
       assert.equal((await m.Expense.findByPk(expense.expenseId, { include: [{ model: m.ExpenseCategory, as: 'expenseCategory' }] })).expenseCategory.categoryId, String(category.categoryId));
-      assert.equal((await m.Promotion.findByPk(promotion.promotionId, { include: [{ model: m.Subscription, as: 'subscriptions' }] })).subscriptions.length, 1);
+      assert.equal((await m.Promotion.findByPk(promotion.promotion_id, { include: [{ model: m.Subscription, as: 'subscriptions' }] })).subscriptions.length, 1);
       assert.equal((await m.Guest.findByPk(guest.guestId, { include: [{ model: m.ClassAttendance, as: 'classAttendances' }, { model: m.Payment, as: 'payments' }] })).classAttendances.length, 0);
-      assert.equal((await m.DailyPass.findByPk(dailyPass.dailyPassId, { include: [{ model: m.Payment, as: 'payments' }] })).payments.length, 0);
+      assert.equal((await m.DailyPass.findByPk(dailyPass.daily_pass_id, { include: [{ model: m.Payment, as: 'payments' }] })).payments.length, 0);
+      assert.equal((await m.Subscription.findByPk(subscription.subscriptionId)).basePriceSnapshot, '12345678.91');
+      assert.equal((await m.Payment.findByPk(payment.paymentId)).paidAmountSnapshot, '12345678.90');
       assert.equal((await m.Member.findByPk(member.memberId, { include: [{ model: m.GymMemberAttendance, as: 'gymMemberAttendances' }, { model: m.ClassAttendance, as: 'classAttendances' }, { model: m.Notification, as: 'notifications' }] })).notifications.length, 1);
       await assert.rejects(m.NotificationRecipient.create({ notificationId: notification.notificationId, recipientUserId: user.userId }));
       await assert.rejects(m.Payment.create({ receiptNo: `${suffix}-bad-fk`, paymentType: 'daily', memberId: '18446744073709551614', paymentMethod: 'cash', amount: '0.10', currency: 'MMK' }));
       await assert.rejects(m.Equipment.create({ name: `${suffix}-bad`, quantity: -1, conditionStatus: 'Good' }));
 
-      for (const [model, where] of [[m.NotificationRecipient, { notificationRecipientId: recipient.notificationRecipientId }], [m.Notification, { notificationId: notification.notificationId }], [m.ClassAttendance, { classAttendanceId: attendance.classAttendanceId }], [m.StaffReport, { reportId: report.reportId }], [m.ClassBooking, { bookingId: booking.bookingId }], [m.Payment, { paymentId: payment.paymentId }], [m.Expense, { expenseId: expense.expenseId }], [m.StaffWorkAttendance, { staffWorkAttendanceId: workAttendance.staffWorkAttendanceId }], [m.GymMemberAttendance, { attendanceId: gymAttendance.attendanceId }], [m.GymClass, { classId: gymClass.classId }], [m.Subscription, { subscriptionId: subscription.subscriptionId }], [m.Equipment, { equipmentId: equipment.equipmentId }], [m.Trainer, { trainerId: trainer.trainerId }], [m.ExpenseCategory, { categoryId: category.categoryId }], [m.DailyPass, { dailyPassId: dailyPass.dailyPassId }], [m.Promotion, { promotionId: promotion.promotionId }], [m.MembershipPlan, { planId: plan.planId }], [m.Guest, { guestId: guest.guestId }], [m.Member, { memberId: member.memberId }], [m.Staff, { staffId: staff.staffId }], [m.User, { userId: user.userId }]]) {
+      for (const [model, where] of [[m.NotificationRecipient, { notificationRecipientId: recipient.notificationRecipientId }], [m.Notification, { notificationId: notification.notificationId }], [m.ClassAttendance, { classAttendanceId: attendance.classAttendanceId }], [m.StaffReport, { reportId: report.reportId }], [m.ClassBooking, { bookingId: booking.bookingId }], [m.Payment, { paymentId: payment.paymentId }], [m.Expense, { expenseId: expense.expenseId }], [m.StaffWorkAttendance, { staffWorkAttendanceId: workAttendance.staffWorkAttendanceId }], [m.GymMemberAttendance, { attendanceId: gymAttendance.attendanceId }], [m.GymClass, { classId: gymClass.classId }], [m.Subscription, { subscriptionId: subscription.subscriptionId }], [m.Equipment, { equipmentId: equipment.equipmentId }], [m.Trainer, { trainerId: trainer.trainerId }], [m.ExpenseCategory, { categoryId: category.categoryId }], [m.DailyPass, { daily_pass_id: dailyPass.daily_pass_id }], [m.Promotion, { promotion_id: promotion.promotion_id }], [m.MembershipPlan, { plan_id: plan.plan_id }], [m.Guest, { guestId: guest.guestId }], [m.Member, { memberId: member.memberId }], [m.Staff, { staffId: staff.staffId }], [m.User, { userId: user.userId }]]) {
         const primaryKey = model.primaryKeyAttribute;
         const primaryKeyValue = where[primaryKey];
         await model.destroy({ where });
@@ -1017,6 +1030,11 @@ test('database migrations and constraints', { timeout: 60000 }, async (t) => {
           'INSERT INTO promotions (code, title, max_uses, used_count) VALUES (:code, :title, :maxUses, :usedCount)',
           { replacements: { code: `${suffix}-uses`, title: 'Invalid Uses', maxUses: 1, usedCount: 2 } }
         ));
+        await sequelize.query('INSERT INTO promotions (code, title) VALUES (:code, :title)', { replacements: { code: `${suffix}-legacy`, title: 'Legacy' } });
+        await sequelize.query("INSERT INTO promotions (code, title, benefit_type, discount_percent) VALUES (:code, :title, 'discount_percent', 10.00)", { replacements: { code: `${suffix}-percent`, title: 'Percent' } });
+        await sequelize.query("INSERT INTO promotions (code, title, benefit_type, discount_amount) VALUES (:code, :title, 'discount_amount', 10.00)", { replacements: { code: `${suffix}-amount`, title: 'Amount' } });
+        await sequelize.query("INSERT INTO promotions (code, title, benefit_type, bonus_days) VALUES (:code, :title, 'bonus_days', 1)", { replacements: { code: `${suffix}-days`, title: 'Days' } });
+        for (const [code, sql] of [[`${suffix}-legacy-value`, "NULL, 1.00, NULL, NULL"], [`${suffix}-percent-null`, "'discount_percent', NULL, NULL, NULL"], [`${suffix}-amount-zero`, "'discount_amount', NULL, 0.00, NULL"], [`${suffix}-days-extra`, "'bonus_days', 1.00, NULL, 1"]]) await expectRejected(sequelize.query(`INSERT INTO promotions (code, title, benefit_type, discount_percent, discount_amount, bonus_days) VALUES (:code, 'Invalid', ${sql})`, { replacements: { code } }));
 
         await sequelize.query(
           `INSERT INTO equipment (name, quantity, condition_status, last_maintenance_on, next_maintenance_on)
