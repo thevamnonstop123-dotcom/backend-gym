@@ -49,6 +49,13 @@ module.exports = {
         updated_at: {
           type: "TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP",
         },
+        plan_name_snapshot: { type: Sequelize.STRING(100), allowNull: true },
+        duration_months_snapshot: { type: Sequelize.INTEGER.UNSIGNED, allowNull: true },
+        base_price_snapshot: { type: Sequelize.DECIMAL(12, 2), allowNull: true },
+        registration_fee_snapshot: { type: Sequelize.DECIMAL(12, 2), allowNull: true },
+        promo_code_snapshot: { type: Sequelize.STRING(50), allowNull: true },
+        discount_amount_snapshot: { type: Sequelize.DECIMAL(12, 2), allowNull: true },
+        final_amount_snapshot: { type: Sequelize.DECIMAL(12, 2), allowNull: true },
       },
       { engine: "InnoDB", charset: "utf8mb4", collate: "utf8mb4_general_ci" },
     );

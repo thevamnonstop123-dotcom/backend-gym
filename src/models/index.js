@@ -8,8 +8,8 @@ const entries = [
   ["AuthSession", "auth-session"],
   ["Member", "member"],
   ["Guest", "guest"],
-  ["MembershipPlan", "membership-plan"],
-  ["DailyPass", "daily-pass"],
+  ["MembershipPlan", "membershipPlan"],
+  ["DailyPass", "dailyPass"],
   ["Promotion", "promotion"],
   ["Equipment", "equipment"],
   ["ExpenseCategory", "expense-category"],
@@ -80,10 +80,10 @@ ho(Staff, Trainer, "staffId", "trainer", "staffId");
 bt(Trainer, Staff, "staffId", "staff", "staffId");
 bt(Subscription, Member, "memberId", "member", "memberId");
 hm(Member, Subscription, "memberId", "subscriptions", "memberId");
-bt(Subscription, MembershipPlan, "planId", "membershipPlan", "planId");
-hm(MembershipPlan, Subscription, "planId", "subscriptions", "planId");
-bt(Subscription, Promotion, "promotionId", "promotion", "promotionId");
-hm(Promotion, Subscription, "promotionId", "subscriptions", "promotionId");
+bt(Subscription, MembershipPlan, "planId", "membershipPlan", "plan_id");
+hm(MembershipPlan, Subscription, "planId", "subscriptions", "plan_id");
+bt(Subscription, Promotion, "promotionId", "promotion", "promotion_id");
+hm(Promotion, Subscription, "promotionId", "subscriptions", "promotion_id");
 bt(GymClass, Trainer, "trainerId", "trainer", "trainerId");
 hm(Trainer, GymClass, "trainerId", "gymClasses", "trainerId");
 bt(GymClass, User, "createdBy", "createdByUser", "userId");
@@ -130,7 +130,7 @@ for (const [target, f, as, inverse, key] of [
     "payments",
     "subscriptionId",
   ],
-  [DailyPass, "dailyPassId", "dailyPass", "payments", "dailyPassId"],
+  [DailyPass, "dailyPassId", "dailyPass", "payments", "daily_pass_id"],
 ]) {
   bt(Payment, target, f, as, key);
   hm(target, Payment, f, inverse, key);

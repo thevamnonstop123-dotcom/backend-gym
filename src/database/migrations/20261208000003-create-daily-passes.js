@@ -29,6 +29,10 @@ module.exports = {
           defaultValue: "inactive",
         },
         created_at: { type: "TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP" },
+        announced_at: { type: Sequelize.DATE, allowNull: true },
+        effective_from: { type: Sequelize.DATEONLY, allowNull: true },
+        effective_to: { type: Sequelize.DATEONLY, allowNull: true },
+        history: { type: Sequelize.JSON, allowNull: true },
       },
       { engine: "InnoDB", charset: "utf8mb4", collate: "utf8mb4_general_ci" },
     );
@@ -44,6 +48,11 @@ module.exports = {
         "daily_passes_announced_boolean_check",
         ["announced"],
         "`announced` IN (0, 1)",
+      ],
+      [
+        "daily_passes_effective_date_range_check",
+        ["effective_from", "effective_to"],
+        "`effective_from` IS NULL OR `effective_to` IS NULL OR `effective_to` >= `effective_from`",
       ],
     ]) {
       await queryInterface.addConstraint("daily_passes", {

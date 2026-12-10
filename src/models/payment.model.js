@@ -37,6 +37,31 @@ module.exports = (s, D) =>
         field: "daily_pass_id",
         allowNull: true,
       },
+      itemNameSnapshot: {
+        type: D.STRING(120),
+        field: "item_name_snapshot",
+        allowNull: true,
+      },
+      baseAmountSnapshot: {
+        type: D.DECIMAL(12, 2),
+        field: "base_amount_snapshot",
+        allowNull: true,
+      },
+      promoCodeSnapshot: {
+        type: D.STRING(50),
+        field: "promo_code_snapshot",
+        allowNull: true,
+      },
+      discountAmountSnapshot: {
+        type: D.DECIMAL(12, 2),
+        field: "discount_amount_snapshot",
+        allowNull: true,
+      },
+      paidAmountSnapshot: {
+        type: D.DECIMAL(12, 2),
+        field: "paid_amount_snapshot",
+        allowNull: true,
+      },
       paymentMethod: {
         type: D.STRING(40),
         field: "payment_method",

@@ -163,6 +163,7 @@ Run these from the repository root.
 
 - [Database setup](docs/guides/database-setup.md) — MySQL, migrations, seed data, Admin CLI, and safeguards.
 - [Database foundation usage](docs/guides/database-foundation-usage.md) — models, aliases, transactions, and numeric conventions.
+- [Billing snapshot and locking contract](docs/project/billing-snapshot-contract.md) — required future Subscription and Payment snapshot writes.
 - [Development workflow](docs/guides/development-workflow.md) — contribution workflow, architecture, API conventions, and testing expectations.
 - [Middleware guide](docs/guides/middleware-guide.md) — authentication and authorization usage in routes.
 
