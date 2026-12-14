@@ -68,18 +68,12 @@ function appendHistory(existingHistory, entry) {
       id: `hist_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       action: entry.action,
       at: entry.at || new Date().toISOString(),
+      actor_id: entry.actorId ?? null,
       previous: entry.previous ?? null,
       current: entry.current ?? null,
     },
     ...list,
   ];
-}
-
-function normalizeDateOnly(value) {
-  if (!value) return null;
-  const str = String(value).trim();
-  if (!str) return null;
-  return str.slice(0, 10);
 }
 
 function normalizePlan(record) {
@@ -103,12 +97,6 @@ function normalizePlan(record) {
 
   const announcedAt =
     getAttr(plain, 'announcedAt', 'announced_at') ?? null;
-
-  const effectiveFrom =
-    getAttr(plain, 'effectiveFrom', 'effective_from') ?? null;
-
-  const effectiveTo =
-    getAttr(plain, 'effectiveTo', 'effective_to') ?? null;
 
   const history = parseHistory(getAttr(plain, 'history', 'history'));
 
@@ -137,10 +125,6 @@ function normalizePlan(record) {
     announced: Boolean(plain.announced),
     announced_at: announcedAt,
     announcedAt,
-    effective_from: effectiveFrom,
-    effectiveFrom,
-    effective_to: effectiveTo,
-    effectiveTo,
     history,
     facilities,
     benefits: facilities,
@@ -206,13 +190,6 @@ const membershipPlanService = {
         ? payload.stripe_price_id
         : payload.stripePriceId;
 
-    const rawEffectiveFrom =
-      payload.effective_from !== undefined ? payload.effective_from : payload.effectiveFrom;
-    const rawEffectiveTo =
-      payload.effective_to !== undefined ? payload.effective_to : payload.effectiveTo;
-    const effectiveFrom = normalizeDateOnly(rawEffectiveFrom);
-    const effectiveTo = normalizeDateOnly(rawEffectiveTo);
-
     if (!name) {
       const err = new Error('Plan name is required.');
       err.status = 400;
@@ -240,6 +217,7 @@ const membershipPlanService = {
     const initialHistory = appendHistory([], {
       action: 'created',
       at: now.toISOString(),
+      actorId: payload.actorId,
       current: {
         name,
         tier: tierRaw || null,
@@ -247,9 +225,10 @@ const membershipPlanService = {
         price,
         registration_fee: cleanRegFee,
         currency,
-        effective_from: effectiveFrom,
-        effective_to: effectiveTo,
+        stripe_price_id: rawStripePriceId ? String(rawStripePriceId).trim() : null,
+        facilities,
         announced: isAnnounced ? 1 : 0,
+        announced_at: announcedAt,
         status,
       },
     });
@@ -271,8 +250,6 @@ const membershipPlanService = {
     setModelField(data, attrs, 'status', 'status', status);
     setModelField(data, attrs, 'announced', 'announced', isAnnounced ? 1 : 0);
     setModelField(data, attrs, 'announcedAt', 'announced_at', announcedAt);
-    setModelField(data, attrs, 'effectiveFrom', 'effective_from', effectiveFrom);
-    setModelField(data, attrs, 'effectiveTo', 'effective_to', effectiveTo);
     setModelField(data, attrs, 'history', 'history', initialHistory);
     setModelField(data, attrs, 'facilities', 'facilities', facilities);
 
@@ -381,30 +358,6 @@ const membershipPlanService = {
       trackChange('status', 'status', plain.status, status);
     }
 
-    const hasEffectiveFrom =
-      payload.effective_from !== undefined || payload.effectiveFrom !== undefined;
-    if (hasEffectiveFrom) {
-      const rawEffFrom =
-        payload.effective_from !== undefined ? payload.effective_from : payload.effectiveFrom;
-      const effFrom = normalizeDateOnly(rawEffFrom);
-      const prevEffFrom = normalizeDateOnly(
-        getAttr(plain, 'effectiveFrom', 'effective_from')
-      );
-      trackChange('effectiveFrom', 'effective_from', prevEffFrom, effFrom);
-    }
-
-    const hasEffectiveTo =
-      payload.effective_to !== undefined || payload.effectiveTo !== undefined;
-    if (hasEffectiveTo) {
-      const rawEffTo =
-        payload.effective_to !== undefined ? payload.effective_to : payload.effectiveTo;
-      const effTo = normalizeDateOnly(rawEffTo);
-      const prevEffTo = normalizeDateOnly(
-        getAttr(plain, 'effectiveTo', 'effective_to')
-      );
-      trackChange('effectiveTo', 'effective_to', prevEffTo, effTo);
-    }
-
     if (payload.announced !== undefined) {
       const nextAnnounced = Boolean(payload.announced) ? 1 : 0;
       const prevAnnounced = Boolean(plain.announced) ? 1 : 0;
@@ -414,6 +367,8 @@ const membershipPlanService = {
       if (nextAnnounced === 1 && !prevAnnouncedAt) {
         const now = new Date();
         trackChange('announcedAt', 'announced_at', prevAnnouncedAt, now);
+      } else if (nextAnnounced === 0 && prevAnnouncedAt) {
+        trackChange('announcedAt', 'announced_at', prevAnnouncedAt, null);
       }
     }
 
@@ -435,6 +390,7 @@ const membershipPlanService = {
       const nextHistory = appendHistory(existingHistory, {
         action: 'updated',
         at: new Date().toISOString(),
+        actorId: payload.actorId,
         previous,
         current,
       });
@@ -445,7 +401,7 @@ const membershipPlanService = {
     return normalizePlan(item);
   },
 
-  async announce(id) {
+  async announce(id, options = {}) {
     const attrs = MembershipPlan.rawAttributes || {};
     const item = await MembershipPlan.findByPk(id);
     if (!item) {
@@ -464,6 +420,7 @@ const membershipPlanService = {
     const nextHistory = appendHistory(existingHistory, {
       action: 'announced',
       at: now.toISOString(),
+      actorId: options.actorId,
       previous: {
         announced: prevAnnounced,
         announced_at: prevAnnouncedAt ?? null,

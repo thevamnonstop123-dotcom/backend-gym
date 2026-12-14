@@ -10,6 +10,11 @@ module.exports = (sequelize, DataTypes) => {
         autoIncrement: true,
         primaryKey: true,
       },
+      subscription_code: {
+        type: DataTypes.STRING(30),
+        allowNull: true,
+        unique: true,
+      },
       member_id: {
         type: DataTypes.BIGINT.UNSIGNED,
         allowNull: false,
@@ -19,91 +24,67 @@ module.exports = (sequelize, DataTypes) => {
         allowNull: false,
       },
       promotion_id: {
+        type: DataTypes.INTEGER.UNSIGNED,
+        allowNull: true,
+      },
+      switched_to_subscription_id: {
         type: DataTypes.BIGINT.UNSIGNED,
         allowNull: true,
       },
+      billing_provider: {
+        type: DataTypes.STRING(20),
+        allowNull: false,
+        defaultValue: 'manual',
+      },
+      stripe_subscription_id: {
+        type: DataTypes.STRING(120),
+        allowNull: true,
+        unique: true,
+      },
+      stripe_customer_id: {
+        type: DataTypes.STRING(120),
+        allowNull: true,
+      },
       plan_name_snapshot: {
-        type: DataTypes.STRING(100),
+        type: DataTypes.STRING(120),
         allowNull: true,
       },
       duration_months_snapshot: {
         type: DataTypes.INTEGER.UNSIGNED,
         allowNull: true,
       },
-      base_price_snapshot: {
-        type: DataTypes.DECIMAL(12, 2),
-        allowNull: true,
-      },
-      registration_fee_snapshot: {
-        type: DataTypes.DECIMAL(12, 2),
-        allowNull: true,
-        defaultValue: 0.0,
-      },
-      promo_code_snapshot: {
-        type: DataTypes.STRING(50),
-        allowNull: true,
-      },
-      discount_amount_snapshot: {
-        type: DataTypes.DECIMAL(12, 2),
-        allowNull: true,
-        defaultValue: 0.0,
-      },
       final_amount_snapshot: {
         type: DataTypes.DECIMAL(12, 2),
         allowNull: true,
       },
-      billing_provider: {
-        type: DataTypes.ENUM('stripe', 'manual'),
-        allowNull: false,
-        defaultValue: 'stripe',
-      },
-      stripe_subscription_id: {
-        type: DataTypes.STRING(100),
-        allowNull: true,
-        unique: true,
-      },
-      stripe_customer_id: {
-        type: DataTypes.STRING(100),
-        allowNull: true,
-      },
-      bonus_days: {
-        type: DataTypes.INTEGER.UNSIGNED,
-        allowNull: false,
-        defaultValue: 0,
-      },
       start_date: {
         type: DataTypes.DATE,
-        allowNull: true,
+        allowNull: false,
       },
       end_date: {
         type: DataTypes.DATE,
+        allowNull: false,
+      },
+      last_paid_date: {
+        type: DataTypes.DATEONLY,
         allowNull: true,
       },
-      current_period_start: {
-        type: DataTypes.DATE,
-        allowNull: true,
-      },
-      current_period_end: {
-        type: DataTypes.DATE,
-        allowNull: true,
-      },
-      trial_ends_at: {
-        type: DataTypes.DATE,
+      last_receipt_no: {
+        type: DataTypes.STRING(50),
         allowNull: true,
       },
       canceled_at: {
         type: DataTypes.DATE,
         allowNull: true,
       },
-      cancel_at_period_end: {
-        type: DataTypes.BOOLEAN,
-        allowNull: false,
-        defaultValue: false,
+      renewal_history: {
+        type: DataTypes.JSON,
+        allowNull: true,
       },
       status: {
-        type: DataTypes.ENUM('pending', 'trialing', 'active', 'past_due', 'canceled', 'expired', 'unpaid'),
+        type: DataTypes.ENUM('active', 'inactive', 'cancel'),
         allowNull: false,
-        defaultValue: 'pending',
+        defaultValue: 'active',
       },
       created_at: {
         type: DataTypes.DATE,
@@ -121,11 +102,28 @@ module.exports = (sequelize, DataTypes) => {
   );
 
   Subscription.associate = (models) => {
-    Subscription.belongsTo(models.Member, { foreignKey: 'member_id', as: 'member' });
-    Subscription.belongsTo(models.MembershipPlan, { foreignKey: 'plan_id', as: 'plan' });
-    Subscription.belongsTo(models.Promotion, { foreignKey: 'promotion_id', as: 'promotion' });
-    Subscription.hasMany(models.Payment, { foreignKey: 'subscription_id', as: 'payments' });
-    Subscription.hasMany(models.Notification, { foreignKey: 'subscription_id', as: 'notifications' });
+    Subscription.belongsTo(models.Member, {
+      foreignKey: 'member_id',
+      as: 'member',
+    });
+    Subscription.belongsTo(models.MembershipPlan, {
+      foreignKey: 'plan_id',
+      as: 'plan',
+    });
+    if (models.Promotion) {
+      Subscription.belongsTo(models.Promotion, {
+        foreignKey: 'promotion_id',
+        as: 'promotion',
+      });
+    }
+    Subscription.belongsTo(models.Subscription, {
+      foreignKey: 'switched_to_subscription_id',
+      as: 'switchedToSubscription',
+    });
+    Subscription.hasMany(models.Payment, {
+      foreignKey: 'subscription_id',
+      as: 'payments',
+    });
   };
 
   return Subscription;

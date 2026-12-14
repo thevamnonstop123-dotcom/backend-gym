@@ -71,6 +71,7 @@ function extractLogsFromRows(rows, category, metaBuilder) {
         itemCodeOrId: meta.itemCodeOrId,
         itemName: meta.itemName,
         action: entry.action || 'updated',
+        actor_id: entry.actor_id ?? null,
         detail: formatDetail(entry),
         effectiveRange: meta.effectiveRange || '—',
         at: atValue,
@@ -122,12 +123,9 @@ const historyAnalyticsService = {
 
     const planLogs = extractLogsFromRows(plans, 'plans', (p) => {
       const id = p.plan_id ?? p.planId ?? p.id;
-      const effFrom = p.effective_from ?? p.effectiveFrom ?? '—';
-      const effTo = p.effective_to ?? p.effectiveTo ?? 'Open';
       return {
         itemCodeOrId: `PLAN-${id}`,
         itemName: p.name,
-        effectiveRange: `${effFrom} → ${effTo}`,
       };
     });
 

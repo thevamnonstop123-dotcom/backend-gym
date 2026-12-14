@@ -15,6 +15,14 @@ module.exports = (sequelize, DataTypes) => {
         allowNull: false,
         unique: true,
       },
+      applicable_to: {
+        type: DataTypes.STRING(20),
+        allowNull: false,
+        defaultValue: 'membership', // 'membership' | 'daily_pass' | 'both'
+        validate: {
+          isIn: [['membership', 'daily_pass', 'both']],
+        },
+      },
       title: {
         type: DataTypes.STRING(120),
         allowNull: false,

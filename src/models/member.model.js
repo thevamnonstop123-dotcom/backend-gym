@@ -20,7 +20,7 @@ module.exports = (sequelize, DataTypes) => {
         allowNull: false,
       },
       image: {
-        type: DataTypes.STRING(255),
+        type: DataTypes.TEXT('long'),
         allowNull: true,
       },
       email: {
@@ -42,6 +42,18 @@ module.exports = (sequelize, DataTypes) => {
         allowNull: false,
         defaultValue: 'active',
       },
+      previous_names: {
+        type: DataTypes.JSON,
+        allowNull: true,
+      },
+      previous_phones: {
+        type: DataTypes.JSON,
+        allowNull: true,
+      },
+      updated_by: {
+        type: DataTypes.STRING(50),
+        allowNull: true,
+      },
       created_at: {
         type: DataTypes.DATE,
         allowNull: true,
@@ -58,12 +70,38 @@ module.exports = (sequelize, DataTypes) => {
   );
 
   Member.associate = (models) => {
-    Member.hasMany(models.Subscription, { foreignKey: 'member_id', as: 'subscriptions' });
-    Member.hasMany(models.Payment, { foreignKey: 'member_id', as: 'payments' });
-    Member.hasMany(models.ClassBooking, { foreignKey: 'member_id', as: 'classBookings' });
-    Member.hasMany(models.ClassAttendance, { foreignKey: 'member_id', as: 'classAttendances' });
-    Member.hasMany(models.GymMemberAttendance, { foreignKey: 'member_id', as: 'gymAttendances' });
-    Member.hasMany(models.Notification, { foreignKey: 'member_id', as: 'notifications' });
+    Member.hasMany(models.Subscription, {
+      foreignKey: 'member_id',
+      as: 'subscriptions',
+    });
+    Member.hasMany(models.Payment, {
+      foreignKey: 'member_id',
+      as: 'payments',
+    });
+    if (models.ClassBooking) {
+      Member.hasMany(models.ClassBooking, {
+        foreignKey: 'member_id',
+        as: 'classBookings',
+      });
+    }
+    if (models.ClassAttendance) {
+      Member.hasMany(models.ClassAttendance, {
+        foreignKey: 'member_id',
+        as: 'classAttendances',
+      });
+    }
+    if (models.GymMemberAttendance) {
+      Member.hasMany(models.GymMemberAttendance, {
+        foreignKey: 'member_id',
+        as: 'gymAttendances',
+      });
+    }
+    if (models.Notification) {
+      Member.hasMany(models.Notification, {
+        foreignKey: 'member_id',
+        as: 'notifications',
+      });
+    }
   };
 
   return Member;

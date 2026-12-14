@@ -1,4 +1,5 @@
 const db = require('../models');
+const { markSafeApplicationError } = require('../utils/safe-error-log');
 
 const Promotion = db.Promotion;
 
@@ -9,11 +10,16 @@ const BENEFIT_TYPES = new Set([
 ]);
 
 const ALLOWED_STATUSES = new Set(['active', 'inactive', 'expired']);
+const APPLICABLE_TARGETS = new Set(['membership', 'daily_pass', 'both']);
 
-function createHttpError(status, message) {
+function createHttpError(status, message, code = null) {
   const err = new Error(message);
   err.status = status;
   err.statusCode = status;
+  if (code) {
+    err.code = code;
+    markSafeApplicationError(err);
+  }
   return err;
 }
 
@@ -35,6 +41,29 @@ function normalizeDateOnly(rawDate) {
     );
   }
   return str;
+}
+
+function normalizeApplicableTo(rawTarget, { allowEmpty = false } = {}) {
+  if (rawTarget === undefined || rawTarget === null || String(rawTarget).trim() === '') {
+    return allowEmpty ? null : 'membership';
+  }
+  const normalized = String(rawTarget).trim().toLowerCase();
+  if (!APPLICABLE_TARGETS.has(normalized)) {
+    throw createHttpError(
+      400,
+      `Invalid applicable_to: ${rawTarget}. Allowed: membership, daily_pass, both.`
+    );
+  }
+  return normalized;
+}
+
+function matchesTargetContext(promoTarget, contextTarget) {
+  if (!contextTarget) return true;
+  const target = normalizeApplicableTo(promoTarget);
+  const ctx = normalizeApplicableTo(contextTarget);
+
+  if (ctx === 'both') return true;
+  return target === 'both' || target === ctx;
 }
 
 function isEndDateExpired(endDate) {
@@ -157,11 +186,14 @@ function serializePromotion(promoInstance) {
   return {
     id,
     ...plain,
+    applicable_to: normalizeApplicableTo(plain.applicable_to),
     description: normalizedDesc ?? null,
   };
 }
 
-async function listPromotions({ role } = {}) {
+async function listPromotions({ role, applicableTo } = {}) {
+  const filterTarget = normalizeApplicableTo(applicableTo, { allowEmpty: true });
+
   const rows = await Promotion.findAll({
     order: [['promotion_id', 'DESC']],
   });
@@ -169,7 +201,13 @@ async function listPromotions({ role } = {}) {
   const synced = [];
   for (const row of rows) {
     await syncPromotionStatusIfNeeded(row);
-    synced.push(serializePromotion(row));
+    const serialized = serializePromotion(row);
+
+    if (filterTarget && !matchesTargetContext(serialized.applicable_to, filterTarget)) {
+      continue;
+    }
+
+    synced.push(serialized);
   }
 
   const normalizedRole = String(role || '').toLowerCase();
@@ -192,9 +230,72 @@ async function getPromotionById(id) {
   return serializePromotion(promo);
 }
 
+async function validatePromotionForContext({
+  code,
+  targetType,
+  referenceDate,
+}) {
+  const cleanCode = String(code || '').trim().toUpperCase();
+  if (!cleanCode) {
+    throw createHttpError(400, 'Promotion code is required.');
+  }
+
+  const promo = await Promotion.findOne({ where: { code: cleanCode } });
+  if (!promo) {
+    throw createHttpError(404, `Promotion code "${cleanCode}" not found.`);
+  }
+
+  await syncPromotionStatusIfNeeded(promo);
+  const serialized = serializePromotion(promo);
+
+  if (String(serialized.status || '').toLowerCase() !== 'active') {
+    throw createHttpError(
+      400,
+      `Promotion code "${cleanCode}" is ${serialized.status}.`
+    );
+  }
+
+  if (targetType && !matchesTargetContext(serialized.applicable_to, targetType)) {
+    throw createHttpError(
+      400,
+      `Promotion code "${cleanCode}" is not applicable to ${targetType}.`
+    );
+  }
+
+  const checkDate = referenceDate
+    ? normalizeDateOnly(referenceDate)
+    : getTodayDateString();
+
+  if (serialized.start_date && checkDate < String(serialized.start_date).slice(0, 10)) {
+    throw createHttpError(
+      400,
+      `Promotion code "${cleanCode}" is not active until ${serialized.start_date}.`
+    );
+  }
+
+  if (serialized.end_date && checkDate > String(serialized.end_date).slice(0, 10)) {
+    throw createHttpError(
+      400,
+      `Promotion code "${cleanCode}" expired on ${serialized.end_date}.`
+    );
+  }
+
+  if (isUsageLimitReached(serialized.max_uses, serialized.used_count)) {
+    throw createHttpError(
+      400,
+      `Promotion code "${cleanCode}" has reached its usage limit.`
+    );
+  }
+
+  return serialized;
+}
+
 async function createPromotion(input = {}) {
   const code = String(input.code || '').trim().toUpperCase();
   const title = String(input.title || '').trim();
+  const applicableTo = normalizeApplicableTo(
+    input.applicable_to ?? input.applicableTo
+  );
   const benefitType = String(
     input.benefit_type ?? input.benefitType ?? 'discount_percent'
   ).trim();
@@ -214,7 +315,11 @@ async function createPromotion(input = {}) {
 
   const existingCode = await Promotion.findOne({ where: { code } });
   if (existingCode) {
-    throw createHttpError(409, `Promotion code "${code}" already exists.`);
+    throw createHttpError(
+      409,
+      `Promotion code "${code}" already exists.`,
+      'PROMOTION_CODE_ALREADY_EXISTS'
+    );
   }
 
   let discountPercent = sanitizeOptionalNumber(
@@ -273,21 +378,34 @@ async function createPromotion(input = {}) {
     requestedStatus: input.status || 'active',
   });
 
-  const created = await Promotion.create({
-    code,
-    title,
-    description: description ?? null,
-    benefit_type: benefitType,
-    discount_percent: discountPercent ?? null,
-    discount_amount: discountAmount ?? null,
-    bonus_days: bonusDays ?? null,
-    start_date: startDate,
-    end_date: endDate,
-    max_uses: maxUses ?? null,
-    used_count: usedCount,
-    status: finalStatus,
-    announced: Boolean(input.announced ?? false),
-  });
+  let created;
+  try {
+    created = await Promotion.create({
+      code,
+      title,
+      applicable_to: applicableTo,
+      description: description ?? null,
+      benefit_type: benefitType,
+      discount_percent: discountPercent ?? null,
+      discount_amount: discountAmount ?? null,
+      bonus_days: bonusDays ?? null,
+      start_date: startDate,
+      end_date: endDate,
+      max_uses: maxUses ?? null,
+      used_count: usedCount,
+      status: finalStatus,
+      announced: Boolean(input.announced ?? false),
+    });
+  } catch (err) {
+    if (err?.name === 'SequelizeUniqueConstraintError') {
+      throw createHttpError(
+        409,
+        `Promotion code "${code}" already exists.`,
+        'PROMOTION_CODE_ALREADY_EXISTS'
+      );
+    }
+    throw err;
+  }
 
   return serializePromotion(created);
 }
@@ -319,6 +437,16 @@ async function updatePromotion(id, input = {}) {
         'Cannot change promotion code after it has already been used.'
       );
     }
+    if (cleanCode !== promo.code) {
+      const duplicate = await Promotion.findOne({ where: { code: cleanCode } });
+      if (duplicate) {
+        throw createHttpError(
+          409,
+          `Promotion code "${cleanCode}" already exists.`,
+          'PROMOTION_CODE_ALREADY_EXISTS'
+        );
+      }
+    }
     updates.code = cleanCode;
   }
 
@@ -328,6 +456,12 @@ async function updatePromotion(id, input = {}) {
       throw createHttpError(400, 'Promotion title cannot be empty.');
     }
     updates.title = cleanTitle;
+  }
+
+  if (input.applicable_to !== undefined || input.applicableTo !== undefined) {
+    updates.applicable_to = normalizeApplicableTo(
+      input.applicable_to ?? input.applicableTo
+    );
   }
 
   const nextBenefitType =
@@ -445,7 +579,19 @@ async function updatePromotion(id, input = {}) {
     requestedStatus: input.status !== undefined ? input.status : promo.status,
   });
 
-  await promo.update(updates);
+  try {
+    await promo.update(updates);
+  } catch (err) {
+    if (err?.name === 'SequelizeUniqueConstraintError') {
+      throw createHttpError(
+        409,
+        `Promotion code "${updates.code || promo.code}" already exists.`,
+        'PROMOTION_CODE_ALREADY_EXISTS'
+      );
+    }
+    throw err;
+  }
+
   return serializePromotion(promo);
 }
 
@@ -463,9 +609,11 @@ async function announcePromotion(id) {
 module.exports = {
   listPromotions,
   getPromotionById,
+  validatePromotionForContext,
   createPromotion,
   updatePromotion,
   announcePromotion,
   resolveStatus,
   normalizeDescription,
+  normalizeApplicableTo,
 };

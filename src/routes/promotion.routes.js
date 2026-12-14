@@ -8,6 +8,7 @@ const router = express.Router();
 // router.use(authenticate);
 
 router.get('/', promotionController.getAll);
+router.post('/validate', promotionController.validatePromo);
 router.get('/:id', promotionController.getById);
 
 router.post('/', promotionController.create);

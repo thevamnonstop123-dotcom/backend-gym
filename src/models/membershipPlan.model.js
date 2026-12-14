@@ -53,14 +53,6 @@ module.exports = (sequelize, DataTypes) => {
         type: DataTypes.DATE,
         allowNull: true,
       },
-      effective_from: {
-        type: DataTypes.DATEONLY,
-        allowNull: true,
-      },
-      effective_to: {
-        type: DataTypes.DATEONLY,
-        allowNull: true,
-      },
       history: {
         type: DataTypes.JSON,
         allowNull: true,

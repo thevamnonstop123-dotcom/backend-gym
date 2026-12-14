@@ -16,14 +16,11 @@ module.exports = (sequelize, DataTypes) => {
         unique: true,
       },
       payment_type: {
-        type: DataTypes.ENUM('membership', 'registration', 'daily'),
+        type: DataTypes.ENUM('membership', 'registration', 'daily', 'class'),
         allowNull: false,
+        defaultValue: 'membership',
       },
       member_id: {
-        type: DataTypes.BIGINT.UNSIGNED,
-        allowNull: true,
-      },
-      guest_id: {
         type: DataTypes.BIGINT.UNSIGNED,
         allowNull: true,
       },
@@ -31,46 +28,70 @@ module.exports = (sequelize, DataTypes) => {
         type: DataTypes.BIGINT.UNSIGNED,
         allowNull: true,
       },
+      pending_registration_data: {
+        type: DataTypes.JSON,
+        allowNull: true,
+      },
       daily_pass_id: {
         type: DataTypes.BIGINT.UNSIGNED,
         allowNull: true,
       },
-      item_name_snapshot: {
-        type: DataTypes.STRING(120),
+      settled_from_payment_id: {
+        type: DataTypes.BIGINT.UNSIGNED,
         allowNull: true,
       },
-      base_amount_snapshot: {
-        type: DataTypes.DECIMAL(12, 2),
+      settled_from_receipt_no: {
+        type: DataTypes.STRING(50),
+        allowNull: true,
+      },
+      item_name_snapshot: {
+        type: DataTypes.STRING(150),
         allowNull: true,
       },
       promo_code_snapshot: {
         type: DataTypes.STRING(50),
         allowNull: true,
       },
+      base_amount_snapshot: {
+        type: DataTypes.DECIMAL(12, 2),
+        allowNull: true,
+      },
       discount_amount_snapshot: {
         type: DataTypes.DECIMAL(12, 2),
         allowNull: true,
-        defaultValue: 0.0,
       },
       paid_amount_snapshot: {
         type: DataTypes.DECIMAL(12, 2),
         allowNull: true,
       },
-      payment_method: {
-        type: DataTypes.STRING(40),
-        allowNull: false,
-      },
       amount: {
         type: DataTypes.DECIMAL(12, 2),
         allowNull: false,
+      },
+      remaining_amount: {
+        type: DataTypes.DECIMAL(12, 2),
+        allowNull: false,
+        defaultValue: 0.0,
       },
       currency: {
         type: DataTypes.STRING(10),
         allowNull: false,
         defaultValue: 'MMK',
       },
+      payment_method: {
+        type: DataTypes.STRING(30),
+        allowNull: false,
+      },
+      mobile_provider: {
+        type: DataTypes.STRING(30),
+        allowNull: true,
+      },
       reference_id: {
-        type: DataTypes.STRING(120),
+        type: DataTypes.STRING(100),
+        allowNull: true,
+      },
+      payment_proof_url: {
+        type: DataTypes.TEXT('long'),
         allowNull: true,
       },
       stripe_invoice_id: {
@@ -91,14 +112,14 @@ module.exports = (sequelize, DataTypes) => {
         allowNull: false,
         defaultValue: 0,
       },
+      status: {
+        type: DataTypes.ENUM('pending', 'partial', 'paid', 'failed', 'refunded'),
+        allowNull: false,
+        defaultValue: 'pending',
+      },
       paid_at: {
         type: DataTypes.DATE,
         allowNull: true,
-      },
-      status: {
-        type: DataTypes.ENUM('pending', 'paid', 'failed', 'refunded'),
-        allowNull: false,
-        defaultValue: 'pending',
       },
       created_at: {
         type: DataTypes.DATE,
@@ -112,10 +133,24 @@ module.exports = (sequelize, DataTypes) => {
   );
 
   Payment.associate = (models) => {
-    Payment.belongsTo(models.Member, { foreignKey: 'member_id', as: 'member' });
-    Payment.belongsTo(models.Guest, { foreignKey: 'guest_id', as: 'guest' });
-    Payment.belongsTo(models.Subscription, { foreignKey: 'subscription_id', as: 'subscription' });
-    Payment.belongsTo(models.DailyPass, { foreignKey: 'daily_pass_id', as: 'dailyPass' });
+    Payment.belongsTo(models.Member, {
+      foreignKey: 'member_id',
+      as: 'member',
+    });
+    Payment.belongsTo(models.Subscription, {
+      foreignKey: 'subscription_id',
+      as: 'subscription',
+    });
+    if (models.DailyPass) {
+      Payment.belongsTo(models.DailyPass, {
+        foreignKey: 'daily_pass_id',
+        as: 'dailyPass',
+      });
+    }
+    Payment.belongsTo(models.Payment, {
+      foreignKey: 'settled_from_payment_id',
+      as: 'settledFromPayment',
+    });
   };
 
   return Payment;
