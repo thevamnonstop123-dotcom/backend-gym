@@ -1,5 +1,9 @@
 const express = require('express');
 const promotionController = require('../controllers/promotion.controller');
+const P = require('../constants/rbac/permissions');
+const authenticate = require('../middleware/auth/authenticate');
+const authorize = require('../middleware/auth/authorize');
+const validator = require('../validators/promotion.validator');
 
 const router = express.Router();
 
@@ -7,12 +11,13 @@ const router = express.Router();
 // ဥပမာ: const { authenticate, authorize } = require('../middlewares/auth.middleware');
 // router.use(authenticate);
 
-router.get('/', promotionController.getAll);
-router.post('/validate', promotionController.validatePromo);
-router.get('/:id', promotionController.getById);
+router.use(authenticate);
+router.get('/', authorize(...P.DISCOUNT_PROMOTION_READ), validator.validateListPromotions, promotionController.getAll);
+router.get('/:promotionId', authorize(...P.DISCOUNT_PROMOTION_READ), validator.validatePromotionId, promotionController.getById);
 
-router.post('/', promotionController.create);
-router.put('/:id', promotionController.update);
-router.patch('/:id/announce', promotionController.announce);
+router.post('/', authorize(...P.DISCOUNT_PROMOTION_CREATE), validator.validateCreatePromotion, promotionController.create);
+router.put('/:promotionId', authorize(...P.DISCOUNT_PROMOTION_UPDATE), validator.validatePromotionId, validator.validateUpdatePromotion, promotionController.update);
+router.patch('/:promotionId', authorize(...P.DISCOUNT_PROMOTION_UPDATE), validator.validatePromotionId, validator.validateUpdatePromotion, promotionController.update);
+router.patch('/:promotionId/announce', authorize(...P.DISCOUNT_PROMOTION_UPDATE), validator.validatePromotionId, validator.validatePromotionAnnouncement, promotionController.announce);
 
 module.exports = router;

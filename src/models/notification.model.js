@@ -1,83 +1,68 @@
-'use strict';
-
-module.exports = (sequelize, DataTypes) => {
-  const Notification = sequelize.define(
-    'Notification',
+"use strict";
+module.exports = (s, D) =>
+  s.define(
+    "Notification",
     {
-      notification_id: {
-        type: DataTypes.BIGINT.UNSIGNED,
+      notificationId: {
+        type: D.BIGINT.UNSIGNED,
+        field: "notification_id",
         allowNull: false,
-        autoIncrement: true,
         primaryKey: true,
+        autoIncrement: true,
       },
       category: {
-        type: DataTypes.ENUM('stripe', 'announcement', 'report', 'class_timetable'),
+        type: D.ENUM("stripe", "announcement", "report", "class_timetable"),
         allowNull: false,
       },
-      source_module: {
-        type: DataTypes.STRING(50),
+      sourceModule: {
+        type: D.STRING(50),
+        field: "source_module",
         allowNull: false,
       },
-      target_role: {
-        type: DataTypes.STRING(40),
+      targetRole: {
+        type: D.STRING(40),
+        field: "target_role",
         allowNull: false,
       },
-      created_by_user_id: {
-        type: DataTypes.INTEGER.UNSIGNED,
+      createdByUserId: {
+        type: D.INTEGER.UNSIGNED,
+        field: "created_by_user_id",
         allowNull: true,
       },
-      member_id: {
-        type: DataTypes.BIGINT.UNSIGNED,
+      memberId: {
+        type: D.BIGINT.UNSIGNED,
+        field: "member_id",
         allowNull: true,
       },
-      subscription_id: {
-        type: DataTypes.BIGINT.UNSIGNED,
+      subscriptionId: {
+        type: D.BIGINT.UNSIGNED,
+        field: "subscription_id",
         allowNull: true,
       },
-      report_id: {
-        type: DataTypes.BIGINT.UNSIGNED,
+      reportId: {
+        type: D.BIGINT.UNSIGNED,
+        field: "report_id",
         allowNull: true,
       },
-      related_class_id: {
-        type: DataTypes.INTEGER.UNSIGNED,
+      relatedClassId: {
+        type: D.INTEGER.UNSIGNED,
+        field: "related_class_id",
         allowNull: true,
       },
-      type: {
-        type: DataTypes.STRING(60),
-        allowNull: false,
-      },
-      title: {
-        type: DataTypes.STRING(150),
-        allowNull: false,
-      },
-      message: {
-        type: DataTypes.TEXT,
-        allowNull: false,
-      },
+      type: { type: D.STRING(60), allowNull: false },
+      title: { type: D.STRING(150), allowNull: false },
+      message: { type: D.TEXT, allowNull: false },
       status: {
-        type: DataTypes.ENUM('unread', 'read'),
+        type: D.ENUM("unread", "read"),
         allowNull: false,
-        defaultValue: 'unread',
+        defaultValue: "unread",
       },
-      created_at: {
-        type: DataTypes.DATE,
+      createdAt: {
+        type: D.DATE,
+        field: "created_at",
         allowNull: true,
+        defaultValue: s.literal("CURRENT_TIMESTAMP"),
       },
     },
-    {
-      tableName: 'notifications',
-      timestamps: false,
-    }
+    { tableName: "notifications", timestamps: false },
   );
-
-  Notification.associate = (models) => {
-    Notification.belongsTo(models.User, { foreignKey: 'created_by_user_id', as: 'creator' });
-    Notification.belongsTo(models.Member, { foreignKey: 'member_id', as: 'member' });
-    Notification.belongsTo(models.Subscription, { foreignKey: 'subscription_id', as: 'subscription' });
-    Notification.belongsTo(models.StaffReport, { foreignKey: 'report_id', as: 'report' });
-    Notification.belongsTo(models.GymClass, { foreignKey: 'related_class_id', as: 'relatedClass' });
-    Notification.hasMany(models.NotificationRecipient, { foreignKey: 'notification_id', as: 'recipients' });
-  };
-
-  return Notification;
-};

@@ -1,12 +1,14 @@
-// 'use strict';
+'use strict';
 
-// const express = require('express');
-// const router = express.Router();
-// const historyAnalyticsController = require('../controllers/historyAnalytics.controller');
+const express = require('express');
+const historyAnalyticsController = require('../controllers/historyAnalytics.controller');
+const P = require('../constants/rbac/permissions');
+const authenticate = require('../middleware/auth/authenticate');
+const authorize = require('../middleware/auth/authorize');
+const { validateHistoryAnalyticsQuery } = require('../validators/history-analytics.validator');
 
-// Auth / Role middleware ရှိရင် ဒီလို ထည့်သုံးနိုင်ပါတယ်:
-// const { requireAuth, requireRole } = require('../middleware/auth.middleware');
+const router = express.Router();
 
-// router.get('/', historyAnalyticsController.overview);
+router.get('/', authenticate, authorize(...P.REPORT_VIEW), validateHistoryAnalyticsQuery, historyAnalyticsController.overview);
 
-// module.exports = router;
+module.exports = router;

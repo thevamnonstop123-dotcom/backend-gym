@@ -5,7 +5,7 @@ module.exports = (sequelize, DataTypes) => {
     'Promotion',
     {
       promotion_id: {
-        type: DataTypes.INTEGER.UNSIGNED,
+        type: DataTypes.BIGINT.UNSIGNED,
         allowNull: false,
         autoIncrement: true,
         primaryKey: true,
@@ -15,14 +15,6 @@ module.exports = (sequelize, DataTypes) => {
         allowNull: false,
         unique: true,
       },
-      applicable_to: {
-        type: DataTypes.STRING(20),
-        allowNull: false,
-        defaultValue: 'membership', // 'membership' | 'daily_pass' | 'both'
-        validate: {
-          isIn: [['membership', 'daily_pass', 'both']],
-        },
-      },
       title: {
         type: DataTypes.STRING(120),
         allowNull: false,
@@ -31,10 +23,17 @@ module.exports = (sequelize, DataTypes) => {
         type: DataTypes.JSON,
         allowNull: true,
       },
+      // Retained legacy field from the approved schema; it is not backfilled.
+      plan_benefits: {
+        type: DataTypes.JSON,
+        allowNull: true,
+      },
       benefit_type: {
         type: DataTypes.STRING(30),
-        allowNull: false,
-        defaultValue: 'discount_percent',
+        // NULL is retained only for rows created before the additive benefit
+        // migration. New promotions are required to provide a benefit in the
+        // request validator.
+        allowNull: true,
       },
       discount_percent: {
         type: DataTypes.DECIMAL(5, 2),
@@ -45,15 +44,7 @@ module.exports = (sequelize, DataTypes) => {
         allowNull: true,
       },
       bonus_days: {
-        type: DataTypes.INTEGER,
-        allowNull: true,
-      },
-      stripe_coupon_id: {
-        type: DataTypes.STRING(100),
-        allowNull: true,
-      },
-      stripe_promo_code_id: {
-        type: DataTypes.STRING(100),
+        type: DataTypes.INTEGER.UNSIGNED,
         allowNull: true,
       },
       start_date: {
@@ -65,7 +56,7 @@ module.exports = (sequelize, DataTypes) => {
         allowNull: true,
       },
       max_uses: {
-        type: DataTypes.INTEGER,
+        type: DataTypes.INTEGER.UNSIGNED,
         allowNull: true,
       },
       used_count: {
@@ -74,18 +65,26 @@ module.exports = (sequelize, DataTypes) => {
         defaultValue: 0,
       },
       status: {
-        type: DataTypes.STRING(20),
+        type: DataTypes.ENUM('active', 'inactive', 'expired'),
         allowNull: false,
-        defaultValue: 'active',
+        defaultValue: 'inactive',
       },
       announced: {
-        type: DataTypes.BOOLEAN,
+        type: DataTypes.TINYINT(1),
         allowNull: false,
-        defaultValue: false,
+        defaultValue: 0,
+      },
+      announced_at: {
+        type: DataTypes.DATE,
+        allowNull: true,
+      },
+      history: {
+        type: DataTypes.JSON,
+        allowNull: true,
       },
       created_at: {
         type: DataTypes.DATE,
-        allowNull: false,
+        allowNull: true,
         defaultValue: DataTypes.NOW,
       },
     },
@@ -94,13 +93,6 @@ module.exports = (sequelize, DataTypes) => {
       timestamps: false,
     }
   );
-
-  Promotion.associate = (models) => {
-    Promotion.hasMany(models.Subscription, {
-      foreignKey: 'promotion_id',
-      as: 'subscriptions',
-    });
-  };
 
   return Promotion;
 };

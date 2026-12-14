@@ -103,11 +103,21 @@ test('router-level protection preserves public auth routes and role policies', a
     roleFindAll: models.Role.findAll,
     sessionFindOne: models.AuthSession.findOne,
     sessionUpdate: models.AuthSession.update,
-    consoleError: console.error
+    consoleError: console.error,
+    membershipPlanFindAll: models.MembershipPlan.findAll,
+    membershipPlanCreate: models.MembershipPlan.create,
+    dailyPassFindAll: models.DailyPass.findAll,
+    promotionFindAll: models.Promotion.findAll,
+    promotionFindOne: models.Promotion.findOne,
+    promotionCreate: models.Promotion.create,
+    paymentFindAll: models.Payment.findAll
   };
   let currentRole = ROLES.ADMIN;
 
-  models.sequelize.transaction = async (callback) => callback({ LOCK: { UPDATE: 'UPDATE' } });
+  models.sequelize.transaction = async (callback) => {
+    const transaction = { LOCK: { UPDATE: 'UPDATE' }, async commit() {}, async rollback() {} };
+    return typeof callback === 'function' ? callback(transaction) : transaction;
+  };
   models.User.findByPk = async () => ({
     userId: 41,
     email: 'route-test@example.test',
@@ -143,6 +153,30 @@ test('router-level protection preserves public auth routes and role policies', a
     expiresAt: new Date(Date.now() + 60_000)
   });
   models.AuthSession.update = async () => [1];
+  models.MembershipPlan.findAll = async () => [{
+    plan_id: '9007199254740993', name: 'Standard', duration_months: 1,
+    price: '100.10', registration_fee: '0.00', currency: 'MMK', status: 'active'
+  }];
+  models.MembershipPlan.create = async (values) => ({ plan_id: '2', ...values });
+  models.DailyPass.findAll = async () => [{
+    daily_pass_id: '9007199254740994', tier: 'standard', price: '10.10', currency: 'MMK', status: 'active'
+  }];
+  models.Promotion.findAll = async () => [{
+    toJSON: () => ({ promotion_id: '3', code: 'SAVE10', title: 'Save', benefit_type: 'discount_percent', discount_percent: '10.00', status: 'active', announced: 1 })
+  }];
+  models.Promotion.findOne = async () => null;
+  models.Promotion.create = async (values) => ({ toJSON: () => ({ promotion_id: '4', ...values }) });
+  models.Payment.findAll = async () => [
+    {
+      payment_id: '5', receipt_no: 'R-5', currency: 'MMK', paid_at: '2026-12-11T00:00:00.000Z',
+      item_name_snapshot: 'Standard', base_amount_snapshot: '100.10', promo_code_snapshot: 'SAVE10',
+      discount_amount_snapshot: '0.10', paid_amount_snapshot: '100.00', member: { fullName: 'Member' }
+    },
+    {
+      payment_id: '6', receipt_no: 'R-6', currency: 'MMK', paid_at: '2026-12-11T00:00:00.000Z',
+      amount: '900.00', member: { fullName: 'Legacy member' }
+    }
+  ];
   console.error = () => {};
 
   const server = await listen(app);
@@ -237,6 +271,41 @@ test('router-level protection preserves public auth routes and role policies', a
       })).status,
       201
     );
+
+    assert.equal((await request(server, 'GET', '/api/membership-plans')).status, 401);
+    assert.equal((await request(server, 'GET', '/api/history-analytics')).status, 401);
+    currentRole = ROLES.RECEPTIONIST;
+    const plans = await request(server, 'GET', '/api/membership-plans', { token: accessToken });
+    assert.equal(plans.status, 200);
+    assert.equal(plans.body.data[0].plan_id, '9007199254740993');
+    assert.equal((await request(server, 'POST', '/api/membership-plans', {
+      token: accessToken, body: { name: 'New', durationMonths: 1, price: '1.00', currency: 'MMK' }
+    })).status, 403);
+    const passes = await request(server, 'GET', '/api/daily-pass-plans', { token: accessToken });
+    assert.equal(passes.status, 200);
+    assert.equal(passes.body.data[0].daily_pass_id, '9007199254740994');
+    const promotions = await request(server, 'GET', '/api/promotions', { token: accessToken });
+    assert.equal(promotions.status, 200);
+    assert.equal(promotions.body.success, true);
+    assert.equal((await request(server, 'GET', '/api/history-analytics', { token: accessToken })).status, 403);
+    currentRole = ROLES.ACCOUNTANT;
+    const analytics = await request(server, 'GET', '/api/history-analytics?limit=10', { token: accessToken });
+    assert.equal(analytics.status, 200);
+    assert.equal(analytics.body.data.summary.grossAmount, '100.10');
+    assert.equal(analytics.body.data.summary.netRevenue, '100.00');
+    assert.equal(analytics.body.data.summary.missingHistoricalDataCount, 1);
+    assert.equal(analytics.body.data.salesSnapshots[1].base_price_snapshot, null);
+    assert.equal(analytics.body.data.salesSnapshots[1].final_amount_snapshot, null);
+    const invalidAnalytics = await request(server, 'GET', '/api/history-analytics?category=unknown', { token: accessToken });
+    assert.equal(invalidAnalytics.status, 400);
+    assert.equal(invalidAnalytics.body.error.code, 'VALIDATION_ERROR');
+    currentRole = ROLES.ADMIN;
+    const createdPromotion = await request(server, 'POST', '/api/promotions', {
+      token: accessToken,
+      body: { code: 'SAVE10', title: 'Save', benefitType: 'discount_percent', discountPercent: '10.00' }
+    });
+    assert.equal(createdPromotion.status, 201);
+    assert.equal(createdPromotion.body.data.benefit_type, 'discount_percent');
   } finally {
     await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
     models.sequelize.transaction = original.transaction;
@@ -248,6 +317,13 @@ test('router-level protection preserves public auth routes and role policies', a
     models.Role.findAll = original.roleFindAll;
     models.AuthSession.findOne = original.sessionFindOne;
     models.AuthSession.update = original.sessionUpdate;
+    models.MembershipPlan.findAll = original.membershipPlanFindAll;
+    models.MembershipPlan.create = original.membershipPlanCreate;
+    models.DailyPass.findAll = original.dailyPassFindAll;
+    models.Promotion.findAll = original.promotionFindAll;
+    models.Promotion.findOne = original.promotionFindOne;
+    models.Promotion.create = original.promotionCreate;
+    models.Payment.findAll = original.paymentFindAll;
     console.error = original.consoleError;
   }
 });

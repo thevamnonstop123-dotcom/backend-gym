@@ -29,7 +29,8 @@ module.exports = (sequelize, DataTypes) => {
       registration_fee: {
         type: DataTypes.DECIMAL(12, 2),
         allowNull: false,
-        defaultValue: 0.0,
+        // Match the existing DECIMAL(12,2) database default exactly.
+        defaultValue: '0.00',
       },
       facilities: {
         type: DataTypes.JSON,
@@ -38,7 +39,6 @@ module.exports = (sequelize, DataTypes) => {
       currency: {
         type: DataTypes.STRING(10),
         allowNull: false,
-        defaultValue: 'MMK',
       },
       stripe_price_id: {
         type: DataTypes.STRING(100),
@@ -53,6 +53,14 @@ module.exports = (sequelize, DataTypes) => {
         type: DataTypes.DATE,
         allowNull: true,
       },
+      effective_from: {
+        type: DataTypes.DATEONLY,
+        allowNull: true,
+      },
+      effective_to: {
+        type: DataTypes.DATEONLY,
+        allowNull: true,
+      },
       history: {
         type: DataTypes.JSON,
         allowNull: true,
@@ -60,7 +68,7 @@ module.exports = (sequelize, DataTypes) => {
       status: {
         type: DataTypes.ENUM('active', 'inactive'),
         allowNull: false,
-        defaultValue: 'active',
+        defaultValue: 'inactive',
       },
       created_at: {
         type: DataTypes.DATE,
@@ -72,13 +80,6 @@ module.exports = (sequelize, DataTypes) => {
       timestamps: false,
     }
   );
-
-  MembershipPlan.associate = (models) => {
-    MembershipPlan.hasMany(models.Subscription, {
-      foreignKey: 'plan_id',
-      as: 'subscriptions',
-    });
-  };
 
   return MembershipPlan;
 };

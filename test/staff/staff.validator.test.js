@@ -79,17 +79,71 @@ function validateAccountAssignment(staffId, body) {
   });
 }
 
+function validEmploymentFields(overrides = {}) {
+  return {
+    fullName: '  Aung San  ',
+    phone: '09123456789',
+    position: '  Trainer  ',
+    hireDate: '2026-12-01',
+    salaryType: 'monthly',
+    baseSalary: '125000.5',
+    ...overrides
+  };
+}
+
+test('staff creation requires every employment field while retaining optional contact and account-none support', async () => {
+  const created = await validate({ ...validEmploymentFields({ baseSalary: '0' }), account: { mode: 'none' } });
+  assert.deepEqual(created, {
+    fullName: 'Aung San', phone: '09123456789', contactEmail: null, position: 'Trainer',
+    hireDate: '2026-12-01', salaryType: 'monthly', baseSalary: '0.00', account: { mode: 'none' }
+  });
+
+  const maximumSalary = await validate({
+    ...validEmploymentFields({ fullName: 'ဒေါ်အောင်', baseSalary: '9999999999.99' }),
+    contactEmail: ' STAFF@EXAMPLE.TEST ', account: { mode: 'none' }
+  });
+  assert.equal(maximumSalary.fullName, 'ဒေါ်အောင်');
+  assert.equal(maximumSalary.contactEmail, 'staff@example.test');
+  assert.equal(maximumSalary.baseSalary, '9999999999.99');
+
+  for (const field of ['fullName', 'phone', 'position', 'hireDate', 'salaryType', 'baseSalary']) {
+    const missing = validEmploymentFields();
+    delete missing[field];
+    await assert.rejects(() => validate({ ...missing, account: { mode: 'none' } }), { code: 'VALIDATION_ERROR' });
+    await assert.rejects(() => validate({ ...validEmploymentFields({ [field]: null }), account: { mode: 'none' } }), { code: 'VALIDATION_ERROR' });
+  }
+
+  for (const field of ['fullName', 'phone', 'position', 'salaryType', 'baseSalary']) {
+    await assert.rejects(() => validate({ ...validEmploymentFields({ [field]: '   ' }), account: { mode: 'none' } }), { code: 'VALIDATION_ERROR' });
+  }
+
+  for (const values of [
+    { phone: '0912345678' }, { hireDate: '2026-02-29' }, { salaryType: 'weekly' },
+    { baseSalary: '1.001' }, { baseSalary: '1,000.00' }
+  ]) {
+    await assert.rejects(() => validate({ ...validEmploymentFields(values), account: { mode: 'none' } }), { code: 'VALIDATION_ERROR' });
+  }
+});
+
+test('staff replacement rejects omitted employment fields and can correct an incomplete record', async () => {
+  await assert.rejects(() => validateUpdate({ fullName: 'Previously Incomplete' }), { code: 'VALIDATION_ERROR' });
+  const corrected = await validateUpdate(validEmploymentFields({ fullName: 'Corrected Staff' }));
+  assert.deepEqual(corrected, {
+    fullName: 'Corrected Staff', phone: '09123456789', contactEmail: null, position: 'Trainer',
+    hireDate: '2026-12-01', salaryType: 'monthly', baseSalary: '125000.50'
+  });
+});
+
 test('staff validation accepts all supported account modes and normalizes email fields', async () => {
-  const noAccount = await validate({ fullName: '  John Smith  ', account: { mode: 'none' } });
+  const noAccount = await validate({ ...validEmploymentFields({ fullName: '  John Smith  ' }), account: { mode: 'none' } });
   assert.deepEqual(noAccount, {
-    fullName: 'John Smith', phone: null, contactEmail: null, position: null, hireDate: null,
-    salaryType: null, baseSalary: null,
+    fullName: 'John Smith', phone: '09123456789', contactEmail: null, position: 'Trainer', hireDate: '2026-12-01',
+    salaryType: 'monthly', baseSalary: '125000.50',
     account: { mode: 'none' }
   });
 
   const newAccount = await validate({
-    fullName: 'John Smith', phone: '09123456789', contactEmail: ' JOHN@EXAMPLE.TEST ',
-    position: 'Trainer', hireDate: '2026-12-01',
+    ...validEmploymentFields({ fullName: 'John Smith', contactEmail: ' JOHN@EXAMPLE.TEST ' }),
     account: { mode: 'new', email: ' NEW@EXAMPLE.TEST ', password: 'password8', role: 'Trainer' }
   });
   assert.deepEqual(newAccount.account, {
@@ -98,22 +152,19 @@ test('staff validation accepts all supported account modes and normalizes email 
   assert.equal(newAccount.contactEmail, 'john@example.test');
 
   const existingAccount = await validate({
-    fullName: 'John Smith', account: { mode: 'existing', userId: 5 }
+    ...validEmploymentFields({ fullName: 'John Smith' }), account: { mode: 'existing', userId: 5 }
   });
   assert.deepEqual(existingAccount.account, { mode: 'existing', userId: 5 });
 });
 
 test('staff validation accepts only nullable Myanmar-format phone strings', async () => {
   const created = await validate({
-    fullName: 'Phone Staff', phone: '09987654321', account: { mode: 'none' }
+    ...validEmploymentFields({ fullName: 'Phone Staff', phone: '09987654321' }), account: { mode: 'none' }
   });
   assert.equal(created.phone, '09987654321');
 
-  const updated = await validateUpdate({ fullName: 'Phone Staff', phone: '09123456789' });
+  const updated = await validateUpdate(validEmploymentFields({ fullName: 'Phone Staff', phone: '09123456789' }));
   assert.equal(updated.phone, '09123456789');
-
-  const nullable = await validateUpdate({ fullName: 'Phone Staff', phone: null });
-  assert.equal(nullable.phone, null);
 
   for (const phone of [
     9123456789,
@@ -128,11 +179,11 @@ test('staff validation accepts only nullable Myanmar-format phone strings', asyn
     '၀၉၁၂၃၄၅၆၇၈၉'
   ]) {
     await assert.rejects(
-      () => validate({ fullName: 'Phone Staff', phone, account: { mode: 'none' } }),
+      () => validate({ ...validEmploymentFields({ fullName: 'Phone Staff', phone }), account: { mode: 'none' } }),
       { code: 'VALIDATION_ERROR' }
     );
     await assert.rejects(
-      () => validateUpdate({ fullName: 'Phone Staff', phone }),
+      () => validateUpdate(validEmploymentFields({ fullName: 'Phone Staff', phone })),
       { code: 'VALIDATION_ERROR' }
     );
   }
@@ -144,46 +195,42 @@ test('staff validation accepts paired salary values as normalized decimal string
     ['daily', '500.00'],
     ['hourly', '15']
   ]) {
-    const staff = await validate({ fullName: 'Salary Staff', salaryType, baseSalary, account: { mode: 'none' } });
+    const staff = await validate({ ...validEmploymentFields({ fullName: 'Salary Staff', salaryType, baseSalary }), account: { mode: 'none' } });
     assert.equal(staff.salaryType, salaryType);
     assert.match(staff.baseSalary, /^\d+\.\d{2}$/);
   }
 
-  assert.deepEqual(await validateUpdate({ fullName: 'Updated Staff' }), {
-    fullName: 'Updated Staff', phone: null, contactEmail: null, position: null, hireDate: null,
-    salaryType: null, baseSalary: null
-  });
   assert.deepEqual(await validateUpdate({
-    fullName: 'Updated Staff', salaryType: 'hourly', baseSalary: '2.5'
+    ...validEmploymentFields({ fullName: 'Updated Staff', salaryType: 'hourly', baseSalary: '2.5' })
   }), {
-    fullName: 'Updated Staff', phone: null, contactEmail: null, position: null, hireDate: null,
+    fullName: 'Updated Staff', phone: '09123456789', contactEmail: null, position: 'Trainer', hireDate: '2026-12-01',
     salaryType: 'hourly', baseSalary: '2.50'
   });
 });
 
 test('staff validation rejects invalid staff data, unsupported fields, and conflicting account fields', async () => {
   const invalidBodies = [
-    { fullName: '', account: { mode: 'none' } },
-    { fullName: 'John', phone: 'not-a-phone!', account: { mode: 'none' } },
-    { fullName: 'John', contactEmail: 'invalid', account: { mode: 'none' } },
-    { fullName: 'John', hireDate: '2026-02-29', account: { mode: 'none' } },
-    { fullName: 'John', hireDate: '2999-01-01', account: { mode: 'none' } },
-    { fullName: 'John', status: 'Inactive', account: { mode: 'none' } },
-    { fullName: 'John', account: { mode: 'other' } },
-    { fullName: 'John', account: { mode: 'new', email: 'a@example.test', password: 'password8', role: 'Owner' } },
-    { fullName: 'John', account: { mode: 'new', email: 'a@example.test', password: 'password8', role: 'Admin', userId: 2 } },
-    { fullName: 'John', account: { mode: 'existing', userId: 2, email: 'a@example.test' } },
-    { fullName: 'John', account: { mode: 'existing', userId: 0 } },
-    { fullName: 'John', salaryType: 'weekly', baseSalary: '1.00', account: { mode: 'none' } },
-    { fullName: 'John', salaryType: 'monthly', baseSalary: '-1.00', account: { mode: 'none' } },
-    { fullName: 'John', salaryType: 'monthly', baseSalary: '1.001', account: { mode: 'none' } },
-    { fullName: 'John', salaryType: 'monthly', baseSalary: '10000000000.00', account: { mode: 'none' } },
-    { fullName: 'John', salaryType: 'monthly', baseSalary: '1e3', account: { mode: 'none' } },
-    { fullName: 'John', salaryType: 'monthly', account: { mode: 'none' } },
-    { fullName: 'John', baseSalary: '1.00', account: { mode: 'none' } },
-    { fullName: 'John', salaryType: null, account: { mode: 'none' } },
-    { fullName: 'John', baseSalary: null, account: { mode: 'none' } },
-    { fullName: 'John', image: 'not-allowed.png', account: { mode: 'none' } }
+    { ...validEmploymentFields({ fullName: '' }), account: { mode: 'none' } },
+    { ...validEmploymentFields({ fullName: 'John', phone: 'not-a-phone!' }), account: { mode: 'none' } },
+    { ...validEmploymentFields({ fullName: 'John', contactEmail: 'invalid' }), account: { mode: 'none' } },
+    { ...validEmploymentFields({ fullName: 'John', hireDate: '2026-02-29' }), account: { mode: 'none' } },
+    { ...validEmploymentFields({ fullName: 'John', hireDate: '2999-01-01' }), account: { mode: 'none' } },
+    { ...validEmploymentFields({ fullName: 'John' }), status: 'Inactive', account: { mode: 'none' } },
+    { ...validEmploymentFields({ fullName: 'John' }), account: { mode: 'other' } },
+    { ...validEmploymentFields({ fullName: 'John' }), account: { mode: 'new', email: 'a@example.test', password: 'password8', role: 'Owner' } },
+    { ...validEmploymentFields({ fullName: 'John' }), account: { mode: 'new', email: 'a@example.test', password: 'password8', role: 'Admin', userId: 2 } },
+    { ...validEmploymentFields({ fullName: 'John' }), account: { mode: 'existing', userId: 2, email: 'a@example.test' } },
+    { ...validEmploymentFields({ fullName: 'John' }), account: { mode: 'existing', userId: 0 } },
+    { ...validEmploymentFields({ fullName: 'John', salaryType: 'weekly', baseSalary: '1.00' }), account: { mode: 'none' } },
+    { ...validEmploymentFields({ fullName: 'John', baseSalary: '-1.00' }), account: { mode: 'none' } },
+    { ...validEmploymentFields({ fullName: 'John', baseSalary: '1.001' }), account: { mode: 'none' } },
+    { ...validEmploymentFields({ fullName: 'John', baseSalary: '10000000000.00' }), account: { mode: 'none' } },
+    { ...validEmploymentFields({ fullName: 'John', baseSalary: '1e3' }), account: { mode: 'none' } },
+    { ...validEmploymentFields({ fullName: 'John', baseSalary: undefined }), account: { mode: 'none' } },
+    { ...validEmploymentFields({ fullName: 'John', salaryType: undefined }), account: { mode: 'none' } },
+    { ...validEmploymentFields({ fullName: 'John', salaryType: null }), account: { mode: 'none' } },
+    { ...validEmploymentFields({ fullName: 'John', baseSalary: null }), account: { mode: 'none' } },
+    { ...validEmploymentFields({ fullName: 'John' }), image: 'not-allowed.png', account: { mode: 'none' } }
   ];
 
   for (const body of invalidBodies) {
@@ -232,28 +279,23 @@ test('staff validation rejects nested, array, and privileged-property injection 
   }
 });
 
-test('staff update validation requires full name, clears omitted optional values, and rejects protected fields', async () => {
-  assert.deepEqual(await validateUpdate({ fullName: '  Updated Name ' }), {
-    fullName: 'Updated Name', phone: null, contactEmail: null, position: null, hireDate: null,
-    salaryType: null, baseSalary: null
-  });
+test('staff update validation requires full employment fields and rejects protected fields', async () => {
   assert.deepEqual(await validateUpdate({
-    fullName: 'Updated Name', phone: '09123456789', contactEmail: ' CONTACT@EXAMPLE.TEST ',
-    position: 'Trainer', hireDate: '2026-12-01', salaryType: 'daily', baseSalary: '300'
+    ...validEmploymentFields({ fullName: 'Updated Name', contactEmail: ' CONTACT@EXAMPLE.TEST ', salaryType: 'daily', baseSalary: '300' })
   }), {
     fullName: 'Updated Name', phone: '09123456789', contactEmail: 'contact@example.test',
     position: 'Trainer', hireDate: '2026-12-01', salaryType: 'daily', baseSalary: '300.00'
   });
 
   for (const body of [
-    {}, { fullName: '' }, { fullName: 'Name', status: 'Inactive' },
-    { fullName: 'Name', userId: 1 }, { fullName: 'Name', account: { mode: 'none' } },
-    { fullName: 'Name', role: 'Admin' }, { fullName: 'Name', passwordHash: 'hash' },
-    { fullName: 'Name', salaryType: null, baseSalary: '1.00' },
-    { fullName: 'Name', salaryType: 'hourly', baseSalary: null },
-    { fullName: 'Name', salaryType: null },
-    { fullName: 'Name', baseSalary: null },
-    { fullName: 'Name', image: 'not-allowed.png' }
+    {}, { ...validEmploymentFields({ fullName: '' }) }, { ...validEmploymentFields({ fullName: 'Name' }), status: 'Inactive' },
+    { ...validEmploymentFields({ fullName: 'Name' }), userId: 1 }, { ...validEmploymentFields({ fullName: 'Name' }), account: { mode: 'none' } },
+    { ...validEmploymentFields({ fullName: 'Name' }), role: 'Admin' }, { ...validEmploymentFields({ fullName: 'Name' }), passwordHash: 'hash' },
+    { ...validEmploymentFields({ fullName: 'Name', salaryType: null, baseSalary: '1.00' }) },
+    { ...validEmploymentFields({ fullName: 'Name', salaryType: 'hourly', baseSalary: null }) },
+    { ...validEmploymentFields({ fullName: 'Name', salaryType: null }) },
+    { ...validEmploymentFields({ fullName: 'Name', baseSalary: null }) },
+    { ...validEmploymentFields({ fullName: 'Name' }), image: 'not-allowed.png' }
   ]) {
     await assert.rejects(() => validateUpdate(body), { code: 'VALIDATION_ERROR' });
   }

@@ -1,56 +1,46 @@
-'use strict';
-
-module.exports = (sequelize, DataTypes) => {
-  const Trainer = sequelize.define(
-    'Trainer',
+"use strict";
+module.exports = (sequelize, DataTypes) =>
+  sequelize.define(
+    "Trainer",
     {
-      trainer_id: {
+      trainerId: {
         type: DataTypes.INTEGER.UNSIGNED,
+        field: "trainer_id",
         allowNull: false,
-        autoIncrement: true,
         primaryKey: true,
+        autoIncrement: true,
       },
-      staff_id: {
+      staffId: {
         type: DataTypes.INTEGER.UNSIGNED,
+        field: "staff_id",
         allowNull: false,
-        unique: true,
+        unique: "trainers_staff_id_unique",
       },
-      specialty: {
-        type: DataTypes.STRING(255),
-        allowNull: false,
-      },
-      session_rate: {
+      specialty: { type: DataTypes.STRING(255), allowNull: true },
+      sessionRate: {
         type: DataTypes.DECIMAL(12, 2),
-        allowNull: false,
+        field: "session_rate",
+        allowNull: true,
       },
-      bio: {
-        type: DataTypes.TEXT,
-        allowNull: false,
-      },
+      bio: { type: DataTypes.TEXT, allowNull: true },
       status: {
         type: DataTypes.STRING(20),
         allowNull: false,
-        defaultValue: 'Active',
+        defaultValue: "Active",
+        validate: { isIn: [["Active", "Inactive"]] },
       },
-      created_at: {
+      createdAt: {
         type: DataTypes.DATE(3),
+        field: "created_at",
         allowNull: false,
+        defaultValue: sequelize.literal("CURRENT_TIMESTAMP(3)"),
       },
-      updated_at: {
+      updatedAt: {
         type: DataTypes.DATE(3),
+        field: "updated_at",
         allowNull: false,
+        defaultValue: sequelize.literal("CURRENT_TIMESTAMP(3)"),
       },
     },
-    {
-      tableName: 'trainers',
-      timestamps: false,
-    }
+    { tableName: "trainers", timestamps: false },
   );
-
-  Trainer.associate = (models) => {
-    Trainer.belongsTo(models.Staff, { foreignKey: 'staff_id', as: 'staff' });
-    Trainer.hasMany(models.GymClass, { foreignKey: 'trainer_id', as: 'classes' });
-  };
-
-  return Trainer;
-};

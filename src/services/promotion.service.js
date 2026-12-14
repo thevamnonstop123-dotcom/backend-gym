@@ -1,5 +1,4 @@
 const db = require('../models');
-const { markSafeApplicationError } = require('../utils/safe-error-log');
 
 const Promotion = db.Promotion;
 
@@ -10,16 +9,11 @@ const BENEFIT_TYPES = new Set([
 ]);
 
 const ALLOWED_STATUSES = new Set(['active', 'inactive', 'expired']);
-const APPLICABLE_TARGETS = new Set(['membership', 'daily_pass', 'both']);
 
-function createHttpError(status, message, code = null) {
+function createHttpError(status, message) {
   const err = new Error(message);
   err.status = status;
   err.statusCode = status;
-  if (code) {
-    err.code = code;
-    markSafeApplicationError(err);
-  }
   return err;
 }
 
@@ -40,30 +34,11 @@ function normalizeDateOnly(rawDate) {
       `Invalid date format: ${rawDate}. Expected YYYY-MM-DD.`
     );
   }
+  const parsed = new Date(`${str}T00:00:00.000Z`);
+  if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== str) {
+    throw createHttpError(400, `Invalid calendar date: ${rawDate}.`);
+  }
   return str;
-}
-
-function normalizeApplicableTo(rawTarget, { allowEmpty = false } = {}) {
-  if (rawTarget === undefined || rawTarget === null || String(rawTarget).trim() === '') {
-    return allowEmpty ? null : 'membership';
-  }
-  const normalized = String(rawTarget).trim().toLowerCase();
-  if (!APPLICABLE_TARGETS.has(normalized)) {
-    throw createHttpError(
-      400,
-      `Invalid applicable_to: ${rawTarget}. Allowed: membership, daily_pass, both.`
-    );
-  }
-  return normalized;
-}
-
-function matchesTargetContext(promoTarget, contextTarget) {
-  if (!contextTarget) return true;
-  const target = normalizeApplicableTo(promoTarget);
-  const ctx = normalizeApplicableTo(contextTarget);
-
-  if (ctx === 'both') return true;
-  return target === 'both' || target === ctx;
 }
 
 function isEndDateExpired(endDate) {
@@ -145,7 +120,11 @@ function sanitizeOptionalNumber(
   if (raw === undefined) return undefined;
   if (raw === null || raw === '') return null;
 
-  const num = Number(raw);
+  const rawString = String(raw).trim();
+  if (!/^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(rawString)) {
+    throw createHttpError(400, `${fieldName} must be a valid number.`);
+  }
+  const num = Number(rawString);
   if (Number.isNaN(num) || !Number.isFinite(num)) {
     throw createHttpError(400, `${fieldName} must be a valid number.`);
   }
@@ -158,7 +137,9 @@ function sanitizeOptionalNumber(
   if (max !== null && num > max) {
     throw createHttpError(400, `${fieldName} must not exceed ${max}.`);
   }
-  return num;
+  // Keep decimal values as strings so Sequelize can pass an exact DECIMAL value
+  // to MySQL rather than a binary floating-point approximation.
+  return allowDecimal ? rawString : num;
 }
 
 async function syncPromotionStatusIfNeeded(promoInstance) {
@@ -186,29 +167,18 @@ function serializePromotion(promoInstance) {
   return {
     id,
     ...plain,
-    applicable_to: normalizeApplicableTo(plain.applicable_to),
     description: normalizedDesc ?? null,
   };
 }
 
-async function listPromotions({ role, applicableTo } = {}) {
-  const filterTarget = normalizeApplicableTo(applicableTo, { allowEmpty: true });
-
+async function listPromotions({ role } = {}) {
   const rows = await Promotion.findAll({
     order: [['promotion_id', 'DESC']],
   });
 
-  const synced = [];
-  for (const row of rows) {
-    await syncPromotionStatusIfNeeded(row);
-    const serialized = serializePromotion(row);
-
-    if (filterTarget && !matchesTargetContext(serialized.applicable_to, filterTarget)) {
-      continue;
-    }
-
-    synced.push(serialized);
-  }
+  // Reads are intentionally side-effect free; expiration is evaluated by
+  // redemption/maintenance workflows, never by a GET request.
+  const synced = rows.map(serializePromotion);
 
   const normalizedRole = String(role || '').toLowerCase();
   if (normalizedRole === 'receptionist') {
@@ -226,76 +196,14 @@ async function getPromotionById(id) {
   if (!promo) {
     throw createHttpError(404, 'Promotion not found.');
   }
-  await syncPromotionStatusIfNeeded(promo);
   return serializePromotion(promo);
 }
 
-async function validatePromotionForContext({
-  code,
-  targetType,
-  referenceDate,
-}) {
-  const cleanCode = String(code || '').trim().toUpperCase();
-  if (!cleanCode) {
-    throw createHttpError(400, 'Promotion code is required.');
-  }
-
-  const promo = await Promotion.findOne({ where: { code: cleanCode } });
-  if (!promo) {
-    throw createHttpError(404, `Promotion code "${cleanCode}" not found.`);
-  }
-
-  await syncPromotionStatusIfNeeded(promo);
-  const serialized = serializePromotion(promo);
-
-  if (String(serialized.status || '').toLowerCase() !== 'active') {
-    throw createHttpError(
-      400,
-      `Promotion code "${cleanCode}" is ${serialized.status}.`
-    );
-  }
-
-  if (targetType && !matchesTargetContext(serialized.applicable_to, targetType)) {
-    throw createHttpError(
-      400,
-      `Promotion code "${cleanCode}" is not applicable to ${targetType}.`
-    );
-  }
-
-  const checkDate = referenceDate
-    ? normalizeDateOnly(referenceDate)
-    : getTodayDateString();
-
-  if (serialized.start_date && checkDate < String(serialized.start_date).slice(0, 10)) {
-    throw createHttpError(
-      400,
-      `Promotion code "${cleanCode}" is not active until ${serialized.start_date}.`
-    );
-  }
-
-  if (serialized.end_date && checkDate > String(serialized.end_date).slice(0, 10)) {
-    throw createHttpError(
-      400,
-      `Promotion code "${cleanCode}" expired on ${serialized.end_date}.`
-    );
-  }
-
-  if (isUsageLimitReached(serialized.max_uses, serialized.used_count)) {
-    throw createHttpError(
-      400,
-      `Promotion code "${cleanCode}" has reached its usage limit.`
-    );
-  }
-
-  return serialized;
-}
-
 async function createPromotion(input = {}) {
+  const transaction = await db.sequelize.transaction();
+  try {
   const code = String(input.code || '').trim().toUpperCase();
   const title = String(input.title || '').trim();
-  const applicableTo = normalizeApplicableTo(
-    input.applicable_to ?? input.applicableTo
-  );
   const benefitType = String(
     input.benefit_type ?? input.benefitType ?? 'discount_percent'
   ).trim();
@@ -313,18 +221,14 @@ async function createPromotion(input = {}) {
     );
   }
 
-  const existingCode = await Promotion.findOne({ where: { code } });
+  const existingCode = await Promotion.findOne({ where: { code }, transaction, lock: transaction.LOCK.UPDATE });
   if (existingCode) {
-    throw createHttpError(
-      409,
-      `Promotion code "${code}" already exists.`,
-      'PROMOTION_CODE_ALREADY_EXISTS'
-    );
+    throw createHttpError(409, `Promotion code "${code}" already exists.`);
   }
 
   let discountPercent = sanitizeOptionalNumber(
     input.discount_percent ?? input.discountPercent,
-    { allowDecimal: true, min: 0, max: 100, fieldName: 'discount_percent' }
+    { allowDecimal: true, min: 0.01, max: 100, fieldName: 'discount_percent' }
   );
   let discountAmount = sanitizeOptionalNumber(
     input.discount_amount ?? input.discountAmount,
@@ -363,6 +267,9 @@ async function createPromotion(input = {}) {
 
   const startDate = normalizeDateOnly(input.start_date ?? input.startDate ?? null);
   const endDate = normalizeDateOnly(input.end_date ?? input.endDate ?? null);
+  if (startDate && endDate && endDate < startDate) {
+    throw createHttpError(400, 'end_date must not be before start_date.');
+  }
   const maxUses = sanitizeOptionalNumber(input.max_uses ?? input.maxUses, {
     allowDecimal: false,
     min: 1,
@@ -375,48 +282,44 @@ async function createPromotion(input = {}) {
     endDate,
     maxUses,
     usedCount,
-    requestedStatus: input.status || 'active',
+    requestedStatus: 'inactive',
   });
 
-  let created;
-  try {
-    created = await Promotion.create({
-      code,
-      title,
-      applicable_to: applicableTo,
-      description: description ?? null,
-      benefit_type: benefitType,
-      discount_percent: discountPercent ?? null,
-      discount_amount: discountAmount ?? null,
-      bonus_days: bonusDays ?? null,
-      start_date: startDate,
-      end_date: endDate,
-      max_uses: maxUses ?? null,
-      used_count: usedCount,
-      status: finalStatus,
-      announced: Boolean(input.announced ?? false),
-    });
+  const created = await Promotion.create({
+    code,
+    title,
+    description: description ?? null,
+    benefit_type: benefitType,
+    discount_percent: discountPercent ?? null,
+    discount_amount: discountAmount ?? null,
+    bonus_days: bonusDays ?? null,
+    start_date: startDate,
+    end_date: endDate,
+    max_uses: maxUses ?? null,
+    used_count: usedCount,
+    status: finalStatus,
+    announced: Boolean(input.announced ?? false),
+  }, { transaction });
+
+  await transaction.commit();
+  return serializePromotion(created);
   } catch (err) {
+    if (!transaction.finished) await transaction.rollback();
     if (err?.name === 'SequelizeUniqueConstraintError') {
-      throw createHttpError(
-        409,
-        `Promotion code "${code}" already exists.`,
-        'PROMOTION_CODE_ALREADY_EXISTS'
-      );
+      throw createHttpError(409, 'Promotion code already exists.');
     }
     throw err;
   }
-
-  return serializePromotion(created);
 }
 
 async function updatePromotion(id, input = {}) {
-  const promo = await Promotion.findByPk(id);
+  const transaction = await db.sequelize.transaction();
+  try {
+  const promo = await Promotion.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
   if (!promo) {
     throw createHttpError(404, 'Promotion not found.');
   }
 
-  await syncPromotionStatusIfNeeded(promo);
   if (String(promo.status || '').toLowerCase() === 'expired') {
     throw createHttpError(
       400,
@@ -437,16 +340,6 @@ async function updatePromotion(id, input = {}) {
         'Cannot change promotion code after it has already been used.'
       );
     }
-    if (cleanCode !== promo.code) {
-      const duplicate = await Promotion.findOne({ where: { code: cleanCode } });
-      if (duplicate) {
-        throw createHttpError(
-          409,
-          `Promotion code "${cleanCode}" already exists.`,
-          'PROMOTION_CODE_ALREADY_EXISTS'
-        );
-      }
-    }
     updates.code = cleanCode;
   }
 
@@ -456,12 +349,6 @@ async function updatePromotion(id, input = {}) {
       throw createHttpError(400, 'Promotion title cannot be empty.');
     }
     updates.title = cleanTitle;
-  }
-
-  if (input.applicable_to !== undefined || input.applicableTo !== undefined) {
-    updates.applicable_to = normalizeApplicableTo(
-      input.applicable_to ?? input.applicableTo
-    );
   }
 
   const nextBenefitType =
@@ -478,7 +365,7 @@ async function updatePromotion(id, input = {}) {
     input.discount_percent !== undefined || input.discountPercent !== undefined
       ? sanitizeOptionalNumber(input.discount_percent ?? input.discountPercent, {
           allowDecimal: true,
-          min: 0,
+          min: 0.01,
           max: 100,
           fieldName: 'discount_percent',
         })
@@ -547,6 +434,9 @@ async function updatePromotion(id, input = {}) {
     input.end_date !== undefined || input.endDate !== undefined
       ? normalizeDateOnly(input.end_date ?? input.endDate)
       : promo.end_date;
+  if (nextStartDate && nextEndDate && nextEndDate < nextStartDate) {
+    throw createHttpError(400, 'end_date must not be before start_date.');
+  }
 
   const nextMaxUses =
     input.max_uses !== undefined || input.maxUses !== undefined
@@ -579,41 +469,44 @@ async function updatePromotion(id, input = {}) {
     requestedStatus: input.status !== undefined ? input.status : promo.status,
   });
 
-  try {
-    await promo.update(updates);
+  await promo.update(updates, { transaction });
+  await transaction.commit();
+  return serializePromotion(promo);
   } catch (err) {
-    if (err?.name === 'SequelizeUniqueConstraintError') {
-      throw createHttpError(
-        409,
-        `Promotion code "${updates.code || promo.code}" already exists.`,
-        'PROMOTION_CODE_ALREADY_EXISTS'
-      );
-    }
+    if (!transaction.finished) await transaction.rollback();
     throw err;
   }
-
-  return serializePromotion(promo);
 }
 
 async function announcePromotion(id) {
-  const promo = await Promotion.findByPk(id);
+  const transaction = await db.sequelize.transaction();
+  try {
+  const promo = await Promotion.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
   if (!promo) {
     throw createHttpError(404, 'Promotion not found.');
   }
 
-  await syncPromotionStatusIfNeeded(promo);
-  await promo.update({ announced: true });
+  const now = new Date();
+  const history = Array.isArray(promo.history) ? promo.history : [];
+  await promo.update({
+    announced: true,
+    announced_at: promo.announced_at ?? now,
+    history: [...history, { action: 'announced', at: now.toISOString() }],
+  }, { transaction });
+  await transaction.commit();
   return serializePromotion(promo);
+  } catch (err) {
+    if (!transaction.finished) await transaction.rollback();
+    throw err;
+  }
 }
 
 module.exports = {
   listPromotions,
   getPromotionById,
-  validatePromotionForContext,
   createPromotion,
   updatePromotion,
   announcePromotion,
   resolveStatus,
   normalizeDescription,
-  normalizeApplicableTo,
 };

@@ -1,108 +1,56 @@
-'use strict';
-
-module.exports = (sequelize, DataTypes) => {
-  const Member = sequelize.define(
-    'Member',
+"use strict";
+module.exports = (sequelize, DataTypes) =>
+  sequelize.define(
+    "Member",
     {
-      member_id: {
+      memberId: {
         type: DataTypes.BIGINT.UNSIGNED,
+        field: "member_id",
         allowNull: false,
-        autoIncrement: true,
         primaryKey: true,
+        autoIncrement: true,
       },
-      member_code: {
+      memberCode: {
         type: DataTypes.STRING(30),
+        field: "member_code",
         allowNull: false,
-        unique: true,
+        unique: "members_member_code_unique",
       },
-      full_name: {
+      fullName: {
         type: DataTypes.STRING(120),
+        field: "full_name",
         allowNull: false,
       },
-      image: {
-        type: DataTypes.TEXT('long'),
-        allowNull: true,
-      },
+      image: { type: DataTypes.STRING(255), allowNull: true },
       email: {
         type: DataTypes.STRING(150),
         allowNull: true,
-        unique: true,
+        unique: "members_email_unique",
       },
-      phone: {
-        type: DataTypes.STRING(30),
-        allowNull: false,
-      },
-      stripe_customer_id: {
+      phone: { type: DataTypes.STRING(30), allowNull: false },
+      stripeCustomerId: {
         type: DataTypes.STRING(100),
+        field: "stripe_customer_id",
         allowNull: true,
-        unique: true,
+        unique: "members_stripe_customer_id_unique",
       },
       status: {
-        type: DataTypes.ENUM('active', 'inactive', 'blocked'),
+        type: DataTypes.ENUM("active", "inactive", "blocked"),
         allowNull: false,
-        defaultValue: 'active',
+        defaultValue: "active",
       },
-      previous_names: {
-        type: DataTypes.JSON,
-        allowNull: true,
-      },
-      previous_phones: {
-        type: DataTypes.JSON,
-        allowNull: true,
-      },
-      updated_by: {
-        type: DataTypes.STRING(50),
-        allowNull: true,
-      },
-      created_at: {
+      createdAt: {
         type: DataTypes.DATE,
+        field: "created_at",
         allowNull: true,
+        defaultValue: sequelize.literal("CURRENT_TIMESTAMP"),
       },
-      updated_at: {
+      updatedAt: {
         type: DataTypes.DATE,
+        field: "updated_at",
         allowNull: true,
+        defaultValue: sequelize.literal("CURRENT_TIMESTAMP"),
       },
     },
-    {
-      tableName: 'members',
-      timestamps: false,
-    }
+    { tableName: "members", timestamps: false },
   );
-
-  Member.associate = (models) => {
-    Member.hasMany(models.Subscription, {
-      foreignKey: 'member_id',
-      as: 'subscriptions',
-    });
-    Member.hasMany(models.Payment, {
-      foreignKey: 'member_id',
-      as: 'payments',
-    });
-    if (models.ClassBooking) {
-      Member.hasMany(models.ClassBooking, {
-        foreignKey: 'member_id',
-        as: 'classBookings',
-      });
-    }
-    if (models.ClassAttendance) {
-      Member.hasMany(models.ClassAttendance, {
-        foreignKey: 'member_id',
-        as: 'classAttendances',
-      });
-    }
-    if (models.GymMemberAttendance) {
-      Member.hasMany(models.GymMemberAttendance, {
-        foreignKey: 'member_id',
-        as: 'gymAttendances',
-      });
-    }
-    if (models.Notification) {
-      Member.hasMany(models.Notification, {
-        foreignKey: 'member_id',
-        as: 'notifications',
-      });
-    }
-  };
-
-  return Member;
-};

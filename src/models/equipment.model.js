@@ -1,57 +1,45 @@
-'use strict';
-
-module.exports = (sequelize, DataTypes) => {
-  const Equipment = sequelize.define(
-    'Equipment',
+"use strict";
+module.exports = (sequelize, DataTypes) =>
+  sequelize.define(
+    "Equipment",
     {
-      equipment_id: {
+      equipmentId: {
         type: DataTypes.BIGINT.UNSIGNED,
+        field: "equipment_id",
         allowNull: false,
-        autoIncrement: true,
         primaryKey: true,
+        autoIncrement: true,
       },
-      name: {
-        type: DataTypes.STRING(120),
+      name: { type: DataTypes.STRING(120), allowNull: false },
+      quantity: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false },
+      conditionStatus: {
+        type: DataTypes.ENUM("Good", "NeedsRepair", "OutOfService"),
+        field: "condition_status",
         allowNull: false,
       },
-      quantity: {
-        type: DataTypes.INTEGER.UNSIGNED,
-        allowNull: false,
-        defaultValue: 0,
-      },
-      condition_status: {
-        type: DataTypes.ENUM('Good', 'NeedsRepair', 'OutOfService'),
-        allowNull: false,
-        defaultValue: 'Good',
-      },
-      last_maintenance_on: {
+      lastMaintenanceOn: {
         type: DataTypes.DATEONLY,
+        field: "last_maintenance_on",
         allowNull: true,
       },
-      next_maintenance_on: {
+      nextMaintenanceOn: {
         type: DataTypes.DATEONLY,
+        field: "next_maintenance_on",
         allowNull: true,
       },
-      notes: {
-        type: DataTypes.TEXT,
-        allowNull: true,
-      },
-      created_at: {
+      notes: { type: DataTypes.TEXT, allowNull: true },
+      createdAt: {
         type: DataTypes.DATE,
+        field: "created_at",
         allowNull: false,
+        defaultValue: sequelize.literal("CURRENT_TIMESTAMP"),
       },
-      updated_at: {
+      updatedAt: {
         type: DataTypes.DATE,
+        field: "updated_at",
         allowNull: false,
+        defaultValue: sequelize.literal("CURRENT_TIMESTAMP"),
       },
     },
-    {
-      tableName: 'equipment',
-      timestamps: false,
-    }
+    { tableName: "equipment", timestamps: false },
   );
-
-  Equipment.associate = () => {};
-
-  return Equipment;
-};

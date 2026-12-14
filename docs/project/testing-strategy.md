@@ -6,7 +6,7 @@ Tests protect the API contract, input validation, authorization, security contro
 
 ## Application test suite
 
-From `backend/`, run:
+From the repository root, run:
 
 ```bash
 npm test
@@ -18,7 +18,7 @@ These tests do not connect to MySQL. They use injected or mocked dependencies wh
 
 ## Guarded MySQL integration suite
 
-From `backend/`, run only after configuring a separate, empty loopback test database:
+From the repository root, run only after configuring a separate, empty loopback test database:
 
 ```bash
 npm run test:db

@@ -68,12 +68,37 @@ function appendHistory(existingHistory, entry) {
       id: `hist_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       action: entry.action,
       at: entry.at || new Date().toISOString(),
-      actor_id: entry.actorId ?? null,
       previous: entry.previous ?? null,
       current: entry.current ?? null,
     },
     ...list,
   ];
+}
+
+function normalizeDateOnly(value) {
+  if (!value) return null;
+  const str = String(value).trim();
+  if (!str) return null;
+  const date = str.slice(0, 10);
+  const parsed = new Date(`${date}T00:00:00.000Z`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) {
+    const err = new Error('Effective dates must use YYYY-MM-DD.');
+    err.status = 400;
+    err.code = 'VALIDATION_ERROR';
+    throw err;
+  }
+  return date;
+}
+
+function decimalValue(value, label, { allowZero = true } = {}) {
+  const text = String(value ?? '').trim();
+  if (!/^\d+(?:\.\d{1,2})?$/.test(text) || (!allowZero && /^0+(?:\.0{1,2})?$/.test(text))) {
+    const err = new Error(`${label} must be a ${allowZero ? 'non-negative' : 'positive'} decimal amount.`);
+    err.status = 400;
+    err.code = 'VALIDATION_ERROR';
+    throw err;
+  }
+  return text;
 }
 
 function normalizePlan(record) {
@@ -90,13 +115,19 @@ function normalizePlan(record) {
     Number(getAttr(plain, 'durationMonths', 'duration_months') ?? plain.duration) || 1;
 
   const registrationFee =
-    Number(getAttr(plain, 'registrationFee', 'registration_fee')) || 0;
+    String(getAttr(plain, 'registrationFee', 'registration_fee') ?? '0.00');
 
   const stripePriceId =
     getAttr(plain, 'stripePriceId', 'stripe_price_id') ?? null;
 
   const announcedAt =
     getAttr(plain, 'announcedAt', 'announced_at') ?? null;
+
+  const effectiveFrom =
+    getAttr(plain, 'effectiveFrom', 'effective_from') ?? null;
+
+  const effectiveTo =
+    getAttr(plain, 'effectiveTo', 'effective_to') ?? null;
 
   const history = parseHistory(getAttr(plain, 'history', 'history'));
 
@@ -115,7 +146,7 @@ function normalizePlan(record) {
     tier: plain.tier ?? null,
     duration: durationMonths,
     duration_months: durationMonths,
-    price: Number(plain.price) || 0,
+    price: String(plain.price ?? '0.00'),
     registrationFee,
     registration_fee: registrationFee,
     currency: plain.currency || 'MMK',
@@ -125,6 +156,10 @@ function normalizePlan(record) {
     announced: Boolean(plain.announced),
     announced_at: announcedAt,
     announcedAt,
+    effective_from: effectiveFrom,
+    effectiveFrom,
+    effective_to: effectiveTo,
+    effectiveTo,
     history,
     facilities,
     benefits: facilities,
@@ -175,20 +210,28 @@ const membershipPlanService = {
     const attrs = MembershipPlan.rawAttributes || {};
     const name = String(payload.name || '').trim();
     const tierRaw = payload.tier !== undefined ? String(payload.tier).trim() : '';
-    const rawDuration =
-      payload.duration_months !== undefined ? payload.duration_months : payload.duration;
+    const rawDuration = payload.duration_months ?? payload.durationMonths ?? payload.duration;
     const durationMonths = Number(rawDuration);
-    const price = Number(payload.price);
+    const price = decimalValue(payload.price, 'Price', { allowZero: false });
     const rawRegFee =
       payload.registration_fee !== undefined
         ? payload.registration_fee
         : payload.registrationFee;
-    const registrationFee = rawRegFee !== undefined ? Number(rawRegFee) : 0;
+    const registrationFee = rawRegFee !== undefined
+      ? decimalValue(rawRegFee, 'Registration fee')
+      : '0.00';
     const facilities = parseFacilities(payload.facilities ?? payload.benefits);
     const rawStripePriceId =
       payload.stripe_price_id !== undefined
         ? payload.stripe_price_id
         : payload.stripePriceId;
+
+    const rawEffectiveFrom =
+      payload.effective_from !== undefined ? payload.effective_from : payload.effectiveFrom;
+    const rawEffectiveTo =
+      payload.effective_to !== undefined ? payload.effective_to : payload.effectiveTo;
+    const effectiveFrom = normalizeDateOnly(rawEffectiveFrom);
+    const effectiveTo = normalizeDateOnly(rawEffectiveTo);
 
     if (!name) {
       const err = new Error('Plan name is required.');
@@ -200,24 +243,16 @@ const membershipPlanService = {
       err.status = 400;
       throw err;
     }
-    if (!Number.isFinite(price) || price < 1) {
-      const err = new Error('Price must be greater than 0.');
-      err.status = 400;
-      throw err;
-    }
-
     const now = new Date();
-    const cleanRegFee =
-      Number.isFinite(registrationFee) && registrationFee >= 0 ? registrationFee : 0;
+    const cleanRegFee = registrationFee;
     const currency = String(payload.currency || 'MMK').trim().toUpperCase();
-    const status = payload.status === 'inactive' ? 'inactive' : 'active';
+    const status = payload.status === undefined ? 'inactive' : payload.status === 'active' ? 'active' : 'inactive';
     const isAnnounced = Boolean(payload.announced);
     const announcedAt = isAnnounced ? now : null;
 
     const initialHistory = appendHistory([], {
       action: 'created',
       at: now.toISOString(),
-      actorId: payload.actorId,
       current: {
         name,
         tier: tierRaw || null,
@@ -225,10 +260,9 @@ const membershipPlanService = {
         price,
         registration_fee: cleanRegFee,
         currency,
-        stripe_price_id: rawStripePriceId ? String(rawStripePriceId).trim() : null,
-        facilities,
+        effective_from: effectiveFrom,
+        effective_to: effectiveTo,
         announced: isAnnounced ? 1 : 0,
-        announced_at: announcedAt,
         status,
       },
     });
@@ -250,6 +284,8 @@ const membershipPlanService = {
     setModelField(data, attrs, 'status', 'status', status);
     setModelField(data, attrs, 'announced', 'announced', isAnnounced ? 1 : 0);
     setModelField(data, attrs, 'announcedAt', 'announced_at', announcedAt);
+    setModelField(data, attrs, 'effectiveFrom', 'effective_from', effectiveFrom);
+    setModelField(data, attrs, 'effectiveTo', 'effective_to', effectiveTo);
     setModelField(data, attrs, 'history', 'history', initialHistory);
     setModelField(data, attrs, 'facilities', 'facilities', facilities);
 
@@ -258,8 +294,10 @@ const membershipPlanService = {
   },
 
   async update(id, payload = {}) {
+    const transaction = await db.sequelize.transaction();
+    try {
     const attrs = MembershipPlan.rawAttributes || {};
-    const item = await MembershipPlan.findByPk(id);
+    const item = await MembershipPlan.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
     if (!item) {
       const err = new Error('Membership plan not found.');
       err.status = 404;
@@ -295,10 +333,9 @@ const membershipPlanService = {
     }
 
     const hasDuration =
-      payload.duration_months !== undefined || payload.duration !== undefined;
+      payload.duration_months !== undefined || payload.durationMonths !== undefined || payload.duration !== undefined;
     if (hasDuration) {
-      const rawDuration =
-        payload.duration_months !== undefined ? payload.duration_months : payload.duration;
+      const rawDuration = payload.duration_months ?? payload.durationMonths ?? payload.duration;
       const durationMonths = Number(rawDuration);
       if (!Number.isFinite(durationMonths) || durationMonths < 1) {
         const err = new Error('Duration must be at least 1 month.');
@@ -310,12 +347,7 @@ const membershipPlanService = {
     }
 
     if (payload.price !== undefined) {
-      const price = Number(payload.price);
-      if (!Number.isFinite(price) || price < 1) {
-        const err = new Error('Price must be greater than 0.');
-        err.status = 400;
-        throw err;
-      }
+      const price = decimalValue(payload.price, 'Price', { allowZero: false });
       trackChange('price', 'price', plain.price, price);
     }
 
@@ -326,12 +358,7 @@ const membershipPlanService = {
         payload.registration_fee !== undefined
           ? payload.registration_fee
           : payload.registrationFee;
-      const registrationFee = Number(rawRegFee);
-      if (!Number.isFinite(registrationFee) || registrationFee < 0) {
-        const err = new Error('Registration fee cannot be negative.');
-        err.status = 400;
-        throw err;
-      }
+      const registrationFee = decimalValue(rawRegFee, 'Registration fee');
       const prevFee = getAttr(plain, 'registrationFee', 'registration_fee');
       trackChange('registrationFee', 'registration_fee', prevFee, registrationFee);
     }
@@ -358,6 +385,30 @@ const membershipPlanService = {
       trackChange('status', 'status', plain.status, status);
     }
 
+    const hasEffectiveFrom =
+      payload.effective_from !== undefined || payload.effectiveFrom !== undefined;
+    if (hasEffectiveFrom) {
+      const rawEffFrom =
+        payload.effective_from !== undefined ? payload.effective_from : payload.effectiveFrom;
+      const effFrom = normalizeDateOnly(rawEffFrom);
+      const prevEffFrom = normalizeDateOnly(
+        getAttr(plain, 'effectiveFrom', 'effective_from')
+      );
+      trackChange('effectiveFrom', 'effective_from', prevEffFrom, effFrom);
+    }
+
+    const hasEffectiveTo =
+      payload.effective_to !== undefined || payload.effectiveTo !== undefined;
+    if (hasEffectiveTo) {
+      const rawEffTo =
+        payload.effective_to !== undefined ? payload.effective_to : payload.effectiveTo;
+      const effTo = normalizeDateOnly(rawEffTo);
+      const prevEffTo = normalizeDateOnly(
+        getAttr(plain, 'effectiveTo', 'effective_to')
+      );
+      trackChange('effectiveTo', 'effective_to', prevEffTo, effTo);
+    }
+
     if (payload.announced !== undefined) {
       const nextAnnounced = Boolean(payload.announced) ? 1 : 0;
       const prevAnnounced = Boolean(plain.announced) ? 1 : 0;
@@ -367,8 +418,6 @@ const membershipPlanService = {
       if (nextAnnounced === 1 && !prevAnnouncedAt) {
         const now = new Date();
         trackChange('announcedAt', 'announced_at', prevAnnouncedAt, now);
-      } else if (nextAnnounced === 0 && prevAnnouncedAt) {
-        trackChange('announcedAt', 'announced_at', prevAnnouncedAt, null);
       }
     }
 
@@ -385,25 +434,48 @@ const membershipPlanService = {
       }
     }
 
+    const finalEffectiveFrom = updates.effective_from ?? getAttr(plain, 'effectiveFrom', 'effective_from');
+    const finalEffectiveTo = updates.effective_to ?? getAttr(plain, 'effectiveTo', 'effective_to');
+    if (finalEffectiveFrom && finalEffectiveTo && finalEffectiveTo < finalEffectiveFrom) {
+      const err = new Error('Effective end date must not precede effective start date.');
+      err.status = 400;
+      err.code = 'VALIDATION_ERROR';
+      throw err;
+    }
+
     if (Object.keys(current).length > 0) {
+      if (updates.duration_months !== undefined || updates.price !== undefined || updates.registration_fee !== undefined || updates.currency !== undefined) {
+        const references = await db.Subscription.count({ where: { planId: id }, transaction, lock: transaction.LOCK.UPDATE });
+        if (references > 0) {
+          const err = new Error('A referenced membership plan cannot have its price, registration fee, duration, or currency changed.');
+          err.status = 409;
+          err.code = 'MEMBERSHIP_PLAN_MATERIAL_CHANGE_FORBIDDEN';
+          throw err;
+        }
+      }
       const existingHistory = getAttr(plain, 'history', 'history');
       const nextHistory = appendHistory(existingHistory, {
         action: 'updated',
         at: new Date().toISOString(),
-        actorId: payload.actorId,
         previous,
         current,
       });
       setModelField(updates, attrs, 'history', 'history', nextHistory);
-      await item.update(updates);
+      await item.update(updates, { transaction });
     }
-
+    await transaction.commit();
     return normalizePlan(item);
+    } catch (err) {
+      await transaction.rollback();
+      throw err;
+    }
   },
 
-  async announce(id, options = {}) {
+  async announce(id) {
+    const transaction = await db.sequelize.transaction();
+    try {
     const attrs = MembershipPlan.rawAttributes || {};
-    const item = await MembershipPlan.findByPk(id);
+    const item = await MembershipPlan.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
     if (!item) {
       const err = new Error('Membership plan not found.');
       err.status = 404;
@@ -420,7 +492,6 @@ const membershipPlanService = {
     const nextHistory = appendHistory(existingHistory, {
       action: 'announced',
       at: now.toISOString(),
-      actorId: options.actorId,
       previous: {
         announced: prevAnnounced,
         announced_at: prevAnnouncedAt ?? null,
@@ -436,8 +507,13 @@ const membershipPlanService = {
     setModelField(updates, attrs, 'announcedAt', 'announced_at', nextAnnouncedAt);
     setModelField(updates, attrs, 'history', 'history', nextHistory);
 
-    await item.update(updates);
+    await item.update(updates, { transaction });
+    await transaction.commit();
     return normalizePlan(item);
+    } catch (err) {
+      await transaction.rollback();
+      throw err;
+    }
   },
 };
 

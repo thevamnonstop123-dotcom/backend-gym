@@ -46,11 +46,11 @@ Staff creation and replacement accept these JSON employment fields. Unknown fiel
 | Field | Requirement |
 | --- | --- |
 | `fullName` | Required for create and replacement; non-empty string, maximum 150 characters. |
-| `phone` | Optional or `null`; exactly 11 ASCII digits beginning with `09`. Non-null values are unique. |
+| `phone` | Required; exactly 11 ASCII digits beginning with `09`. Values are unique. |
 | `contactEmail` | Optional or `null`; normalized email, maximum 254 characters. Non-null values are unique. It is separate from the login email. |
-| `position` | Optional or `null`; non-empty string, maximum 100 characters. |
-| `hireDate` | Optional or `null`; valid `YYYY-MM-DD` date that is not in the future. |
-| `salaryType` and `baseSalary` | Both omitted or both `null`, or a valid pair. Types are `monthly`, `daily`, or `hourly`; salary is a non-negative decimal string with up to 10 integer digits and two fractional digits. Responses normalize salary to two decimal places. |
+| `position` | Required; trimmed non-empty string, maximum 100 characters. |
+| `hireDate` | Required; valid `YYYY-MM-DD` date that is not in the future. |
+| `salaryType` and `baseSalary` | Both required. Types are `monthly`, `daily`, or `hourly`; salary is a non-negative decimal string with up to 10 integer digits and two fractional digits. Responses normalize salary to two decimal places. |
 
 Full names are not unique. Inactive Staff records retain their phone and contact-email reservations. Salary information describes a compensation rate only; payroll is outside this API. JSON requests cannot set `image`.
 
@@ -107,7 +107,7 @@ Results are ordered by `staffId` ascending and use this response structure:
 
 ## Replace employment data
 
-`PUT /api/staff/:staffId` replaces editable employment fields and returns `200` with `data.staff`. `fullName` is required. Optional employment fields omitted from the request become `null`, including both salary fields when both are omitted. Salary fields must still be supplied together when either is present.
+`PUT /api/staff/:staffId` replaces editable employment fields and returns `200` with `data.staff`. All required employment fields (`fullName`, `phone`, `position`, `hireDate`, `salaryType`, and `baseSalary`) must be supplied with valid values. `contactEmail` remains optional and is cleared to `null` when omitted.
 
 The request cannot modify `user`, `userId`, account credentials, account status, Staff status, role, or `image`. Duplicate contact values return the corresponding `409` conflict code.
 

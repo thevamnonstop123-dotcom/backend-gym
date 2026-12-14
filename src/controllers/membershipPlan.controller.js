@@ -3,17 +3,17 @@
 const membershipPlanService = require('../services/membershipPlan.service');
 
 function resolvePlanId(req) {
-  return req.params.id ?? req.params.planId;
+  return req.validated?.params?.planId;
 }
 
 function resolveActorId(req) {
-  return req.user?.userId ?? req.user?.id ?? req.user?.user_id ?? null;
+  return req.user?.id ?? req.user?.user_id ?? null;
 }
 
 const membershipPlanController = {
   async list(req, res, next) {
     try {
-      const data = await membershipPlanService.getAll(req.query);
+      const data = await membershipPlanService.getAll(req.validated?.query ?? {});
       return res.status(200).json({ data });
     } catch (err) {
       return next(err);
@@ -33,7 +33,7 @@ const membershipPlanController = {
   async create(req, res, next) {
     try {
       const payload = {
-        ...req.body,
+        ...(req.validated?.body ?? {}),
         actorId: resolveActorId(req),
       };
       const data = await membershipPlanService.create(payload);
@@ -47,7 +47,7 @@ const membershipPlanController = {
     try {
       const planId = resolvePlanId(req);
       const payload = {
-        ...req.body,
+        ...(req.validated?.body ?? {}),
         actorId: resolveActorId(req),
       };
       const data = await membershipPlanService.update(planId, payload);

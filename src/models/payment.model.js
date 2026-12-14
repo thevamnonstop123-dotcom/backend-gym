@@ -1,157 +1,103 @@
-'use strict';
-
-module.exports = (sequelize, DataTypes) => {
-  const Payment = sequelize.define(
-    'Payment',
+"use strict";
+module.exports = (s, D) =>
+  s.define(
+    "Payment",
     {
-      payment_id: {
-        type: DataTypes.BIGINT.UNSIGNED,
+      paymentId: {
+        type: D.BIGINT.UNSIGNED,
+        field: "payment_id",
         allowNull: false,
-        autoIncrement: true,
         primaryKey: true,
+        autoIncrement: true,
       },
-      receipt_no: {
-        type: DataTypes.STRING(50),
+      receiptNo: {
+        type: D.STRING(50),
+        field: "receipt_no",
         allowNull: false,
-        unique: true,
+        unique: "payments_receipt_no_unique",
       },
-      payment_type: {
-        type: DataTypes.ENUM('membership', 'registration', 'daily', 'class'),
-        allowNull: false,
-        defaultValue: 'membership',
-      },
-      member_id: {
-        type: DataTypes.BIGINT.UNSIGNED,
-        allowNull: true,
-      },
-      subscription_id: {
-        type: DataTypes.BIGINT.UNSIGNED,
-        allowNull: true,
-      },
-      pending_registration_data: {
-        type: DataTypes.JSON,
-        allowNull: true,
-      },
-      daily_pass_id: {
-        type: DataTypes.BIGINT.UNSIGNED,
-        allowNull: true,
-      },
-      settled_from_payment_id: {
-        type: DataTypes.BIGINT.UNSIGNED,
-        allowNull: true,
-      },
-      settled_from_receipt_no: {
-        type: DataTypes.STRING(50),
-        allowNull: true,
-      },
-      item_name_snapshot: {
-        type: DataTypes.STRING(150),
-        allowNull: true,
-      },
-      promo_code_snapshot: {
-        type: DataTypes.STRING(50),
-        allowNull: true,
-      },
-      base_amount_snapshot: {
-        type: DataTypes.DECIMAL(12, 2),
-        allowNull: true,
-      },
-      discount_amount_snapshot: {
-        type: DataTypes.DECIMAL(12, 2),
-        allowNull: true,
-      },
-      paid_amount_snapshot: {
-        type: DataTypes.DECIMAL(12, 2),
-        allowNull: true,
-      },
-      amount: {
-        type: DataTypes.DECIMAL(12, 2),
+      paymentType: {
+        type: D.ENUM("membership", "registration", "daily"),
+        field: "payment_type",
         allowNull: false,
       },
-      remaining_amount: {
-        type: DataTypes.DECIMAL(12, 2),
+      memberId: {
+        type: D.BIGINT.UNSIGNED,
+        field: "member_id",
+        allowNull: true,
+      },
+      guestId: { type: D.BIGINT.UNSIGNED, field: "guest_id", allowNull: true },
+      subscriptionId: {
+        type: D.BIGINT.UNSIGNED,
+        field: "subscription_id",
+        allowNull: true,
+      },
+      dailyPassId: {
+        type: D.BIGINT.UNSIGNED,
+        field: "daily_pass_id",
+        allowNull: true,
+      },
+      itemNameSnapshot: {
+        type: D.STRING(120),
+        field: "item_name_snapshot",
+        allowNull: true,
+      },
+      baseAmountSnapshot: {
+        type: D.DECIMAL(12, 2),
+        field: "base_amount_snapshot",
+        allowNull: true,
+      },
+      promoCodeSnapshot: {
+        type: D.STRING(50),
+        field: "promo_code_snapshot",
+        allowNull: true,
+      },
+      discountAmountSnapshot: {
+        type: D.DECIMAL(12, 2),
+        field: "discount_amount_snapshot",
+        allowNull: true,
+      },
+      paidAmountSnapshot: {
+        type: D.DECIMAL(12, 2),
+        field: "paid_amount_snapshot",
+        allowNull: true,
+      },
+      paymentMethod: {
+        type: D.STRING(40),
+        field: "payment_method",
         allowNull: false,
-        defaultValue: 0.0,
       },
-      currency: {
-        type: DataTypes.STRING(10),
-        allowNull: false,
-        defaultValue: 'MMK',
-      },
-      payment_method: {
-        type: DataTypes.STRING(30),
-        allowNull: false,
-      },
-      mobile_provider: {
-        type: DataTypes.STRING(30),
+      amount: { type: D.DECIMAL(12, 2), allowNull: false },
+      currency: { type: D.STRING(10), allowNull: false },
+      referenceId: {
+        type: D.STRING(120),
+        field: "reference_id",
         allowNull: true,
       },
-      reference_id: {
-        type: DataTypes.STRING(100),
-        allowNull: true,
-      },
-      payment_proof_url: {
-        type: DataTypes.TEXT('long'),
-        allowNull: true,
-      },
-      stripe_invoice_id: {
-        type: DataTypes.STRING(120),
-        allowNull: true,
-      },
-      stripe_payment_intent_id: {
-        type: DataTypes.STRING(120),
-        allowNull: true,
-      },
-      receipt_printed: {
-        type: DataTypes.TINYINT(1),
+      receiptPrinted: {
+        type: D.TINYINT(1),
+        field: "receipt_printed",
         allowNull: false,
         defaultValue: 0,
       },
-      print_count: {
-        type: DataTypes.INTEGER.UNSIGNED,
+      printCount: {
+        type: D.INTEGER.UNSIGNED,
+        field: "print_count",
         allowNull: false,
         defaultValue: 0,
       },
+      paidAt: { type: D.DATE, field: "paid_at", allowNull: true },
       status: {
-        type: DataTypes.ENUM('pending', 'partial', 'paid', 'failed', 'refunded'),
+        type: D.ENUM("pending", "paid", "failed", "refunded"),
         allowNull: false,
-        defaultValue: 'pending',
+        defaultValue: "pending",
       },
-      paid_at: {
-        type: DataTypes.DATE,
+      createdAt: {
+        type: D.DATE,
+        field: "created_at",
         allowNull: true,
-      },
-      created_at: {
-        type: DataTypes.DATE,
-        allowNull: true,
+        defaultValue: s.literal("CURRENT_TIMESTAMP"),
       },
     },
-    {
-      tableName: 'payments',
-      timestamps: false,
-    }
+    { tableName: "payments", timestamps: false },
   );
-
-  Payment.associate = (models) => {
-    Payment.belongsTo(models.Member, {
-      foreignKey: 'member_id',
-      as: 'member',
-    });
-    Payment.belongsTo(models.Subscription, {
-      foreignKey: 'subscription_id',
-      as: 'subscription',
-    });
-    if (models.DailyPass) {
-      Payment.belongsTo(models.DailyPass, {
-        foreignKey: 'daily_pass_id',
-        as: 'dailyPass',
-      });
-    }
-    Payment.belongsTo(models.Payment, {
-      foreignKey: 'settled_from_payment_id',
-      as: 'settledFromPayment',
-    });
-  };
-
-  return Payment;
-};

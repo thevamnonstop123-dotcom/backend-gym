@@ -102,6 +102,9 @@ test('public key retrieval defaults to false when absent', () => {
   const config = readConfiguration({ DB_ALLOW_PUBLIC_KEY_RETRIEVAL: undefined });
 
   assert.equal(config.dialectOptions.allowPublicKeyRetrieval, false);
+  assert.equal(config.dialectOptions.supportBigNumbers, true);
+  assert.equal(config.dialectOptions.bigNumberStrings, true);
+  assert.equal(config.dialectOptions.decimalNumbers, false);
 });
 
 test('development allows public key retrieval on localhost', () => {
@@ -140,7 +143,7 @@ test('an invalid public key retrieval value is rejected', () => {
 test('runtime Sequelize instance uses the isolated test configuration', () => {
   const result = spawnSync(
     process.execPath,
-    ['-e', "const sequelize = require('./src/config/database'); console.log(JSON.stringify({ database: sequelize.config.database, allowPublicKeyRetrieval: sequelize.options.dialectOptions.allowPublicKeyRetrieval })); sequelize.close();"],
+    ['-e', "const sequelize = require('./src/config/database'); console.log(JSON.stringify({ database: sequelize.config.database, allowPublicKeyRetrieval: sequelize.options.dialectOptions.allowPublicKeyRetrieval, supportBigNumbers: sequelize.options.dialectOptions.supportBigNumbers, bigNumberStrings: sequelize.options.dialectOptions.bigNumberStrings, decimalNumbers: sequelize.options.dialectOptions.decimalNumbers })); sequelize.close();"],
     {
       cwd: backendDirectory,
       env: {
@@ -162,6 +165,9 @@ test('runtime Sequelize instance uses the isolated test configuration', () => {
   const configuration = JSON.parse(result.stdout);
   assert.equal(configuration.database, 'otm_gym_test');
   assert.equal(configuration.allowPublicKeyRetrieval, true);
+  assert.equal(configuration.supportBigNumbers, true);
+  assert.equal(configuration.bigNumberStrings, true);
+  assert.equal(configuration.decimalNumbers, false);
 });
 
 test('Sequelize CLI configuration remains compatible and test database stays separate', () => {

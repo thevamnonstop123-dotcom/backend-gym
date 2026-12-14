@@ -1,56 +1,53 @@
-'use strict';
-
-module.exports = (sequelize, DataTypes) => {
-  const Guest = sequelize.define(
-    'Guest',
+"use strict";
+module.exports = (sequelize, DataTypes) =>
+  sequelize.define(
+    "Guest",
     {
-      guest_id: {
+      guestId: {
         type: DataTypes.BIGINT.UNSIGNED,
+        field: "guest_id",
         allowNull: false,
-        autoIncrement: true,
         primaryKey: true,
+        autoIncrement: true,
       },
-      full_name: {
+      fullName: {
         type: DataTypes.STRING(120),
+        field: "full_name",
         allowNull: false,
       },
       phone: {
         type: DataTypes.STRING(40),
         allowNull: true,
-        unique: true,
+        unique: "guests_phone_unique",
       },
-      guest_type: {
-        type: DataTypes.ENUM('daily_pass', 'class', 'both'),
+      guestType: {
+        type: DataTypes.ENUM("daily_pass", "class", "both"),
+        field: "guest_type",
         allowNull: false,
       },
-      visit_count: {
+      visitCount: {
         type: DataTypes.INTEGER.UNSIGNED,
+        field: "visit_count",
         allowNull: false,
         defaultValue: 0,
       },
-      last_visited_at: {
+      lastVisitedAt: {
         type: DataTypes.DATE,
+        field: "last_visited_at",
         allowNull: true,
       },
-      created_at: {
+      createdAt: {
         type: DataTypes.DATE,
+        field: "created_at",
         allowNull: true,
+        defaultValue: sequelize.literal("CURRENT_TIMESTAMP"),
       },
-      updated_at: {
+      updatedAt: {
         type: DataTypes.DATE,
+        field: "updated_at",
         allowNull: true,
+        defaultValue: sequelize.literal("CURRENT_TIMESTAMP"),
       },
     },
-    {
-      tableName: 'guests',
-      timestamps: false,
-    }
+    { tableName: "guests", timestamps: false },
   );
-
-  Guest.associate = (models) => {
-    Guest.hasMany(models.Payment, { foreignKey: 'guest_id', as: 'payments' });
-    Guest.hasMany(models.ClassAttendance, { foreignKey: 'guest_id', as: 'classAttendances' });
-  };
-
-  return Guest;
-};

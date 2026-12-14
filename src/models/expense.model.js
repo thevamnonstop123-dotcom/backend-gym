@@ -1,62 +1,44 @@
-'use strict';
-
-module.exports = (sequelize, DataTypes) => {
-  const Expense = sequelize.define(
-    'Expense',
+"use strict";
+module.exports = (s, D) =>
+  s.define(
+    "Expense",
     {
-      expense_id: {
-        type: DataTypes.BIGINT.UNSIGNED,
+      expenseId: {
+        type: D.BIGINT.UNSIGNED,
+        field: "expense_id",
         allowNull: false,
-        autoIncrement: true,
         primaryKey: true,
+        autoIncrement: true,
       },
-      category_id: {
-        type: DataTypes.BIGINT.UNSIGNED,
+      categoryId: {
+        type: D.BIGINT.UNSIGNED,
+        field: "category_id",
         allowNull: false,
       },
-      recorded_by: {
-        type: DataTypes.INTEGER.UNSIGNED,
+      recordedBy: {
+        type: D.INTEGER.UNSIGNED,
+        field: "recorded_by",
         allowNull: false,
       },
-      expense_date: {
-        type: DataTypes.DATEONLY,
+      expenseDate: {
+        type: D.DATEONLY,
+        field: "expense_date",
         allowNull: false,
       },
-      amount: {
-        type: DataTypes.DECIMAL(12, 2),
+      amount: { type: D.DECIMAL(12, 2), allowNull: false },
+      description: { type: D.STRING(255), allowNull: false },
+      createdAt: {
+        type: D.DATE,
+        field: "created_at",
         allowNull: false,
+        defaultValue: s.literal("CURRENT_TIMESTAMP"),
       },
-      description: {
-        type: DataTypes.STRING(255),
+      updatedAt: {
+        type: D.DATE,
+        field: "updated_at",
         allowNull: false,
-      },
-      payment_method: {
-        type: DataTypes.STRING(40),
-        allowNull: true,
-      },
-      reference_no: {
-        type: DataTypes.STRING(100),
-        allowNull: true,
-      },
-      created_at: {
-        type: DataTypes.DATE,
-        allowNull: false,
-      },
-      updated_at: {
-        type: DataTypes.DATE,
-        allowNull: false,
+        defaultValue: s.literal("CURRENT_TIMESTAMP"),
       },
     },
-    {
-      tableName: 'expenses',
-      timestamps: false,
-    }
+    { tableName: "expenses", timestamps: false },
   );
-
-  Expense.associate = (models) => {
-    Expense.belongsTo(models.ExpenseCategory, { foreignKey: 'category_id', as: 'category' });
-    Expense.belongsTo(models.User, { foreignKey: 'recorded_by', as: 'recordedByUser' });
-  };
-
-  return Expense;
-};

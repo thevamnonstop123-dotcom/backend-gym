@@ -6,6 +6,17 @@ const DailyPass = db.DailyPass;
 const ALLOWED_TIERS = ['express', 'standard', 'premium'];
 const ALLOWED_STATUSES = ['active', 'inactive'];
 
+function normalizeBigIntId(id) {
+  const value = String(id ?? '').trim();
+  if (!/^[1-9]\d*$/.test(value)) return null;
+  try {
+    if (BigInt(value) > 18446744073709551615n) return null;
+  } catch {
+    return null;
+  }
+  return value;
+}
+
 function hasOwn(obj, key) {
   return Boolean(obj) && Object.prototype.hasOwnProperty.call(obj, key);
 }
@@ -67,7 +78,15 @@ function normalizeStatus(rawStatus) {
 function normalizeDateOnly(value) {
   if (value === undefined) return undefined;
   if (value === null || String(value).trim() === '') return null;
-  return String(value).trim().slice(0, 10);
+  const date = String(value).trim();
+  const parsed = new Date(`${date}T00:00:00.000Z`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) {
+    const err = new Error('Effective dates must use YYYY-MM-DD.');
+    err.status = 400;
+    err.code = 'VALIDATION_ERROR';
+    throw err;
+  }
+  return date;
 }
 
 function parseHistory(value) {
@@ -159,7 +178,8 @@ function normalizePlan(record) {
     daily_pass_id: resolvedId,
     tier: plain.tier,
     name: plain.tier,
-    price: Number(plain.price ?? 0),
+    // Sequelize returns DECIMAL as a string; retain it exactly for API users.
+    price: String(plain.price ?? '0.00'),
     currency: plain.currency || 'MMK',
     facilities: facilitiesValue,
     status: plain.status || 'active',
@@ -187,8 +207,8 @@ function buildCreatePayload(data = {}, modelAttributes = {}) {
     throw err;
   }
 
-  const price = Number(data.price);
-  if (data.price === undefined || data.price === '' || Number.isNaN(price) || price < 0) {
+  const price = String(data.price ?? '').trim();
+  if (!/^\d+(?:\.\d{1,2})?$/.test(price) || !/\d/.test(price)) {
     const err = new Error('Valid price is required');
     err.statusCode = 400;
     err.status = 400;
@@ -198,7 +218,7 @@ function buildCreatePayload(data = {}, modelAttributes = {}) {
   const now = new Date();
   const currency = String(data.currency || 'MMK').trim().toUpperCase();
   const facilities = normalizeFacilities(data.facilities);
-  const status = normalizeStatus(data.status) || 'active';
+  const status = normalizeStatus(data.status) || 'inactive';
   const isAnnounced = data.announced !== undefined ? Boolean(data.announced) : false;
   const announcedAt = isAnnounced ? now : null;
 
@@ -265,8 +285,8 @@ function buildUpdatePayload(data = {}, existingPlain = {}, modelAttributes = {})
   }
 
   if (data.price !== undefined && data.price !== '') {
-    const price = Number(data.price);
-    if (Number.isNaN(price) || price < 0) {
+    const price = String(data.price).trim();
+    if (!/^\d+(?:\.\d{1,2})?$/.test(price)) {
       const err = new Error('Valid price is required');
       err.statusCode = 400;
       err.status = 400;
@@ -368,8 +388,8 @@ async function getAll(query = {}) {
 }
 
 async function getById(id) {
-  const planId = Number(id);
-  if (!Number.isInteger(planId) || planId <= 0) {
+  const planId = normalizeBigIntId(id);
+  if (!planId) {
     return null;
   }
 
@@ -400,45 +420,60 @@ async function create(data = {}) {
 }
 
 async function update(id, data = {}) {
-  const planId = Number(id);
-  if (!Number.isInteger(planId) || planId <= 0) {
+  const planId = normalizeBigIntId(id);
+  if (!planId) {
     return null;
   }
 
-  const record = await DailyPass.findByPk(planId);
-  if (!record) {
-    return null;
-  }
-
-  const attrs = DailyPass.rawAttributes || {};
-  const existingPlain = record.get({ plain: true });
-  const payload = buildUpdatePayload(data, existingPlain, attrs);
-
+  const transaction = await db.sequelize.transaction();
   try {
-    if (Object.keys(payload).length > 0) {
-      await record.update(payload);
+    const record = await DailyPass.findByPk(planId, { transaction, lock: transaction.LOCK.UPDATE });
+    if (!record) {
+      await transaction.commit();
+      return null;
     }
+    const attrs = DailyPass.rawAttributes || {};
+    const existingPlain = record.get({ plain: true });
+    const payload = buildUpdatePayload(data, existingPlain, attrs);
+    if (payload.tier !== undefined || payload.price !== undefined || payload.currency !== undefined) {
+      const paymentCount = await db.Payment.count({ where: { dailyPassId: planId }, transaction, lock: transaction.LOCK.UPDATE });
+      if (paymentCount > 0) {
+        const conflictErr = new Error('A referenced daily pass cannot have its tier, price, or currency changed.');
+        conflictErr.statusCode = 409;
+        conflictErr.status = 409;
+        throw conflictErr;
+      }
+    }
+    if (Object.keys(payload).length > 0) {
+      await record.update(payload, { transaction });
+    }
+    await transaction.commit();
     return normalizePlan(record);
   } catch (err) {
     if (err.name === 'SequelizeUniqueConstraintError') {
-      const targetTier = getAttr(payload, 'tier', 'tier') ?? record.tier;
+      const targetTier = data.tier ?? data.name ?? 'daily pass';
       const conflictErr = new Error(`Tier "${targetTier}" already exists`);
       conflictErr.statusCode = 409;
       conflictErr.status = 409;
+      await transaction.rollback();
       throw conflictErr;
     }
+    if (!transaction.finished) await transaction.rollback();
     throw err;
   }
 }
 
 async function announce(id) {
-  const planId = Number(id);
-  if (!Number.isInteger(planId) || planId <= 0) {
+  const planId = normalizeBigIntId(id);
+  if (!planId) {
     return null;
   }
 
-  const record = await DailyPass.findByPk(planId);
+  const transaction = await db.sequelize.transaction();
+  try {
+  const record = await DailyPass.findByPk(planId, { transaction, lock: transaction.LOCK.UPDATE });
   if (!record) {
+    await transaction.commit();
     return null;
   }
 
@@ -468,8 +503,13 @@ async function announce(id) {
   setModelField(updates, attrs, 'announcedAt', 'announced_at', nextAnnouncedAt);
   setModelField(updates, attrs, 'history', 'history', nextHistory);
 
-  await record.update(updates);
+  await record.update(updates, { transaction });
+  await transaction.commit();
   return normalizePlan(record);
+  } catch (err) {
+    if (!transaction.finished) await transaction.rollback();
+    throw err;
+  }
 }
 
 module.exports = {

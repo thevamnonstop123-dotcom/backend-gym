@@ -22,7 +22,6 @@ module.exports = (sequelize, DataTypes) => {
       currency: {
         type: DataTypes.STRING(10),
         allowNull: false,
-        defaultValue: 'MMK',
       },
       facilities: {
         type: DataTypes.JSON,
@@ -52,7 +51,7 @@ module.exports = (sequelize, DataTypes) => {
       status: {
         type: DataTypes.ENUM('active', 'inactive'),
         allowNull: false,
-        defaultValue: 'active',
+        defaultValue: 'inactive',
       },
       created_at: {
         type: DataTypes.DATE,
@@ -64,13 +63,6 @@ module.exports = (sequelize, DataTypes) => {
       timestamps: false,
     }
   );
-
-  DailyPass.associate = (models) => {
-    DailyPass.hasMany(models.Payment, {
-      foreignKey: 'daily_pass_id',
-      as: 'payments',
-    });
-  };
 
   return DailyPass;
 };

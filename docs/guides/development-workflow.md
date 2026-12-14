@@ -1,33 +1,6 @@
 # Development workflow
 
-Use this guide when contributing to the backend. It explains the current structure and the expected path for an approved feature; it does not replace the API, database, or security reference documents. Unless a command explicitly says otherwise, run `npm` commands from `backend/`.
-
-## First-time setup
-
-Use the [backend README](../../README.md) as the primary onboarding procedure and the [database setup guide](database-setup.md) as the database-configuration reference. In summary:
-
-1. From `backend/`, run `npm ci` to install the committed dependencies.
-2. Create `.env` only when it does not already exist; do not overwrite local credentials.
-3. Configure the required database, JWT, token, issuer, audience, and applicable CORS settings in `.env` before any database command.
-4. From `backend/`, create the local development database, then run `npm run db:check`, `npm run db:migrate`, and `npm run db:seed` in that order.
-5. From `backend/`, run `npm run admin:create` to provision the initial Admin account.
-6. From `backend/`, start `npm run dev`, keep it running, and verify `/api/health` from a second terminal.
-
-For safe `.env` creation, use the platform-specific commands in the backend README:
-
-Linux/macOS:
-
-```bash
-[ -e .env ] && echo ".env already exists; not overwritten." || cp .env.example .env
-```
-
-Windows PowerShell:
-
-```powershell
-if (Test-Path .env) { Write-Host '.env already exists; not overwritten.' } else { Copy-Item .env.example .env }
-```
-
-`chmod 600 .env` is Unix security hardening, not a startup requirement. On Windows, keep the repository in a user-private directory and review filesystem access permissions instead of applying broad ACL commands. The normal npm commands are intended for Linux, macOS, and Windows PowerShell; Linux is the only platform verified in the current review. For local development or test only, a loopback MySQL account may explicitly have an empty password. Production requires a dedicated non-root account with a non-empty password and complete authentication configuration.
+Use this guide when contributing to the standalone `backend-gym` repository. It explains the current structure and expected path for an approved feature. Run npm commands from the repository root. For first-time setup, use the [README](../../README.md).
 
 ## Development architecture
 
@@ -109,7 +82,7 @@ Place a future feature's route, controller, validator, and service in the matchi
 ## Implementing a module
 
 1. Confirm the feature requirement, role-level policy, record-level restrictions, request fields, responses, and error cases.
-2. Design data relationships and constraints. Add an approved migration and model only when a schema change is needed.
+2. Reuse the 23 shared Sequelize models in [database foundation usage](database-foundation-usage.md). Add a migration and model only when an approved schema change needs one.
 3. Add a validator with explicit allowed fields, types, lengths, and pagination bounds.
 4. Implement the workflow in a service. Keep transaction boundaries, locking order, and database constraints consistent with related workflows.
 5. Add a controller that maps validated input and service results to the established JSON response shape.
@@ -142,7 +115,7 @@ The centralized error handler preserves the message only when the marked error h
 - Apply server-side authentication and authorization. UI hiding is not an access-control mechanism.
 - Use services for transactions and state-dependent authorization. Preserve existing lock ordering when changing related workflows.
 - Use `safe-error-log` patterns for diagnostics; never log request bodies, headers, passwords, cookies, tokens, hashes, connection strings, or whole error objects.
-- Keep uploads private. Do not expose `backend/uploads/staff` through static-file middleware or accept direct JSON image references.
+- Keep uploads private. Do not expose `uploads/staff` through static-file middleware or accept direct JSON image references.
 - Review dependency changes, run the relevant tests, and do not force audit fixes without compatibility analysis.
 - Review every change for credentials, tokens, generated files, and other sensitive local data before staging. Browser clients must follow the CORS, CSRF, cookie, and Bearer-token contract in the [authentication reference](../project/authentication.md).
 
@@ -153,21 +126,21 @@ The following is a recommended workflow; project review and local development pr
 Start only from a clean working tree. For a scoped feature, the usual sequence is:
 
 ```bash
-git switch main
-git pull --ff-only origin main
+git switch team/branch
+git pull --ff-only origin team/branch
 git switch -c feat/member-management
 
 # Make focused changes, then inspect them before staging.
 git status --short
 git diff --check
-npm --prefix backend test
+npm test
 
 git add <reviewed-files>
 git commit -m "feat: add member management foundation"
 git push -u origin feat/member-management
 ```
 
-Open a pull request after pushing. Describe the change, verification evidence, and known limitations in the pull request. From the repository root, use `npm --prefix backend run test:db` when a change affects migrations, constraints, transactions, or actual MySQL behavior.
+Open a pull request after pushing. Describe the change, verification evidence, and known limitations in the pull request. Use `npm run test:db` when a change affects migrations, constraints, transactions, or actual MySQL behavior.
 
 Recommended branch prefixes are `feat/`, `fix/`, `refactor/`, `docs/`, `test/`, and `chore/`. These conventions improve review clarity; they are not enforced repository policies. Keep source, tests, and documentation changes focused on the same scoped work.
 
@@ -179,7 +152,7 @@ Run the database-independent suite for application, validation, middleware, and 
 npm test
 ```
 
-From `backend/`, run `npm run test:db` only after preparing the separate guarded test database, and whenever migrations, constraints, transactions, or real MySQL behavior change. Use `git diff --check` for every change. The [testing strategy](../project/testing-strategy.md) explains the isolated database safeguards and recorded local security verification.
+Run `npm run test:db` only after preparing the separate guarded test database, and whenever migrations, constraints, transactions, or real MySQL behavior change. Use `git diff --check` for every change. The [testing strategy](../project/testing-strategy.md) explains the isolated database safeguards and recorded local security verification.
 
 `npm run test:db` now uses a Node.js launcher that establishes `NODE_ENV=test` before configuration loads, so it is intended to run from Windows PowerShell as well as Linux and macOS terminals. Linux is the only environment verified in the current documentation review.
 
