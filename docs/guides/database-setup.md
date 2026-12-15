@@ -125,6 +125,19 @@ Security hardening introduced no database migrations. A development database wit
 
 The seeder adds missing `Admin`, `Receptionist`, `Trainer`, and `Accountant` roles. It does not overwrite existing roles or rely on numeric role IDs. Its rollback is intentionally unsupported because it cannot safely identify only records created by the seeder.
 
+### Optional sample data
+
+Sample data is separate from `npm run db:seed`. Never load it into an important or shared database. Only use a confirmed disposable local MySQL database whose name ends in `_sample` or `_test`; apply migrations and fixed roles first. Create or select an existing user deliberately to record the sample expenses. The loaders require matching `NODE_ENV` and CLI `--env` values (`development` or `test`), a loopback host, the exact target database confirmation, and the selected user ID. For example, after configuring `TEST_DB_NAME=gym_sample` and a local `DB_HOST`:
+
+```bash
+NODE_ENV=test SAMPLE_SEED_DATABASE=gym_sample SAMPLE_SEED_USER_ID=7 \
+  ./node_modules/.bin/sequelize db:seed:all --env test --seeders-path src/database/sample-seeders
+```
+
+Replace `7` with the chosen existing user ID. Equipment loads only into an empty equipment table. Expense categories and expenses must both be empty; if both already contain data, the expense loader skips them. A partly populated pair is rejected. Inserts are transactional, and automatic rollback is unsupported because sample records cannot be distinguished safely from real records.
+
+The CLI stores completed seeder filenames in `SequelizeData`. If an earlier run recorded either sample filename, the optional command can skip it even after the file has moved. Inspect that history and the target data before proceeding; do not edit seeder history manually. The safeguards check the configured loopback target and connected database name, but cannot prove that a local tunnel does not lead to a remote server or that a database is disposable; the operator must verify both.
+
 For an existing database, inspect status and back up needed local data before any coordinated recovery. A rebuild removes schema data and history; it is never normal troubleshooting and must not be used for shared, production, or unknown databases.
 
 ## Synchronize an existing local database
