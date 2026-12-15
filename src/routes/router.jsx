@@ -1,0 +1,1 @@
+import PaymentReportPage from "../features/reports/pages/PaymentReportPage";

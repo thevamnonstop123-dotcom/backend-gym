@@ -2313,6 +2313,58 @@ test('database migrations and constraints', { timeout: 60000 }, async (t) => {
       assert.equal(Number(preservedAfter.count), 1);
     });
 
+    await t.test('expense creation waits for category changes and rejects an inactive category', async () => {
+      const { createExpense, InvalidExpenseCategoryError } = require('../src/services/expense/expense.service');
+      const m = databaseModels;
+      const category = await m.ExpenseCategory.create({ name: `lock-${Date.now()}-${nextValue()}`, status: 'Active' });
+      const transaction = await sequelize.transaction();
+      let pending;
+      try {
+        await sequelize.query('SELECT category_id FROM expense_categories WHERE category_id = :id FOR UPDATE', {
+          replacements: { id: category.categoryId }, transaction
+        });
+        const entered = createDeferred();
+        const categoryModel = { async findByPk(...args) { entered.resolve(); return m.ExpenseCategory.findByPk(...args); } };
+        pending = createExpense({ categoryId: Number(category.categoryId), expenseDate: '2026-12-01', amount: '1.00', description: 'lock test' }, temporaryRecords.userId, { models: { ...m, ExpenseCategory: categoryModel } });
+        await entered.promise;
+        const settled = await Promise.race([pending.then(() => true, () => true), new Promise((resolve) => setTimeout(() => resolve(false), 50))]);
+        assert.equal(settled, false, 'expense creation must wait for the locked category');
+        await sequelize.query("UPDATE expense_categories SET status = 'Inactive' WHERE category_id = :id", { replacements: { id: category.categoryId }, transaction });
+        await transaction.commit();
+        await assert.rejects(pending, InvalidExpenseCategoryError);
+        assert.equal(await m.Expense.count({ where: { categoryId: category.categoryId } }), 0);
+      } finally {
+        if (!transaction.finished) await transaction.rollback();
+        if (pending) await pending.catch(() => {});
+        await m.Expense.destroy({ where: { categoryId: category.categoryId } });
+        await category.destroy();
+      }
+    });
+
+    await t.test('equipment and expense inserts roll back when their reload fails', async () => {
+      const { createEquipment } = require('../src/services/equipment/equipment.service');
+      const { createExpense } = require('../src/services/expense/expense.service');
+      const m = databaseModels;
+      const name = `rollback-${Date.now()}-${nextValue()}`;
+      const category = await m.ExpenseCategory.create({ name, status: 'Active' });
+      try {
+        const equipmentModel = { async create(values, options) {
+          const row = await m.Equipment.create(values, options);
+          row.reload = async () => { throw new Error('forced reload failure'); };
+          return row;
+        } };
+        await assert.rejects(createEquipment({ name, quantity: 1, conditionStatus: 'Good' }, { models: { ...m, Equipment: equipmentModel } }));
+        assert.equal(await m.Equipment.count({ where: { name } }), 0);
+        const expenseModel = { create: (...args) => m.Expense.create(...args), async findByPk() { throw new Error('forced reload failure'); } };
+        await assert.rejects(createExpense({ categoryId: Number(category.categoryId), expenseDate: '2026-12-01', amount: '1.00', description: name }, temporaryRecords.userId, { models: { ...m, Expense: expenseModel } }));
+        assert.equal(await m.Expense.count({ where: { categoryId: category.categoryId } }), 0);
+      } finally {
+        await m.Expense.destroy({ where: { categoryId: category.categoryId } });
+        await m.Equipment.destroy({ where: { name } });
+        await category.destroy();
+      }
+    });
+
     await t.test('returns BIGINT identifiers and DECIMAL monetary values as exact strings', async () => {
       const m = databaseModels;
       const suffix = `numeric-${Date.now()}-${nextValue()}`;
