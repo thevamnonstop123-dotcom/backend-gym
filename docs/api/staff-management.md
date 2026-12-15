@@ -1,6 +1,6 @@
 # Staff Management API
 
-This reference documents the implemented Staff Management and related Admin account-administration endpoints. It does not describe a frontend or unimplemented gym-operation modules. For login, sessions, browser authentication, and CORS/CSRF requirements, see the [authentication reference](authentication.md).
+This reference documents the implemented Staff Management and related Admin account-administration endpoints. It does not describe the frontend or other gym-operation modules. For login, sessions, browser authentication, and CORS/CSRF requirements, see the [authentication reference](authentication.md).
 
 ## Access and response shape
 

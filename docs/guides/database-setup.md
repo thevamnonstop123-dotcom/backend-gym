@@ -183,12 +183,53 @@ Run this only after configuring a separate, empty loopback test database:
 npm run test:db
 ```
 
-The suite requires `NODE_ENV=test`, verifies `SELECT DATABASE()` against `TEST_DB_NAME`, rejects production-like names, remote hosts, development-database selection, unexpected tables, and existing data. It applies and rolls back schema only in the configured test database and never drops a database. See [testing strategy](../project/testing-strategy.md) for details.
+The suite requires `NODE_ENV=test`, verifies `SELECT DATABASE()` against `TEST_DB_NAME`, rejects production-like names, remote hosts, development-database selection, unexpected tables, and existing data. It applies and rolls back schema only in the configured test database and never drops a database. See [testing strategy](../context/ARCHITECTURE.md#setup-and-verification) for details.
 
 `npm run test:db` starts a Node.js launcher that establishes `NODE_ENV=test` before application configuration loads. Do not set `NODE_ENV=test` manually for normal use. The launcher rejects an explicitly set incompatible environment instead of silently changing it.
 
-See the README for first-time setup and Admin creation. See the [authentication reference](../project/authentication.md) for emergency session-revocation procedures.
+See the README for first-time setup and Admin creation. See the [authentication reference](../api/authentication.md) for emergency session-revocation procedures.
 
 ## Platform compatibility
 
 The Node.js, Sequelize CLI, and MySQL setup commands, including `npm run test:db`, are intended to work on Linux, macOS, and Windows PowerShell. The database-test command now uses a Node.js launcher to establish `NODE_ENV=test` before configuration loads, so it does not depend on a POSIX shell assignment. This documentation has been verified from Linux only; it does not claim macOS or Windows execution verification.
+
+## Models and associations
+
+Use the shared registry in `src/models/index.js` and its shared Sequelize connection. Model attributes use camelCase; BIGINT identifiers and DECIMAL values arrive as strings. Preserve exact values internally and respect each existing API's wire contract. Explicit MySQL-managed timestamps may require a reload after writes; include that reload in the transaction when its failure must roll back creation. Pass the transaction to every related read and write.
+
+### Association aliases
+
+`belongsTo` stores the foreign key, `hasOne` loads one record, and `hasMany` loads a list. Use aliases exactly.
+
+| Source | Aliases |
+| --- | --- |
+| `Role` | `users` |
+| `User` | `role`, `staff`, `authSessions`, `createdGymClasses`, `gymAttendancesCheckedIn`, `gymAttendancesCheckedOut`, `recordedStaffWorkAttendances`, `recordedExpenses`, `classBookingsCreated`, `classBookingsCancelled`, `submittedReports`, `reviewedReports`, `recordedClassAttendances`, `createdNotifications`, `notificationRecipients` |
+| `Staff` | `user`, `trainer`, `workAttendances` |
+| `AuthSession` | `user`, `replacedBySession` |
+| `Member` | `subscriptions`, `gymMemberAttendances`, `payments`, `classBookings`, `classAttendances`, `notifications` |
+| `Guest` | `payments`, `classAttendances` |
+| `MembershipPlan`, `Promotion` | `subscriptions` |
+| `DailyPass` | `payments` |
+| `ExpenseCategory` | `expenses` |
+| `Trainer` | `staff`, `gymClasses` |
+| `Subscription` | `member`, `membershipPlan`, `promotion`, `payments`, `notifications` |
+| `GymClass` | `trainer`, `createdByUser`, `classBookings`, `staffReports`, `classAttendances`, `notifications` |
+| `GymMemberAttendance` | `member`, `checkedInByUser`, `checkedOutByUser` |
+| `StaffWorkAttendance` | `staff`, `recordedByUser` |
+| `Expense` | `expenseCategory`, `recordedByUser` |
+| `Payment` | `member`, `guest`, `subscription`, `dailyPass` |
+| `ClassBooking` | `gymClass`, `member`, `bookedByUser`, `cancelledByUser`, `classAttendance` |
+| `StaffReport` | `submittedByUser`, `reviewedByUser`, `relatedGymClass`, `notifications` |
+| `ClassAttendance` | `gymClass`, `member`, `guest`, `classBooking`, `recordedByUser` |
+| `Notification` | `createdByUser`, `member`, `subscription`, `staffReport`, `relatedGymClass`, `recipients` |
+| `NotificationRecipient` | `notification`, `recipientUser` |
+| `Equipment` | No association |
+
+```js
+const member = await Member.findByPk(memberId, {
+  include: [{ model: Subscription, as: 'subscriptions', include: [{ model: MembershipPlan, as: 'membershipPlan' }] }]
+});
+```
+
+Keep business rules in services and respect foreign keys. Unimplemented workflows must address class capacity, attendance and booking participant consistency, payment ownership/type, promotion use, notification recipient authorization and StaffReport transitions.
