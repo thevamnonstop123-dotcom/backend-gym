@@ -1,6 +1,6 @@
 # OTM Gym backend
 
-OTM Gym Backend is an Express API using Sequelize 6, MySQL 8.4, and Node.js 24. It includes authentication, fixed-role authorization, Staff Management, 23 migrations, and 23 shared Sequelize models. The React frontend is not included.
+OTM Gym Backend is an Express API using Sequelize 6, MySQL 8.4, and Node.js 24. It includes authentication, fixed-role authorization, Staff Management, membership and daily-pass plans, promotions, History & Analytics, equipment, expenses and reports, plus 23 migrations and shared Sequelize models. Integrated routes do not by themselves establish completion of every assignment workflow. The React frontend is not included.
 
 ## Prerequisites
 
@@ -148,7 +148,7 @@ Run these from the repository root.
 | `npm run auth:revoke-all:dry-run` | Read-only local report before global session revocation. |
 | `npm run auth:revoke-all` | Interactively revoke all local-development sessions after a reviewed dry run. |
 
-`admin:create`, `admin:deactivate`, `admin:reactivate`, and `auth:revoke-all` are deliberately limited local-development tools. Do not treat them as production administration procedures. The global revocation command requires a stopped backend server, an interactive terminal, and the exact confirmation described in the [authentication documentation](docs/project/authentication.md).
+`admin:create`, `admin:deactivate`, `admin:reactivate`, and `auth:revoke-all` are deliberately limited local-development tools. Do not treat them as production administration procedures. The global revocation command requires a stopped backend server, an interactive terminal, and the exact confirmation described in the [authentication documentation](docs/api/authentication.md).
 
 ## Common setup issues
 
@@ -159,20 +159,25 @@ Run these from the repository root.
 
 ## Documentation
 
+### Project context
+
+- [Project state](docs/context/PROJECT_STATE.md) — integration snapshot, limitations and next steps.
+- [Product requirements](docs/context/PRD.md) — assignment scope, priorities and deliverables.
+- [Business rules](docs/context/BUSINESS_RULES.md) — official rule IDs, the role-permission matrix and pending choices.
+- [Architecture](docs/context/ARCHITECTURE.md) — system boundaries, security and data.
+- [Modules](docs/context/MODULES.md) — ownership evidence, dependencies and route prefixes.
+
+The original assignment PDF is maintained separately because it contains personal information. Treat it as the requirements authority; verify unclear Burmese wording with a human reader.
+
 ### Guides
 
-- [Database setup](docs/guides/database-setup.md) — MySQL, migrations, seed data, Admin CLI, and safeguards.
-- [Database foundation usage](docs/guides/database-foundation-usage.md) — models, aliases, transactions, and numeric conventions.
-- [Billing snapshot and locking contract](docs/project/billing-snapshot-contract.md) — required future Subscription and Payment snapshot writes.
-- [Development workflow](docs/guides/development-workflow.md) — contribution workflow, architecture, API conventions, and testing expectations.
-- [Middleware guide](docs/guides/middleware-guide.md) — authentication and authorization usage in routes.
+- [Database setup and model associations](docs/guides/database-setup.md)
+- [Development workflow, testing and security checks](docs/guides/development-workflow.md)
 
-### Project reference
+### API reference
 
-- [Architecture](docs/project/architecture.md)
-- [Database design](docs/project/database-design.md)
-- [Authentication and account administration API](docs/project/authentication.md)
-- [Staff Management API](docs/project/staff-management.md)
-- [Role-Permission Matrix](docs/project/role-permission-matrix.md)
-- [Testing strategy](docs/project/testing-strategy.md)
-- [Known limitations](docs/project/known-limitations.md)
+- [Authentication and account administration](docs/api/authentication.md)
+- [Staff Management](docs/api/staff-management.md)
+- [Equipment, expenses and reports](docs/api/equipment-expenses-reports.md)
+
+Additional API documentation is still needed for the remaining integrated routes and final submission.

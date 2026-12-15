@@ -1,6 +1,6 @@
 # Authentication and account administration API
 
-This reference documents implemented authentication, authorization, and account-administration behavior. It does not claim that a React frontend or other gym-operation modules exist. For Staff records, compensation, account linking, employment status, and private images, see the [Staff Management API](staff-management.md).
+This reference documents implemented authentication, authorization, and account-administration behavior. It does not establish React frontend integration or document other gym-operation modules. For Staff records, compensation, account linking, employment status, and private images, see the [Staff Management API](staff-management.md).
 
 ## Endpoints
 
@@ -97,11 +97,15 @@ The authentication-version change invalidates all existing access tokens for tha
 
 ### Other revocation events
 
-Staff deactivation revokes all sessions and increments `authVersion` for an ordinary linked account; see [Staff Management API](staff-management.md#employment-status). Changing `JWT_SECRET` invalidates access tokens cryptographically but does not revoke opaque refresh sessions. The local emergency revocation command revokes all sessions and increments authentication versions after a reviewed signing-key rotation; see [database setup](../guides/database-setup.md#emergency-local-session-revocation).
+Staff deactivation revokes all sessions and increments `authVersion` for an ordinary linked account; see [Staff Management API](staff-management.md#employment-status). Changing `JWT_SECRET` invalidates access tokens cryptographically but does not revoke opaque refresh sessions. The local emergency revocation command revokes all sessions and increments authentication versions after a reviewed signing-key rotation; see [emergency local session revocation](#emergency-local-session-revocation).
+
+### Emergency local session revocation
+
+This is a local development recovery tool, not a production incident-response process. Stop the backend and other writers, run `npm run auth:revoke-all:dry-run`, and review the target and counts. The command requires `NODE_ENV=development`, loopback MySQL, the exact database name `otm_gym_dev`, a distinct test database, and a matching effective connection. To perform revocation, run `npm run auth:revoke-all` in an interactive terminal and enter `REVOKE ALL SESSIONS` when prompted. The tool cannot itself prove that other writers are stopped. See [known limitations](../context/PROJECT_STATE.md#operational-limitations-and-historical-audit).
 
 ## Authorization and account administration
 
-The fixed roles are `Admin`, `Receptionist`, `Trainer`, and `Accountant`. Authorization reads the current database role on every protected request; it does not trust role values in a request, header, or token claim. There is no implicit Admin bypass. Role-level policies permit access to an operation, while feature services must enforce record-level and Limited restrictions where required by the [Role-Permission Matrix](role-permission-matrix.md).
+The fixed roles are `Admin`, `Receptionist`, `Trainer`, and `Accountant`. Authorization reads the current database role on every protected request; it does not trust role values in a request, header, or token claim. There is no implicit Admin bypass. Role-level policies permit access to an operation, while feature services must enforce record-level and Limited restrictions where required by the [Role-Permission Matrix](../context/BUSINESS_RULES.md#access-control).
 
 `POST /api/users` is Admin-only and accepts exactly:
 
