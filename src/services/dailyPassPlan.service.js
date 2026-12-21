@@ -75,20 +75,6 @@ function normalizeStatus(rawStatus) {
   return status;
 }
 
-function normalizeDateOnly(value) {
-  if (value === undefined) return undefined;
-  if (value === null || String(value).trim() === '') return null;
-  const date = String(value).trim();
-  const parsed = new Date(`${date}T00:00:00.000Z`);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) {
-    const err = new Error('Effective dates must use YYYY-MM-DD.');
-    err.status = 400;
-    err.code = 'VALIDATION_ERROR';
-    throw err;
-  }
-  return date;
-}
-
 function parseHistory(value) {
   if (Array.isArray(value)) return value;
   if (typeof value === 'string') {
@@ -163,16 +149,15 @@ function normalizePlan(record) {
   const resolvedId = getAttr(plain, 'dailyPassId', 'daily_pass_id') ?? plain.id;
   const createdAt = getAttr(plain, 'createdAt', 'created_at') ?? null;
   const announcedAt = getAttr(plain, 'announcedAt', 'announced_at') ?? null;
-  const effectiveFrom = getAttr(plain, 'effectiveFrom', 'effective_from') ?? null;
-  const effectiveTo = getAttr(plain, 'effectiveTo', 'effective_to') ?? null;
   const history = parseHistory(getAttr(plain, 'history', 'history'));
+  const apiFields = { ...plain };
 
   const facilitiesValue = Array.isArray(plain.facilities)
     ? plain.facilities
     : (plain.facilities ?? []);
 
   return {
-    ...plain,
+    ...apiFields,
     id: resolvedId,
     dailyPassId: resolvedId,
     daily_pass_id: resolvedId,
@@ -180,16 +165,11 @@ function normalizePlan(record) {
     name: plain.tier,
     // Sequelize returns DECIMAL as a string; retain it exactly for API users.
     price: String(plain.price ?? '0.00'),
-    currency: plain.currency || 'MMK',
     facilities: facilitiesValue,
     status: plain.status || 'active',
     announced: Boolean(plain.announced),
     announced_at: announcedAt,
     announcedAt,
-    effective_from: effectiveFrom,
-    effectiveFrom,
-    effective_to: effectiveTo,
-    effectiveTo,
     history,
     createdAt,
     created_at: createdAt,
@@ -216,18 +196,10 @@ function buildCreatePayload(data = {}, modelAttributes = {}) {
   }
 
   const now = new Date();
-  const currency = String(data.currency || 'MMK').trim().toUpperCase();
   const facilities = normalizeFacilities(data.facilities);
   const status = normalizeStatus(data.status) || 'inactive';
   const isAnnounced = data.announced !== undefined ? Boolean(data.announced) : false;
   const announcedAt = isAnnounced ? now : null;
-
-  const rawEffectiveFrom =
-    data.effective_from !== undefined ? data.effective_from : data.effectiveFrom;
-  const rawEffectiveTo =
-    data.effective_to !== undefined ? data.effective_to : data.effectiveTo;
-  const effectiveFrom = normalizeDateOnly(rawEffectiveFrom) ?? null;
-  const effectiveTo = normalizeDateOnly(rawEffectiveTo) ?? null;
 
   const initialHistory = appendHistory([], {
     action: 'created',
@@ -235,20 +207,17 @@ function buildCreatePayload(data = {}, modelAttributes = {}) {
     current: {
       tier,
       price,
-      currency,
       facilities: facilities ?? [],
       status,
       announced: isAnnounced ? 1 : 0,
       announced_at: announcedAt,
-      effective_from: effectiveFrom,
-      effective_to: effectiveTo,
     },
   });
 
   const payload = {};
   setModelField(payload, modelAttributes, 'tier', 'tier', tier);
   setModelField(payload, modelAttributes, 'price', 'price', price);
-  setModelField(payload, modelAttributes, 'currency', 'currency', currency);
+  setModelField(payload, modelAttributes, 'currency', 'currency', 'MMK');
 
   if (facilities !== undefined) {
     setModelField(payload, modelAttributes, 'facilities', 'facilities', facilities);
@@ -257,8 +226,6 @@ function buildCreatePayload(data = {}, modelAttributes = {}) {
   setModelField(payload, modelAttributes, 'status', 'status', status);
   setModelField(payload, modelAttributes, 'announced', 'announced', isAnnounced ? 1 : 0);
   setModelField(payload, modelAttributes, 'announcedAt', 'announced_at', announcedAt);
-  setModelField(payload, modelAttributes, 'effectiveFrom', 'effective_from', effectiveFrom);
-  setModelField(payload, modelAttributes, 'effectiveTo', 'effective_to', effectiveTo);
   setModelField(payload, modelAttributes, 'history', 'history', initialHistory);
   setModelField(payload, modelAttributes, 'createdAt', 'created_at', now);
 
@@ -295,11 +262,6 @@ function buildUpdatePayload(data = {}, existingPlain = {}, modelAttributes = {})
     trackChange('price', 'price', existingPlain.price, price);
   }
 
-  if (data.currency !== undefined) {
-    const currency = String(data.currency || 'MMK').trim().toUpperCase();
-    trackChange('currency', 'currency', existingPlain.currency, currency);
-  }
-
   const facilities = normalizeFacilities(data.facilities);
   if (facilities !== undefined) {
     const prevFac = existingPlain.facilities ?? null;
@@ -313,26 +275,6 @@ function buildUpdatePayload(data = {}, existingPlain = {}, modelAttributes = {})
   const status = normalizeStatus(data.status);
   if (status !== undefined) {
     trackChange('status', 'status', existingPlain.status, status);
-  }
-
-  const rawEffectiveFrom =
-    data.effective_from !== undefined ? data.effective_from : data.effectiveFrom;
-  const effFrom = normalizeDateOnly(rawEffectiveFrom);
-  if (effFrom !== undefined) {
-    const prevEffFrom = normalizeDateOnly(
-      getAttr(existingPlain, 'effectiveFrom', 'effective_from')
-    );
-    trackChange('effectiveFrom', 'effective_from', prevEffFrom, effFrom);
-  }
-
-  const rawEffectiveTo =
-    data.effective_to !== undefined ? data.effective_to : data.effectiveTo;
-  const effTo = normalizeDateOnly(rawEffectiveTo);
-  if (effTo !== undefined) {
-    const prevEffTo = normalizeDateOnly(
-      getAttr(existingPlain, 'effectiveTo', 'effective_to')
-    );
-    trackChange('effectiveTo', 'effective_to', prevEffTo, effTo);
   }
 
   if (data.announced !== undefined) {
@@ -435,10 +377,10 @@ async function update(id, data = {}) {
     const attrs = DailyPass.rawAttributes || {};
     const existingPlain = record.get({ plain: true });
     const payload = buildUpdatePayload(data, existingPlain, attrs);
-    if (payload.tier !== undefined || payload.price !== undefined || payload.currency !== undefined) {
-      const paymentCount = await db.Payment.count({ where: { dailyPassId: planId }, transaction, lock: transaction.LOCK.UPDATE });
+    if (payload.tier !== undefined || payload.price !== undefined) {
+      const paymentCount = await db.Payment.count({ where: { daily_pass_id: planId }, transaction, lock: transaction.LOCK.UPDATE });
       if (paymentCount > 0) {
-        const conflictErr = new Error('A referenced daily pass cannot have its tier, price, or currency changed.');
+        const conflictErr = new Error('A referenced daily pass cannot have its tier or price changed.');
         conflictErr.statusCode = 409;
         conflictErr.status = 409;
         throw conflictErr;

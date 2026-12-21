@@ -218,6 +218,7 @@ async function getMonthlyReport({ month }, overrides = {}) {
       attributes: [[fn('COALESCE', fn('SUM', col('amount')), 0), 'total']],
       where: {
         status: 'paid',
+        currency: 'MMK',
         [Op.and]: [sqlWhere(fn('DATE', col('paid_at')), { [Op.between]: [from, to] })]
       },
       raw: true

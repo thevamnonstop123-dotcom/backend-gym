@@ -143,7 +143,7 @@ test('an invalid public key retrieval value is rejected', () => {
 test('runtime Sequelize instance uses the isolated test configuration', () => {
   const result = spawnSync(
     process.execPath,
-    ['-e', "const sequelize = require('./src/config/database'); console.log(JSON.stringify({ database: sequelize.config.database, allowPublicKeyRetrieval: sequelize.options.dialectOptions.allowPublicKeyRetrieval, supportBigNumbers: sequelize.options.dialectOptions.supportBigNumbers, bigNumberStrings: sequelize.options.dialectOptions.bigNumberStrings, decimalNumbers: sequelize.options.dialectOptions.decimalNumbers })); sequelize.close();"],
+    ['-e', "const sequelize = require('./src/config/database'); console.log(JSON.stringify({ database: sequelize.config.database, timezone: sequelize.options.timezone, allowPublicKeyRetrieval: sequelize.options.dialectOptions.allowPublicKeyRetrieval, supportBigNumbers: sequelize.options.dialectOptions.supportBigNumbers, bigNumberStrings: sequelize.options.dialectOptions.bigNumberStrings, decimalNumbers: sequelize.options.dialectOptions.decimalNumbers })); sequelize.close();"],
     {
       cwd: backendDirectory,
       env: {
@@ -164,6 +164,7 @@ test('runtime Sequelize instance uses the isolated test configuration', () => {
   assert.equal(result.status, 0, result.stderr);
   const configuration = JSON.parse(result.stdout);
   assert.equal(configuration.database, 'otm_gym_test');
+  assert.equal(configuration.timezone, '+00:00');
   assert.equal(configuration.allowPublicKeyRetrieval, true);
   assert.equal(configuration.supportBigNumbers, true);
   assert.equal(configuration.bigNumberStrings, true);

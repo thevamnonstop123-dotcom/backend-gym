@@ -27,13 +27,13 @@ test('GET /api/health returns service health', async () => {
 });
 
 test('unknown API routes return the standard JSON error', async () => {
-  const response = await fetch(`${baseUrl}/api/members`);
+  const response = await fetch(`${baseUrl}/api/nonexistent-resource`);
 
   assert.equal(response.status, 404);
   assert.deepEqual(await response.json(), {
     error: {
       code: 'NOT_FOUND',
-      message: 'No API route matches GET /api/members.'
+      message: 'No API route matches GET /api/nonexistent-resource.'
     }
   });
 });

@@ -80,3 +80,9 @@ test('membership-plan accepts one duration alias and strict nullable effective d
     { code: 'VALIDATION_ERROR' }
   );
 });
+
+
+test('new plan transactions reject currencies other than MMK', async () => {
+  await assert.rejects(() => membershipCreate({ name: 'Plan', durationMonths: 1, price: '10.00', currency: 'USD' }), { code: 'VALIDATION_ERROR' });
+  await assert.rejects(() => dailyCreate({ tier: 'standard', price: '10.00', currency: 'USD' }), { code: 'VALIDATION_ERROR' });
+});

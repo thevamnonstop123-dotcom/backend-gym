@@ -124,7 +124,7 @@ const historyAnalyticsService = {
     const limit = Number.isSafeInteger(filters.limit) ? filters.limit : 100;
     const paymentWhere = { status: 'paid' };
     if (fromDate || toDate) {
-      paymentWhere.paidAt = {
+      paymentWhere.paid_at = {
         [Op.between]: [
           fromDate ? `${fromDate}T00:00:00.000Z` : '1000-01-01T00:00:00.000Z',
           toDate ? `${toDate}T23:59:59.999Z` : '9999-12-31T23:59:59.999Z',
@@ -143,7 +143,7 @@ const historyAnalyticsService = {
             // payment, not to its subscription.
             where: paymentWhere,
             include: [
-              { model: Member, as: 'member', attributes: ['memberId', 'fullName'] },
+              { model: Member, as: 'member', attributes: ['member_id', 'full_name'] },
               { model: Guest, as: 'guest', attributes: ['guestId', 'fullName'] },
               { model: Subscription, as: 'subscription' },
               { model: DailyPass, as: 'dailyPass' },
@@ -177,7 +177,7 @@ const historyAnalyticsService = {
     );
     let salesSnapshots = payments.map((pay) => {
       const p = typeof pay.get === 'function' ? pay.get({ plain: true }) : pay;
-      const memberName = p.member?.fullName || p.member?.full_name ||
+      const memberName = p.member?.full_name || p.member?.fullName ||
         (p.guest?.fullName || p.guest?.full_name ? `Guest - ${p.guest.fullName || p.guest.full_name}` :
           p.member_id || p.memberId ? `Member #${p.member_id || p.memberId}` : 'Walk-in');
       const base = snapshotDecimal(p.baseAmountSnapshot ?? p.base_amount_snapshot);
@@ -196,8 +196,8 @@ const historyAnalyticsService = {
         discount_amount_snapshot: discount,
         final_amount_snapshot: final,
         historical_data_available: base !== null && discount !== null && final !== null,
-        currency: p.currency || 'MMK',
-        paid_at: p.paid_at ?? p.paidAt ?? p.created_at ?? p.createdAt ?? null,
+        currency: p.currency ?? null,
+        paid_at: p.paid_at ?? p.paidAt ?? null,
       };
     });
 
@@ -218,11 +218,11 @@ const historyAnalyticsService = {
     let promoRedemptions = 0;
     let missingHistoricalDataCount = 0;
     for (const row of salesSnapshots) {
-      if (!row.historical_data_available) {
+      if (!row.historical_data_available || !row.currency) {
         missingHistoricalDataCount += 1;
         continue;
       }
-      const currency = row.currency || 'MMK';
+      const currency = row.currency;
       const totals = currencyTotals.get(currency) || { grossAmount: 0n, totalDiscount: 0n, netRevenue: 0n };
       totals.grossAmount += decimalToCents(row.base_price_snapshot);
       totals.totalDiscount += decimalToCents(row.discount_amount_snapshot);

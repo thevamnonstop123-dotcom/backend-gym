@@ -1,107 +1,95 @@
 "use strict";
-module.exports = (s, D) =>
-  s.define(
+
+module.exports = (sequelize, DataTypes) =>
+  sequelize.define(
     "Subscription",
     {
-      subscriptionId: {
-        type: D.BIGINT.UNSIGNED,
-        field: "subscription_id",
+      subscription_id: {
+        type: DataTypes.BIGINT.UNSIGNED,
         allowNull: false,
         primaryKey: true,
         autoIncrement: true,
       },
-      memberId: {
-        type: D.BIGINT.UNSIGNED,
-        field: "member_id",
+      subscription_code: {
+        type: DataTypes.STRING(30),
+        allowNull: true,
+        unique: true,
+      },
+      member_id: {
+        type: DataTypes.BIGINT.UNSIGNED,
         allowNull: false,
       },
-      planId: { type: D.BIGINT.UNSIGNED, field: "plan_id", allowNull: false },
-      promotionId: {
-        type: D.BIGINT.UNSIGNED,
-        field: "promotion_id",
+      plan_id: {
+        type: DataTypes.BIGINT.UNSIGNED,
+        allowNull: false,
+      },
+      promotion_id: {
+        type: DataTypes.BIGINT.UNSIGNED,
         allowNull: true,
       },
-      planNameSnapshot: {
-        type: D.STRING(100),
-        field: "plan_name_snapshot",
+      plan_name_snapshot: { type: DataTypes.STRING(100), allowNull: true },
+      duration_months_snapshot: {
+        type: DataTypes.INTEGER.UNSIGNED,
         allowNull: true,
       },
-      durationMonthsSnapshot: {
-        type: D.INTEGER.UNSIGNED,
-        field: "duration_months_snapshot",
+      base_price_snapshot: {
+        type: DataTypes.DECIMAL(12, 2),
         allowNull: true,
       },
-      basePriceSnapshot: {
-        type: D.DECIMAL(12, 2),
-        field: "base_price_snapshot",
+      registration_fee_snapshot: {
+        type: DataTypes.DECIMAL(12, 2),
         allowNull: true,
       },
-      registrationFeeSnapshot: {
-        type: D.DECIMAL(12, 2),
-        field: "registration_fee_snapshot",
+      promo_code_snapshot: { type: DataTypes.STRING(50), allowNull: true },
+      discount_amount_snapshot: {
+        type: DataTypes.DECIMAL(12, 2),
         allowNull: true,
       },
-      promoCodeSnapshot: {
-        type: D.STRING(50),
-        field: "promo_code_snapshot",
+      final_amount_snapshot: {
+        type: DataTypes.DECIMAL(12, 2),
         allowNull: true,
       },
-      discountAmountSnapshot: {
-        type: D.DECIMAL(12, 2),
-        field: "discount_amount_snapshot",
-        allowNull: true,
-      },
-      finalAmountSnapshot: {
-        type: D.DECIMAL(12, 2),
-        field: "final_amount_snapshot",
-        allowNull: true,
-      },
-      billingProvider: {
-        type: D.ENUM("stripe", "manual"),
-        field: "billing_provider",
+      billing_provider: {
+        type: DataTypes.ENUM("stripe", "manual"),
         allowNull: false,
         defaultValue: "stripe",
       },
-      stripeSubscriptionId: {
-        type: D.STRING(100),
-        field: "stripe_subscription_id",
+      stripe_subscription_id: {
+        type: DataTypes.STRING(100),
         allowNull: true,
         unique: "subscriptions_stripe_subscription_id_unique",
       },
-      bonusDays: {
-        type: D.INTEGER.UNSIGNED,
-        field: "bonus_days",
+      stripe_customer_id: { type: DataTypes.STRING(100), allowNull: true },
+      switched_to_subscription_id: {
+        type: DataTypes.BIGINT.UNSIGNED,
+        allowNull: true,
+      },
+      bonus_days: {
+        type: DataTypes.INTEGER.UNSIGNED,
         allowNull: false,
         defaultValue: 0,
       },
-      startDate: { type: D.DATE, field: "start_date", allowNull: true },
-      endDate: { type: D.DATE, field: "end_date", allowNull: true },
-      trialEndsAt: { type: D.DATE, field: "trial_ends_at", allowNull: true },
-      canceledAt: { type: D.DATE, field: "canceled_at", allowNull: true },
+      start_date: { type: DataTypes.DATE, allowNull: true },
+      end_date: { type: DataTypes.DATE, allowNull: true },
+      trial_ends_at: { type: DataTypes.DATE, allowNull: true },
+      canceled_at: { type: DataTypes.DATE, allowNull: true },
+      last_paid_date: { type: DataTypes.DATEONLY, allowNull: true },
+      last_receipt_no: { type: DataTypes.STRING(50), allowNull: true },
+      renewal_history: { type: DataTypes.JSON, allowNull: true },
       status: {
-        type: D.ENUM(
-          "pending",
-          "trialing",
-          "active",
-          "past_due",
-          "canceled",
-          "expired",
-          "unpaid",
-        ),
+        type: DataTypes.ENUM("active", "inactive", "cancel", "switched"),
         allowNull: false,
-        defaultValue: "pending",
+        defaultValue: "active",
       },
-      createdAt: {
-        type: D.DATE,
-        field: "created_at",
+      created_at: {
+        type: DataTypes.DATE,
         allowNull: true,
-        defaultValue: s.literal("CURRENT_TIMESTAMP"),
+        defaultValue: sequelize.literal("CURRENT_TIMESTAMP"),
       },
-      updatedAt: {
-        type: D.DATE,
-        field: "updated_at",
+      updated_at: {
+        type: DataTypes.DATE,
         allowNull: true,
-        defaultValue: s.literal("CURRENT_TIMESTAMP"),
+        defaultValue: sequelize.literal("CURRENT_TIMESTAMP"),
       },
     },
     { tableName: "subscriptions", timestamps: false },

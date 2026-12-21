@@ -9,6 +9,7 @@ const entries = [
   ["Member", "member"],
   ["Guest", "guest"],
   ["MembershipPlan", "membershipPlan"],
+  ["MembershipSettings", "membership-settings"],
   ["DailyPass", "dailyPass"],
   ["Promotion", "promotion"],
   ["Equipment", "equipment"],
@@ -40,6 +41,7 @@ const {
   Member,
   Guest,
   MembershipPlan,
+  MembershipSettings,
   DailyPass,
   Promotion,
   ExpenseCategory,
@@ -57,11 +59,41 @@ const {
   NotificationRecipient,
 } = models;
 const restrict = { onDelete: "RESTRICT", onUpdate: "RESTRICT" };
+const resolveAttribute = (model, name) => {
+  const normalize = (value) => value.replace(/[^a-zA-Z0-9]/g, "").toLowerCase();
+  const normalizedName = normalize(name);
+  const attribute = Object.entries(model.rawAttributes).find(
+    ([key, definition]) =>
+      normalize(key) === normalizedName || normalize(definition.field || key) === normalizedName,
+  );
+
+  if (!attribute) {
+    throw new Error(`Association attribute "${name}" does not exist on ${model.name}.`);
+  }
+
+  return attribute[0];
+};
 const bt = (a, b, f, as, t, options = restrict) =>
-  a.belongsTo(b, { foreignKey: f, targetKey: t, as, ...options });
+  a.belongsTo(b, {
+    foreignKey: resolveAttribute(a, f),
+    targetKey: resolveAttribute(b, t),
+    as,
+    ...options,
+  });
 const hm = (a, b, f, as, k, options = restrict) =>
-  a.hasMany(b, { foreignKey: f, sourceKey: k, as, ...options });
-const ho = (a, b, f, as, k, options = restrict) => a.hasOne(b, { foreignKey: f, sourceKey: k, as, ...options });
+  a.hasMany(b, {
+    foreignKey: resolveAttribute(b, f),
+    sourceKey: resolveAttribute(a, k),
+    as,
+    ...options,
+  });
+const ho = (a, b, f, as, k, options = restrict) =>
+  a.hasOne(b, {
+    foreignKey: resolveAttribute(b, f),
+    sourceKey: resolveAttribute(a, k),
+    as,
+    ...options,
+  });
 hm(Role, User, "roleId", "users", "roleId");
 bt(User, Role, "roleId", "role", "roleId");
 ho(User, Staff, "userId", "staff", "userId");
@@ -135,6 +167,22 @@ for (const [target, f, as, inverse, key] of [
   bt(Payment, target, f, as, key);
   hm(target, Payment, f, inverse, key);
 }
+bt(
+  Payment,
+  Payment,
+  "settled_from_payment_id",
+  "settledFromPayment",
+  "payment_id",
+  { onDelete: "SET NULL", onUpdate: "RESTRICT" },
+);
+hm(
+  Payment,
+  Payment,
+  "settled_from_payment_id",
+  "settlementPayments",
+  "payment_id",
+  { onDelete: "SET NULL", onUpdate: "RESTRICT" },
+);
 bt(ClassBooking, GymClass, "classId", "gymClass", "classId");
 hm(GymClass, ClassBooking, "classId", "classBookings", "classId");
 bt(ClassBooking, Member, "memberId", "member", "memberId");
