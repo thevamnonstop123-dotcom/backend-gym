@@ -2,70 +2,93 @@
 
 const { Op } = require('sequelize');
 const db = require('../models');
+const { expireDailyPassGuests } = require('./guest-status.service');
 
-const { sequelize, DailyPass, Member, Payment } = db;
+const { sequelize, DailyPass, Guest, Payment } = db;
 
-const ALLOWED_PASS_STATUSES = ['active', 'used', 'expired', 'cancelled'];
+const ALLOWED_PASS_STATUSES = ['active', 'inactive', 'blocked'];
 
 async function listDailyPassesService({ status, visit_date, q } = {}) {
+  await expireDailyPassGuests();
   const where = {};
+  const normalizedStatus = status ? String(status).toLowerCase() : null;
+  const guestStatusFilter = ALLOWED_PASS_STATUSES.includes(normalizedStatus);
 
-  if (status && String(status).toLowerCase() !== 'all') {
-    where.status = String(status).toLowerCase();
+  if (normalizedStatus && normalizedStatus !== 'all') {
+    if (guestStatusFilter) {
+      where['$guest.status$'] = normalizedStatus;
+    } else {
+      where.status = normalizedStatus;
+    }
   }
 
   if (visit_date) {
-    where.visit_date = visit_date;
+    const start = new Date(`${visit_date}T00:00:00.000Z`);
+    const end = new Date(`${visit_date}T23:59:59.999Z`);
+    where.created_at = { [Op.between]: [start, end] };
   }
 
-  if (q && String(q).trim() !== '') {
-    const term = `%${String(q).trim()}%`;
-    where[Op.or] = [
-      { pass_name: { [Op.like]: term } },
-      { guest_name: { [Op.like]: term } },
-      { guest_phone: { [Op.like]: term } },
-      { '$member.full_name$': { [Op.like]: term } },
-      { '$member.member_code$': { [Op.like]: term } },
-      { '$member.phone$': { [Op.like]: term } },
-    ];
-  }
-
-  const passes = await DailyPass.findAll({
-    where,
+  const transactions = await Payment.findAll({
+    attributes: ['payment_id', 'receipt_no', 'payment_type', 'guest_id', 'daily_pass_id', 'item_name_snapshot', 'amount', 'currency', 'payment_method', 'reference_id', 'paid_at', 'status', 'created_at'],
     include: [
       {
-        model: Member,
-        as: 'member',
-        attributes: ['member_id', 'member_code', 'full_name', 'phone', 'email'],
-        required: false,
+        model: Guest,
+        as: 'guest',
+        attributes: ['guestId', 'fullName', 'phone', 'guestType', 'status', 'activeUntil', 'visitCount', 'lastVisitedAt'],
+        required: Boolean(q) || guestStatusFilter,
       },
       {
-        model: Payment,
-        as: 'payments',
-        order: [['payment_id', 'DESC']],
+        model: DailyPass,
+        as: 'dailyPass',
+        attributes: ['daily_pass_id', 'tier', 'price', 'currency'],
         required: false,
       },
     ],
-    order: [['daily_pass_id', 'DESC']],
+    where: {
+      ...where,
+      payment_type: 'daily',
+      ...(q ? {
+        [Op.or]: [
+          { receipt_no: { [Op.like]: `%${String(q).trim()}%` } },
+          { item_name_snapshot: { [Op.like]: `%${String(q).trim()}%` } },
+          { '$guest.fullName$': { [Op.like]: `%${String(q).trim()}%` } },
+          { '$guest.phone$': { [Op.like]: `%${String(q).trim()}%` } },
+        ],
+      } : {}),
+    },
+    order: [['payment_id', 'DESC']],
   });
 
-  return passes;
+  return transactions.map((payment) => {
+    const row = payment.get({ plain: true });
+    return {
+      ...row,
+      id: row.payment_id,
+      daily_pass_id: row.payment_id,
+      payment_id: row.payment_id,
+      receipt_no: row.receipt_no,
+      plan_id: row.daily_pass_id,
+      pass_name: row.item_name_snapshot || row.dailyPass?.tier || 'Daily Pass',
+      guest_name: row.guest?.fullName || null,
+      guest_phone: row.guest?.phone || null,
+      full_name: row.guest?.fullName || null,
+      phone: row.guest?.phone || null,
+      visit_date: row.created_at,
+      guest_status: row.guest?.status || null,
+      active_until: row.guest?.activeUntil || null,
+      payment_status: row.status,
+      status: row.guest?.status || row.status,
+    };
+  });
 }
 
 async function getDailyPassByIdService(dailyPassId) {
-  const pass = await DailyPass.findByPk(dailyPassId, {
+  await expireDailyPassGuests();
+  const pass = await Payment.findOne({
+    where: { payment_id: dailyPassId, payment_type: 'daily' },
     include: [
-      {
-        model: Member,
-        as: 'member',
-        required: false,
-      },
-      {
-        model: Payment,
-        as: 'payments',
-        order: [['payment_id', 'DESC']],
-        required: false,
-      },
+      { model: Guest, as: 'guest', required: false },
+      { model: DailyPass, as: 'dailyPass', required: false },
     ],
   });
 
@@ -75,14 +98,32 @@ async function getDailyPassByIdService(dailyPassId) {
     throw err;
   }
 
-  return pass;
+  const row = pass.get({ plain: true });
+  return {
+    ...row,
+    id: row.payment_id,
+    daily_pass_id: row.payment_id,
+    payment_id: row.payment_id,
+    receipt_no: row.receipt_no,
+    plan_id: row.daily_pass_id,
+    pass_name: row.item_name_snapshot || row.dailyPass?.tier || 'Daily Pass',
+    guest_name: row.guest?.fullName || null,
+    guest_phone: row.guest?.phone || null,
+    full_name: row.guest?.fullName || null,
+    phone: row.guest?.phone || null,
+    visit_date: row.created_at,
+    guest_status: row.guest?.status || null,
+    active_until: row.guest?.activeUntil || null,
+    payment_status: row.status,
+    status: row.guest?.status || row.status,
+  };
 }
 
 async function updateDailyPassStatusService(dailyPassId, input = {}) {
   const nextStatus = String(input.status || '').toLowerCase();
   if (!ALLOWED_PASS_STATUSES.includes(nextStatus)) {
     const err = new Error(
-      `Invalid daily pass status. Allowed values: ${ALLOWED_PASS_STATUSES.join(', ')}.`
+      `Invalid guest status. Allowed values: ${ALLOWED_PASS_STATUSES.join(', ')}.`
     );
     err.statusCode = 400;
     throw err;
@@ -90,21 +131,47 @@ async function updateDailyPassStatusService(dailyPassId, input = {}) {
 
   const tx = await sequelize.transaction();
   try {
-    const pass = await DailyPass.findByPk(dailyPassId, { transaction: tx });
-    if (!pass) {
+    const payment = await Payment.findOne({
+      where: { payment_id: dailyPassId, payment_type: 'daily' },
+      transaction: tx,
+      lock: tx.LOCK.UPDATE,
+    });
+    if (!payment) {
       const err = new Error('Daily pass record not found.');
       err.statusCode = 404;
       throw err;
     }
 
-    const updates = { status: nextStatus };
-    if (nextStatus === 'used' && !pass.checked_in_at) {
-      updates.checked_in_at = new Date();
+    if (!payment.guest_id) {
+      const err = new Error('This daily pass record has no linked guest.');
+      err.statusCode = 400;
+      throw err;
     }
 
-    await pass.update(updates, { transaction: tx });
+    const guest = await Guest.findByPk(payment.guest_id, {
+      transaction: tx,
+      lock: tx.LOCK.UPDATE,
+    });
+    if (!guest) {
+      const err = new Error('Guest record not found.');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    await guest.update({ status: nextStatus }, { transaction: tx });
     await tx.commit();
-    return pass;
+    const paymentRow =
+      typeof payment.get === 'function' ? payment.get({ plain: true }) : payment;
+    const guestRow =
+      typeof guest.toJSON === 'function' ? guest.toJSON() : guest;
+    return {
+      ...paymentRow,
+      guest: guestRow,
+      guest_status: guestRow.status,
+      active_until: guestRow.activeUntil || guestRow.active_until || null,
+      payment_status: paymentRow.status,
+      status: guestRow.status,
+    };
   } catch (err) {
     await tx.rollback();
     throw err;

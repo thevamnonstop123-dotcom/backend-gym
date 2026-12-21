@@ -61,12 +61,10 @@ function facilities(value) {
   if (!Array.isArray(value) || value.some((item) => typeof item !== "string")) {
     throw new TypeError("Facilities must be an array of strings or null.");
   }
-  if (value.length > 50)
-    throw new RangeError("Facilities must not contain more than 50 items.");
   return value.map((item) => {
     const normalized = item.trim();
-    if (!normalized || Array.from(normalized).length > 100)
-      throw new RangeError("Each facility must contain 1 to 100 characters.");
+    if (!normalized)
+      throw new RangeError("Each facility must not be empty.");
     return normalized;
   });
 }

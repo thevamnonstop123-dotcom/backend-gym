@@ -1,9 +1,13 @@
 'use strict';
 
-const { Op } = require('sequelize');
+const { Op, fn, col, where: sqlWhere } = require('sequelize');
 const db = require('../models');
 const { createPaymentRecord } = require('./payment.service');
-const { generateCode, nextSharedSequenceNumber } = require('../utils/codeGenerator');
+const {
+  generateCode,
+  nextSharedSequenceNumber,
+} = require('../utils/codeGenerator');
+const { toMyanmarDateOnly } = require('../utils/dateTime');
 
 const {
   sequelize,
@@ -31,8 +35,20 @@ function normalizeEmptyToNull(val) {
 
 function addDays(baseDate, days) {
   const d = new Date(baseDate);
-  d.setDate(d.getDate() + Math.max(0, parseInt(days || 0, 10)));
+  if (Number.isNaN(d.getTime())) return new Date();
+  d.setUTCDate(d.getUTCDate() + Math.max(0, parseInt(days || 0, 10)));
   return d;
+}
+
+function getMyanmarDateIso(dateObj = new Date()) {
+  if (typeof toMyanmarDateOnly === 'function') {
+    return toMyanmarDateOnly(dateObj);
+  }
+  const d = dateObj instanceof Date ? dateObj : new Date(dateObj);
+  if (Number.isNaN(d.getTime())) {
+    return new Date().toISOString().slice(0, 10);
+  }
+  return d.toLocaleDateString('en-CA', { timeZone: 'Asia/Yangon' });
 }
 
 const ALLOWED_SUB_STATUSES = [
@@ -52,11 +68,36 @@ function normalizeSubStatusInput(rawStatus) {
   return s;
 }
 
+async function expireElapsedSubscriptions(tx = null) {
+  if (!Subscription) return 0;
+
+  const todayMmStr = getMyanmarDateIso(new Date());
+
+  const [updatedCount] = await Subscription.update(
+    {
+      status: 'inactive',
+    },
+    {
+      where: {
+        status: 'active',
+        [Op.and]: [
+          sqlWhere(fn('DATE', col('end_date')), {
+            [Op.lt]: todayMmStr,
+          }),
+        ],
+      },
+      transaction: tx,
+    }
+  );
+
+  return updatedCount;
+}
+
 async function listSubscriptionsService({ status, member_id, q } = {}) {
   const where = {};
 
   if (status && String(status).toLowerCase() !== 'all') {
-    where.status = String(status).toLowerCase();
+    where.status = normalizeSubStatusInput(status);
   }
 
   if (member_id) {
@@ -124,18 +165,22 @@ async function getSubscriptionByIdService(subscriptionId) {
 }
 
 async function updateSubscriptionStatusService(subscriptionId, input = {}) {
-  const nextStatus = String(input.status || '').toLowerCase();
-  if (!ALLOWED_SUB_STATUSES.includes(nextStatus)) {
+  const rawStatus = String(input.status || '').toLowerCase().trim();
+  if (!ALLOWED_SUB_STATUSES.includes(rawStatus)) {
     const err = new Error(
       `Invalid subscription status. Allowed values: ${ALLOWED_SUB_STATUSES.join(', ')}.`
     );
     err.statusCode = 400;
     throw err;
   }
+  const nextStatus = normalizeSubStatusInput(rawStatus);
 
   const tx = await sequelize.transaction();
   try {
-    const subscription = await Subscription.findByPk(subscriptionId, { transaction: tx });
+    const subscription = await Subscription.findByPk(subscriptionId, {
+      transaction: tx,
+      lock: tx.LOCK.UPDATE,
+    });
     if (!subscription) {
       const err = new Error('Subscription not found.');
       err.statusCode = 404;
@@ -170,10 +215,9 @@ async function changeSubscriptionPlanService(subscriptionId, input = {}) {
       paid_amount,
       start_date,
       payment_method = 'cash',
-      mobile_provider,
+      mobile_provider = input.mobileProvider,
       reference_id,
       payment_proof_url,
-      currency = 'MMK',
     } = input;
 
     if (!new_plan_id) {
@@ -182,7 +226,10 @@ async function changeSubscriptionPlanService(subscriptionId, input = {}) {
       throw err;
     }
 
-    const currentSub = await Subscription.findByPk(subscriptionId, { transaction: tx });
+    const currentSub = await Subscription.findByPk(subscriptionId, {
+      transaction: tx,
+      lock: tx.LOCK.UPDATE,
+    });
     if (!currentSub) {
       const err = new Error('Subscription not found.');
       err.statusCode = 404;
@@ -190,7 +237,10 @@ async function changeSubscriptionPlanService(subscriptionId, input = {}) {
     }
 
     const newPlan = MembershipPlan
-      ? await MembershipPlan.findByPk(new_plan_id, { transaction: tx })
+      ? await MembershipPlan.findByPk(new_plan_id, {
+          transaction: tx,
+          lock: tx.LOCK.UPDATE,
+        })
       : null;
 
     if (!newPlan) {
@@ -199,17 +249,57 @@ async function changeSubscriptionPlanService(subscriptionId, input = {}) {
       throw err;
     }
 
-    const cleanCode = normalizeEmptyToNull(promo_code);
-    const promotion = cleanCode && Promotion
-      ? await Promotion.findOne({
-          where: { code: cleanCode.toUpperCase(), status: 'active' },
-          transaction: tx,
-        })
-      : null;
+    const now = new Date();
+    const startedAt = start_date ? new Date(start_date) : now;
+    const effectiveDate = getMyanmarDateIso(startedAt);
 
+    const cleanCode = normalizeEmptyToNull(promo_code);
+    let promotion = null;
+    if (cleanCode && Promotion) {
+      promotion = await Promotion.findOne({
+        where: { code: cleanCode.toUpperCase() },
+        transaction: tx,
+        lock: tx.LOCK.UPDATE,
+      });
+      if (!promotion) {
+        const err = new Error('Selected promotion was not found.');
+        err.statusCode = 400;
+        throw err;
+      }
+      if (promotion.status !== 'active') {
+        const err = new Error('Selected promotion is not active.');
+        err.statusCode = 400;
+        throw err;
+      }
+      const startDate = promotion.start_date
+        ? String(promotion.start_date).slice(0, 10)
+        : null;
+      const endDate = promotion.end_date
+        ? String(promotion.end_date).slice(0, 10)
+        : null;
+      if ((startDate && effectiveDate < startDate) || (endDate && effectiveDate > endDate)) {
+        const err = new Error('Selected promotion is not effective today.');
+        err.statusCode = 400;
+        throw err;
+      }
+      if (
+        promotion.max_uses !== null &&
+        promotion.max_uses !== undefined &&
+        Number(promotion.used_count || 0) >= Number(promotion.max_uses)
+      ) {
+        const err = new Error('Selected promotion has reached its usage limit.');
+        err.statusCode = 409;
+        throw err;
+      }
+    }
+
+    const durationMonths = Math.max(
+      1,
+      parseInt(newPlan.duration_months ?? newPlan.months ?? 1, 10)
+    );
     const durationDays = Math.max(
       1,
-      parseInt(newPlan.duration_days ?? newPlan.days ?? 30, 10)
+      parseInt(newPlan.duration_days ?? newPlan.days ?? durationMonths * 30, 10)
     );
     const rawBase =
       base_amount !== undefined && base_amount !== null
@@ -221,7 +311,7 @@ async function changeSubscriptionPlanService(subscriptionId, input = {}) {
     let promotionId = null;
 
     if (promotion) {
-      promotionId = promotion.promotion_id ?? null;
+      promotionId = promotion.promotion_id ?? promotion.id ?? null;
       if (promotion.benefit_type === 'discount_percent' && promotion.discount_percent != null) {
         discountAmount = (rawBase * toNumber(promotion.discount_percent, 0)) / 100;
       } else if (promotion.discount_amount != null) {
@@ -234,8 +324,8 @@ async function changeSubscriptionPlanService(subscriptionId, input = {}) {
     }
 
     const netTotal = Math.max(0, roundMoney(rawBase - discountAmount));
-    const startedAt = start_date ? new Date(start_date) : new Date();
-    const expiresAt = addDays(startedAt, durationDays + bonusDays);
+    const totalDays = Math.max(1, durationDays + bonusDays);
+    const expiresAt = addDays(startedAt, totalDays - 1);
 
     const requestedPaid =
       paid_amount !== undefined && paid_amount !== null
@@ -262,7 +352,7 @@ async function changeSubscriptionPlanService(subscriptionId, input = {}) {
       { Member, Subscription, Payment },
       tx
     );
-    const receiptNo = generateCode('SWT', linkedCodeNumber);
+    const receiptNo = generateCode('REG', linkedCodeNumber);
 
     const newSub = await Subscription.create(
       {
@@ -272,16 +362,20 @@ async function changeSubscriptionPlanService(subscriptionId, input = {}) {
         promotion_id: promotionId,
         switched_from_subscription_id: currentSubPk,
         plan_name_snapshot: newPlan.name || 'Switched Plan',
+        duration_months_snapshot: durationMonths,
         promo_code_snapshot: promotion?.code || cleanCode,
         base_price_snapshot: rawBase,
+        registration_fee_snapshot: 0,
         discount_amount_snapshot: discountAmount,
-        final_price_snapshot: netTotal,
-        duration_days_snapshot: durationDays,
-        bonus_days_snapshot: bonusDays,
+        final_amount_snapshot: netTotal,
+        bonus_days: bonusDays,
         start_date: startedAt,
         end_date: expiresAt,
+        last_paid_date: getMyanmarDateIso(now),
+        last_receipt_no: receiptNo,
         status: 'active',
-        created_at: new Date(),
+        created_at: now,
+        updated_at: now,
       },
       { transaction: tx }
     );
@@ -292,6 +386,7 @@ async function changeSubscriptionPlanService(subscriptionId, input = {}) {
       {
         status: 'switched',
         switched_to_subscription_id: newSubPk,
+        updated_at: now,
       },
       { transaction: tx }
     );
@@ -299,7 +394,7 @@ async function changeSubscriptionPlanService(subscriptionId, input = {}) {
     const payment = await createPaymentRecord(
       {
         receipt_no: receiptNo,
-        receiptPrefix: 'SWT',
+        receiptPrefix: 'REG',
         payment_type: 'membership',
         member_id: currentSub.member_id,
         subscription_id: newSubPk,
@@ -310,7 +405,6 @@ async function changeSubscriptionPlanService(subscriptionId, input = {}) {
         paid_amount_snapshot: effectivePaid,
         amount: effectivePaid,
         remaining_amount: remainingAmount,
-        currency,
         payment_method,
         mobile_provider,
         reference_id,
@@ -320,7 +414,7 @@ async function changeSubscriptionPlanService(subscriptionId, input = {}) {
       tx
     );
 
-    if (promotion && promotionId) {
+    if (promotion && promotionId && paymentStatus !== 'failed') {
       await promotion.increment('used_count', { by: 1, transaction: tx });
     }
 
@@ -347,7 +441,6 @@ async function syncStripeBillingService(input = {}) {
       stripe_invoice_id,
       stripe_payment_intent_id,
       amount_paid,
-      currency = 'USD',
       subscription_status = 'active',
       extend_days,
       end_date,
@@ -355,17 +448,22 @@ async function syncStripeBillingService(input = {}) {
 
     let subscription = null;
     if (subscription_id) {
-      subscription = await Subscription.findByPk(subscription_id, { transaction: tx });
+      subscription = await Subscription.findByPk(subscription_id, {
+        transaction: tx,
+        lock: tx.LOCK.UPDATE,
+      });
     } else if (stripe_subscription_id) {
       subscription = await Subscription.findOne({
         where: { stripe_subscription_id },
         transaction: tx,
+        lock: tx.LOCK.UPDATE,
       });
     } else if (member_id) {
       subscription = await Subscription.findOne({
         where: { member_id },
         order: [['subscription_id', 'DESC']],
         transaction: tx,
+        lock: tx.LOCK.UPDATE,
       });
     }
 
@@ -375,9 +473,10 @@ async function syncStripeBillingService(input = {}) {
       throw err;
     }
 
+    const rawStatus = String(subscription_status || '').toLowerCase().trim();
     const subUpdates = {
-      status: ALLOWED_SUB_STATUSES.includes(String(subscription_status).toLowerCase())
-        ? String(subscription_status).toLowerCase()
+      status: ALLOWED_SUB_STATUSES.includes(rawStatus)
+        ? normalizeSubStatusInput(rawStatus)
         : subscription.status,
     };
 
@@ -407,7 +506,6 @@ async function syncStripeBillingService(input = {}) {
           paid_amount_snapshot: paidVal,
           amount: paidVal,
           remaining_amount: 0,
-          currency: String(currency || 'USD').toUpperCase(),
           payment_method: 'card',
           reference_id: stripe_invoice_id || stripe_payment_intent_id || null,
           stripe_invoice_id: normalizeEmptyToNull(stripe_invoice_id),
@@ -435,4 +533,5 @@ module.exports = {
   updateSubscriptionStatusService,
   changeSubscriptionPlanService,
   syncStripeBillingService,
+  expireElapsedSubscriptions,
 };

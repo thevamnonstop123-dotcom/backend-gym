@@ -4,14 +4,14 @@ module.exports = function initializeStaff(sequelize, DataTypes) {
   return sequelize.define(
     'Staff',
     {
-      staff_id: {
+      staffId: {
         type: DataTypes.INTEGER.UNSIGNED,
         field: 'staff_id',
         allowNull: false,
         autoIncrement: true,
         primaryKey: true
       },
-      user_id: {
+      userId: {
         type: DataTypes.INTEGER.UNSIGNED,
         field: 'user_id',
         allowNull: true,
@@ -23,7 +23,7 @@ module.exports = function initializeStaff(sequelize, DataTypes) {
         onDelete: 'RESTRICT',
         onUpdate: 'RESTRICT'
       },
-      full_name: {
+      fullName: {
         type: DataTypes.STRING(150),
         field: 'full_name',
         allowNull: false
@@ -33,7 +33,7 @@ module.exports = function initializeStaff(sequelize, DataTypes) {
         allowNull: true,
         unique: 'staff_phone_unique'
       },
-      contact_email: {
+      contactEmail: {
         type: DataTypes.STRING(254),
         field: 'contact_email',
         allowNull: true,
@@ -43,17 +43,17 @@ module.exports = function initializeStaff(sequelize, DataTypes) {
         type: DataTypes.STRING(100),
         allowNull: true
       },
-      hire_date: {
+      hireDate: {
         type: DataTypes.DATEONLY,
         field: 'hire_date',
         allowNull: true
       },
-      salary_type: {
+      salaryType: {
         type: DataTypes.ENUM('monthly', 'daily', 'hourly'),
         field: 'salary_type',
         allowNull: true
       },
-      base_salary: {
+      baseSalary: {
         type: DataTypes.DECIMAL(12, 2),
         field: 'base_salary',
         allowNull: true
@@ -70,13 +70,13 @@ module.exports = function initializeStaff(sequelize, DataTypes) {
           isIn: [['Active', 'Inactive']]
         }
       },
-      created_at: {
+      createdAt: {
         type: DataTypes.DATE(3),
         field: 'created_at',
         allowNull: false,
         defaultValue: sequelize.literal('CURRENT_TIMESTAMP(3)')
       },
-      updated_at: {
+      updatedAt: {
         type: DataTypes.DATE(3),
         field: 'updated_at',
         allowNull: false,
@@ -86,8 +86,8 @@ module.exports = function initializeStaff(sequelize, DataTypes) {
     {
       tableName: 'staff',
       timestamps: true,
-      createdAt: 'created_at',
-      updatedAt: 'updated_at'
+      createdAt: 'createdAt',
+      updatedAt: 'updatedAt'
     }
   );
 };

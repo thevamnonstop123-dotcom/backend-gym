@@ -4,14 +4,14 @@ module.exports = function initializeUser(sequelize, DataTypes) {
   return sequelize.define(
     'User',
     {
-      user_id: {
+      userId: {
         type: DataTypes.INTEGER.UNSIGNED,
         field: 'user_id',
         allowNull: false,
         autoIncrement: true,
         primaryKey: true
       },
-      role_id: {
+      roleId: {
         type: DataTypes.INTEGER.UNSIGNED,
         field: 'role_id',
         allowNull: false,
@@ -27,7 +27,7 @@ module.exports = function initializeUser(sequelize, DataTypes) {
         allowNull: false,
         unique: 'users_email_unique'
       },
-      password_hash: {
+      passwordHash: {
         type: DataTypes.STRING(255),
         field: 'password_hash',
         allowNull: false
@@ -40,19 +40,19 @@ module.exports = function initializeUser(sequelize, DataTypes) {
           isIn: [['Active', 'Inactive']]
         }
       },
-      auth_version: {
+      authVersion: {
         type: DataTypes.INTEGER.UNSIGNED,
         field: 'auth_version',
         allowNull: false,
         defaultValue: 0
       },
-      created_at: {
+      createdAt: {
         type: DataTypes.DATE(3),
         field: 'created_at',
         allowNull: false,
         defaultValue: sequelize.literal('CURRENT_TIMESTAMP(3)')
       },
-      updated_at: {
+      updatedAt: {
         type: DataTypes.DATE(3),
         field: 'updated_at',
         allowNull: false,
@@ -62,11 +62,11 @@ module.exports = function initializeUser(sequelize, DataTypes) {
     {
       tableName: 'users',
       timestamps: true,
-      createdAt: 'created_at',
-      updatedAt: 'updated_at',
+      createdAt: 'createdAt',
+      updatedAt: 'updatedAt',
       defaultScope: {
         attributes: {
-          exclude: ['password_hash']
+          exclude: ['passwordHash']
         }
       },
       scopes: {

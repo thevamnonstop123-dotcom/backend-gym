@@ -10,6 +10,7 @@ const roleRoutes = require('./routes/role.routes');
 const staffRoutes = require('./routes/staff.routes');
 const userRoutes = require('./routes/user.routes');
 const membershipPlanRoutes = require('./routes/membershipPlan.routes');
+const membershipSettingsRoutes = require('./routes/membershipSettings.routes');
 const dailyPassPlanRoutes = require('./routes/dailyPassPlan.routes');
 const promotionRoutes = require('./routes/promotion.routes');
 const historyAnalyticsRoutes = require('./routes/historyAnalytics.routes');
@@ -19,6 +20,7 @@ const memberLifecycleRoutes = require('./routes/memberLifecycle.routes');
 const subscriptionRoutes = require('./routes/subscription.routes');
 const dailyPassRoutes = require('./routes/dailyPass.routes');
 const receiptRoutes = require('./routes/receipt.routes');
+const stripeRoutes = require('./routes/stripe.routes');
 const notFound = require('./middleware/error/not-found');
 const errorHandler = require('./middleware/error/error-handler');
 
@@ -44,6 +46,7 @@ function createApp({
   app.use('/api/users', userRoutes);
   app.use('/api/plans', membershipPlanRoutes);
   app.use('/api/membership-plans', membershipPlanRoutes);
+  app.use('/api/membership-settings', membershipSettingsRoutes);
   app.use('/api/daily-pass-plans', dailyPassPlanRoutes);
   app.use('/api/history-analytics', historyAnalyticsRoutes);
   app.use('/api/promotions', promotionRoutes);
@@ -53,6 +56,7 @@ function createApp({
   app.use('/api/subscriptions', subscriptionRoutes);
   app.use('/api/daily-passes', dailyPassRoutes);
   app.use('/api/receipts', receiptRoutes);
+  app.use('/api/stripe', stripeRoutes);
   app.use('/api', notFound);
   app.use(errorHandler);
 

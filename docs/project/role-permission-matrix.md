@@ -71,3 +71,5 @@ router.post(
 The example protects the implemented Admin-only account-creation route. It enforces role-level access only.
 
 **Implemented Staff Management scope:** Admin-only staff creation, listing, details, employment-information updates, ordinary linked-account role changes, account assignment, and ordinary staff deactivation/reactivation are implemented. The matrix has not yet been encoded for unimplemented modules, and the Limited record-level restrictions above have not yet been implemented. No permission table is currently used; the assignment describes a `roles` table as required and a `permissions` table as optional.
+
+**Implemented Membership Settings scope:** Admins may read and update the global membership registration fee. Receptionists may read it for member registration but cannot change it. The API enforces these role checks server-side.

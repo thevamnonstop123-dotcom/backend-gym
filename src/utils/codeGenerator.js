@@ -25,8 +25,25 @@ async function generateMemberCode(Member, tx) {
   return formatCode('MEM', seq);
 }
 
+function extractSeqFromCode(codeVal) {
+  if (!codeVal) return 0;
+  const match = String(codeVal).trim().match(/(\d+)$/);
+  if (!match) return 0;
+  const num = parseInt(match[1], 10);
+  return Number.isFinite(num) && num > 0 ? num : 0;
+}
+
 async function generateSubscriptionCode(Subscription, tx) {
-  const seq = await nextSequenceNumber(Subscription, 'subscription_id', tx);
+  const [maxPk, latestRow] = await Promise.all([
+    Subscription.max('subscription_id', { transaction: tx }),
+    Subscription.findOne({
+      attributes: ['subscription_code'],
+      order: [['subscription_id', 'DESC']],
+      transaction: tx,
+    }),
+  ]);
+  const codeSeq = extractSeqFromCode(latestRow?.subscription_code);
+  const seq = Math.max(Number(maxPk) || 0, codeSeq) + 1;
   return formatCode('SUB', seq);
 }
 

@@ -333,7 +333,8 @@ async function assertFoundationSchema() {
     guests: [
       ['guest_id', 'bigint unsigned', 'NO'], ['full_name', 'varchar(120)', 'NO'], ['phone', 'varchar(40)', 'YES'],
       ['guest_type', "enum('daily_pass','class','both')", 'NO'], ['visit_count', 'int unsigned', 'NO'],
-      ['last_visited_at', 'datetime', 'YES'], ['created_at', 'timestamp', 'YES'], ['updated_at', 'timestamp', 'YES']
+      ['last_visited_at', 'datetime', 'YES'], ['created_at', 'timestamp', 'YES'], ['updated_at', 'timestamp', 'YES'],
+      ['status', "enum('active','inactive','blocked')", 'NO'], ['active_until', 'date', 'YES']
     ],
     members: [
       ['member_id', 'bigint unsigned', 'NO'], ['member_code', 'varchar(30)', 'NO'], ['full_name', 'varchar(120)', 'NO'],
@@ -412,7 +413,16 @@ async function assertRemainingSchema() {
     gym_member_attendances: ['attendance_id', 'member_id', 'checked_in_by', 'checked_out_by', 'check_in_at', 'check_out_at'],
     notification_recipients: ['notification_recipient_id', 'notification_id', 'recipient_user_id', 'status', 'read_at'],
     notifications: ['notification_id', 'category', 'source_module', 'target_role', 'created_by_user_id', 'member_id', 'subscription_id', 'report_id', 'related_class_id', 'type', 'title', 'message', 'status', 'created_at'],
-    payments: ['payment_id', 'receipt_no', 'payment_type', 'member_id', 'guest_id', 'subscription_id', 'daily_pass_id', 'payment_method', 'amount', 'currency', 'reference_id', 'receipt_printed', 'print_count', 'paid_at', 'status', 'created_at', 'item_name_snapshot', 'base_amount_snapshot', 'promo_code_snapshot', 'discount_amount_snapshot', 'paid_amount_snapshot'],
+    payments: [
+      'payment_id', 'receipt_no', 'payment_type', 'member_id', 'guest_id',
+      'subscription_id', 'daily_pass_id', 'item_name_snapshot',
+      'base_amount_snapshot', 'promo_code_snapshot', 'discount_amount_snapshot',
+      'paid_amount_snapshot', 'payment_method', 'amount', 'currency',
+      'reference_id', 'stripe_invoice_id', 'stripe_payment_intent_id',
+      'receipt_printed', 'print_count', 'paid_at', 'status', 'created_at',
+      'remaining_amount', 'payment_proof_url', 'settled_from_payment_id',
+      'settled_from_receipt_no', 'mobile_provider', 'pending_registration_data'
+    ],
     staff_reports: ['report_id', 'submitted_by_user_id', 'report_type', 'related_class_id', 'title', 'content', 'status', 'reviewed_by_user_id', 'reviewed_at', 'created_at', 'updated_at'],
     staff_work_attendance: ['staff_work_attendance_id', 'staff_id', 'date', 'scheduled_in', 'scheduled_out', 'actual_in', 'actual_out', 'status', 'notes', 'recorded_by'],
     subscriptions: ['subscription_id', 'member_id', 'plan_id', 'promotion_id', 'billing_provider', 'stripe_subscription_id', 'bonus_days', 'start_date', 'end_date', 'trial_ends_at', 'canceled_at', 'status', 'created_at', 'updated_at', 'plan_name_snapshot', 'duration_months_snapshot', 'base_price_snapshot', 'registration_fee_snapshot', 'promo_code_snapshot', 'discount_amount_snapshot', 'final_amount_snapshot']

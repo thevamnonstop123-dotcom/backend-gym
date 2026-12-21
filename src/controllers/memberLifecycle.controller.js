@@ -4,6 +4,7 @@ const {
   registerMemberService,
   renewMemberSubscriptionService,
   switchMemberPlanService,
+  previewSwitchMemberPlanService,
   settleMemberBalanceService,
 } = require('../services/memberLifecycle.service');
 
@@ -24,10 +25,14 @@ exports.registerMember = async (req, res) => {
 
 exports.renewMemberSubscription = async (req, res) => {
   try {
-    const result = await renewMemberSubscriptionService(req.params.memberId, req.body);
+    const result = await renewMemberSubscriptionService(
+      req.params.memberId,
+      req.body
+    );
     return res.status(200).json({
       message: 'Member subscription renewed successfully.',
       ...result,
+      credit_balance: result?.member?.credit_balance ?? result?.credit?.remaining_credit ?? 0,
     });
   } catch (err) {
     return res.status(err.statusCode || 500).json({
@@ -37,12 +42,38 @@ exports.renewMemberSubscription = async (req, res) => {
   }
 };
 
+exports.previewSwitchMemberPlan = async (req, res) => {
+  try {
+    const input = {
+      ...req.query,
+      ...req.body,
+    };
+    const result = await previewSwitchMemberPlanService(
+      req.params.memberId,
+      input
+    );
+    return res.status(200).json({
+      message: 'Plan switch credit preview calculated.',
+      ...result,
+    });
+  } catch (err) {
+    return res.status(err.statusCode || 500).json({
+      message: err.message || 'Failed to preview plan switch.',
+      error: err.message,
+    });
+  }
+};
+
 exports.switchMemberPlan = async (req, res) => {
   try {
-    const result = await switchMemberPlanService(req.params.memberId, req.body);
+    const result = await switchMemberPlanService(
+      req.params.memberId,
+      req.body
+    );
     return res.status(200).json({
       message: 'Member plan switched successfully.',
       ...result,
+      credit_balance: result?.member?.credit_balance ?? result?.credit?.remaining_credit ?? 0,
     });
   } catch (err) {
     return res.status(err.statusCode || 500).json({
@@ -54,10 +85,14 @@ exports.switchMemberPlan = async (req, res) => {
 
 exports.settleMemberBalance = async (req, res) => {
   try {
-    const result = await settleMemberBalanceService(req.params.memberId, req.body);
+    const result = await settleMemberBalanceService(
+      req.params.memberId,
+      req.body
+    );
     return res.status(200).json({
       message: 'Member partial balance settled successfully.',
       ...result,
+      credit_balance: result?.member?.credit_balance ?? 0,
     });
   } catch (err) {
     return res.status(err.statusCode || 500).json({

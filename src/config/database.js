@@ -10,6 +10,7 @@ const sequelize = new Sequelize(database.database, database.username, database.p
   host: database.host,
   port: database.port,
   dialect: database.dialect,
+  timezone: '+06:30',
   logging: database.logging,
   dialectOptions: database.dialectOptions
 });
