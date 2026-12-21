@@ -32,12 +32,18 @@ A developer submission was expected December 17, 2026 according to the prior tea
 
 Counts are historical evidence for the tested integration result, not a fresh run after this documentation change. Total: 283 tests. No new dependencies or schema changes were introduced by PR #8.
 
+## Baka v2 integration in progress
+
+The Baka v2 merge is not ready for database execution or release. Eighteen incoming duplicate create-table migrations were removed; other incoming migrations, including destructive changes, still require reconciliation with the 23-migration foundation. No migration has been run. Incoming routes have authentication and operation-level authorization added, but model aliases, billing precision, lifecycle behavior and frontend compatibility remain under review. The team lead approved the global registration fee design and its submitted access rules. The incoming controllers use generic error messages; frontend handling needs verification.
+
+Daily-pass checkout now locks the selected plan and promotion and rejects an expired, exhausted, unknown or inapplicable promotion using the approved Asia/Yangon business-date convention. The focused mocked-service test verifies expired promotion rejection, not MySQL locking or concurrent usage. The registration fee defaults to 30,000.00; Admin may read and update it and Receptionist may read it. The membership-settings migration refuses automatic rollback to avoid deleting settings.
+
 ## Deferred findings — do not fix before final integration unless explicitly approved
 
 | ID | Status / next action |
 |---|---|
-| EQ-003 | Mixed currencies can be summed in new reports. Confirm supported currency policy with Payment and Reports owners after Payment completion. |
-| EQ-006 | Paid records with null `paid_at` are handled differently across reports. Confirm payment-date policy after Payment completion. |
+| EQ-003 | Mixed currencies can be summed in new reports. MMK is approved for new business transactions; complete historical currency reconciliation and verify reports. |
+| EQ-006 | Paid records with null `paid_at` are handled differently across reports. Do not fabricate missing historical paid timestamps; verify exception reporting. |
 | EQ-004 / EQ-005 | Silent rounding mitigated; numeric wire contract cannot represent all DB values. Existing sanitized errors for oversized values were used for the integration; frontend acceptance is not established; coordinate any expanded representation. |
 | DOC/ownership | `src/routes/router.jsx` contains an apparently misplaced frontend import; retain until Linlin confirms ownership. |
 | E2E | Test actual frontend/backend workflows and all four roles after remaining submissions. |

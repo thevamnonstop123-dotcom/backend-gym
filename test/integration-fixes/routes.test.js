@@ -38,7 +38,7 @@ test('all incoming routes enforce role access and retain normal envelopes', asyn
   stub(models.ExpenseCategory, 'findByPk', async () => category); stub(models.ExpenseCategory, 'create', async () => category); stub(models.ExpenseCategory, 'findAll', async () => []);
   stub(models.Expense, 'findAndCountAll', async () => ({ count: 1, rows: [expense] }));
   stub(models.Expense, 'findByPk', async () => expense); stub(models.Expense, 'create', async () => expense); stub(models.Expense, 'findAll', async () => []); stub(models.Expense, 'findOne', async () => ({ total: '1.00' })); stub(models.Expense, 'count', async () => 0);
-  stub(models.Payment, 'findOne', async () => ({ total: '0.00' })); stub(models.Payment, 'findAll', async () => []); stub(models.Payment, 'findAndCountAll', async () => ({ count: 0, rows: [] }));
+  stub(models.Payment, 'count', async () => 0); stub(models.Payment, 'findOne', async () => ({ total: '0.00' })); stub(models.Payment, 'findAll', async () => []); stub(models.Payment, 'findAndCountAll', async () => ({ count: 0, rows: [] }));
   const server = await new Promise((resolve, reject) => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); s.once('error', reject); });
   t.after(() => new Promise((resolve) => server.close(resolve)));
   const token = createAccessToken({ userId: 41, authVersion: 0, tokenFamily }, getAuthConfig());

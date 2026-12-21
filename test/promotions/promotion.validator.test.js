@@ -24,5 +24,7 @@ test('promotion announcement is an explicit one-way action', async () => {
     { body }, {}, (error) => error ? reject(error) : resolve()
   ));
   await invoke({ announced: true });
+  await invoke({});
+  await invoke(undefined);
   await assert.rejects(() => invoke({ announced: false }), { code: 'VALIDATION_ERROR' });
 });

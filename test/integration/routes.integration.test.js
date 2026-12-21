@@ -106,6 +106,7 @@ test('router-level protection preserves public auth routes and role policies', a
     consoleError: console.error,
     membershipPlanFindAll: models.MembershipPlan.findAll,
     membershipPlanCreate: models.MembershipPlan.create,
+    membershipSettingsFindOrCreate: models.MembershipSettings.findOrCreate,
     dailyPassFindAll: models.DailyPass.findAll,
     promotionFindAll: models.Promotion.findAll,
     promotionFindOne: models.Promotion.findOne,
@@ -113,6 +114,7 @@ test('router-level protection preserves public auth routes and role policies', a
     paymentFindAll: models.Payment.findAll
   };
   let currentRole = ROLES.ADMIN;
+  let registrationFee = null;
 
   models.sequelize.transaction = async (callback) => {
     const transaction = { LOCK: { UPDATE: 'UPDATE' }, async commit() {}, async rollback() {} };
@@ -158,6 +160,21 @@ test('router-level protection preserves public auth routes and role policies', a
     price: '100.10', registration_fee: '0.00', currency: 'MMK', status: 'active'
   }];
   models.MembershipPlan.create = async (values) => ({ plan_id: '2', ...values });
+  models.MembershipSettings.findOrCreate = async ({ where, defaults }) => {
+    let created = false;
+    if (registrationFee === null) {
+      registrationFee = defaults.registration_fee;
+      created = true;
+    }
+    return [{
+      id: where.id,
+      registration_fee: registrationFee,
+      async update(values) {
+        registrationFee = values.registration_fee;
+        this.registration_fee = registrationFee;
+      }
+    }, created];
+  };
   models.DailyPass.findAll = async () => [{
     daily_pass_id: '9007199254740994', tier: 'standard', price: '10.10', currency: 'MMK', status: 'active'
   }];
@@ -203,6 +220,7 @@ test('router-level protection preserves public auth routes and role policies', a
     assert.equal((await request(server, 'POST', '/api/auth/logout-all')).status, 401);
     assert.equal((await request(server, 'GET', '/api/roles')).status, 401);
     assert.equal((await request(server, 'GET', '/api/users/unlinked')).status, 401);
+    assert.equal((await request(server, 'GET', '/api/membership-settings')).status, 401);
 
     for (const role of Object.values(ROLES)) {
       currentRole = role;
@@ -228,8 +246,42 @@ test('router-level protection preserves public auth routes and role policies', a
       })).status,
       403
     );
+    assert.equal(
+      (await request(server, 'GET', '/api/membership-settings', { token: accessToken })).status,
+      200
+    );
+    assert.equal(
+      (await request(server, 'PUT', '/api/membership-settings', {
+        token: accessToken,
+        body: { registration_fee: '25000.00' }
+      })).status,
+      403
+    );
 
     currentRole = ROLES.ADMIN;
+    const membershipSettings = await request(
+      server,
+      'GET',
+      '/api/membership-settings',
+      { token: accessToken }
+    );
+    assert.equal(membershipSettings.status, 200);
+    assert.equal(membershipSettings.body.registration_fee, 30000);
+    const updatedMembershipSettings = await request(
+      server,
+      'PATCH',
+      '/api/membership-settings',
+      { token: accessToken, body: { registration_fee: '25000.00' } }
+    );
+    assert.equal(updatedMembershipSettings.status, 200);
+    assert.equal(updatedMembershipSettings.body.registration_fee, 25000);
+    assert.equal(
+      (await request(server, 'PATCH', '/api/membership-settings', {
+        token: accessToken,
+        body: { registration_fee: '-1.00' }
+      })).status,
+      400
+    );
     const roles = await request(server, 'GET', '/api/roles', { token: accessToken });
     assert.equal(roles.status, 200);
     assert.deepEqual(roles.body.data.roles, [
@@ -319,6 +371,7 @@ test('router-level protection preserves public auth routes and role policies', a
     models.AuthSession.update = original.sessionUpdate;
     models.MembershipPlan.findAll = original.membershipPlanFindAll;
     models.MembershipPlan.create = original.membershipPlanCreate;
+    models.MembershipSettings.findOrCreate = original.membershipSettingsFindOrCreate;
     models.DailyPass.findAll = original.dailyPassFindAll;
     models.Promotion.findAll = original.promotionFindAll;
     models.Promotion.findOne = original.promotionFindOne;
