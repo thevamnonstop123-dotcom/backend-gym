@@ -11,6 +11,17 @@ const PERMISSIONS = require('../constants/rbac/permissions');
 
 const router = express.Router();
 
+// Log every incoming class schedule request
+router.use((req, res, next) => {
+  console.log(
+    'CLASS SCHEDULE REQUEST:',
+    req.method,
+    req.originalUrl
+  );
+  next();
+});
+
+// Authentication
 router.use(authenticate);
 
 // Class Schedule permissions
@@ -35,6 +46,13 @@ router.get(
   '/',
   canViewSchedule,
   controller.list
+);
+
+// View active trainers
+router.get(
+  '/trainers',
+  canViewSchedule,
+  controller.trainers
 );
 
 // View schedule detail

@@ -1,3 +1,4 @@
+
 'use strict';
 
 const ROLES = require('../../constants/rbac/roles');
@@ -26,9 +27,15 @@ class AuthorizationForbiddenError extends Error {
 function authorize(...allowedRoles) {
   if (
     allowedRoles.length === 0 ||
-    allowedRoles.some((role) => typeof role !== 'string' || !SYSTEM_ROLE_NAMES.has(role))
+    allowedRoles.some(
+      (role) =>
+        typeof role !== 'string' ||
+        !SYSTEM_ROLE_NAMES.has(role)
+    )
   ) {
-    throw new TypeError('authorize requires one or more valid system roles.');
+    throw new TypeError(
+      'authorize requires one or more valid system roles.'
+    );
   }
 
   const permittedRoles = new Set(allowedRoles);
@@ -41,7 +48,10 @@ function authorize(...allowedRoles) {
       return;
     }
 
-    if (!SYSTEM_ROLE_NAMES.has(currentRole) || !permittedRoles.has(currentRole)) {
+    if (
+      !SYSTEM_ROLE_NAMES.has(currentRole) ||
+      !permittedRoles.has(currentRole)
+    ) {
       next(new AuthorizationForbiddenError());
       return;
     }
@@ -51,5 +61,7 @@ function authorize(...allowedRoles) {
 }
 
 module.exports = authorize;
-module.exports.AuthorizationForbiddenError = AuthorizationForbiddenError;
-module.exports.AuthorizationRequiredError = AuthorizationRequiredError;
+module.exports.AuthorizationForbiddenError =
+  AuthorizationForbiddenError;
+module.exports.AuthorizationRequiredError =
+  AuthorizationRequiredError;

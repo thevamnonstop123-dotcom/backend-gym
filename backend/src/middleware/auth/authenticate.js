@@ -1,3 +1,4 @@
+
 'use strict';
 
 const { Op } = require('sequelize');
@@ -43,13 +44,19 @@ function createAuthenticate(dependencies = {}) {
 
   return async function authenticate(req, _res, next) {
     try {
-      const accessToken = getBearerToken(req.get ? req.get('authorization') : req.headers?.authorization);
+      const accessToken = getBearerToken(
+        req.get
+          ? req.get('authorization')
+          : req.headers?.authorization
+      );
+
       if (!accessToken) {
         throw new AuthenticationRequiredError();
       }
 
       const authConfig = getConfig();
       let claims;
+
       try {
         claims = verifyToken(accessToken, authConfig);
       } catch (_error) {
@@ -57,6 +64,7 @@ function createAuthenticate(dependencies = {}) {
       }
 
       const { User, Role, Staff, AuthSession } = authenticationModels;
+
       const user = await User.findByPk(claims.userId, {
         attributes: ['userId', 'email', 'status', 'authVersion'],
         include: [
@@ -76,7 +84,10 @@ function createAuthenticate(dependencies = {}) {
       });
 
       if (
-        !user || !user.role || !SYSTEM_ROLE_NAMES.has(user.role.name) || user.status !== 'Active' ||
+        !user ||
+        !user.role ||
+        !SYSTEM_ROLE_NAMES.has(user.role.name) ||
+        user.status !== 'Active' ||
         (user.staff && user.staff.status !== 'Active') ||
         user.authVersion !== claims.authVersion
       ) {
@@ -84,19 +95,30 @@ function createAuthenticate(dependencies = {}) {
       }
 
       const session = await AuthSession.findOne({
-        attributes: ['sessionId', 'userId', 'tokenFamily', 'expiresAt', 'revokedAt'],
+        attributes: [
+          'sessionId',
+          'userId',
+          'tokenFamily',
+          'expiresAt',
+          'revokedAt'
+        ],
         where: {
           userId: user.userId,
           tokenFamily: claims.tokenFamily,
           revokedAt: null,
-          expiresAt: { [Op.gt]: new Date() }
+          expiresAt: {
+            [Op.gt]: new Date()
+          }
         }
       });
 
       if (
-        !session || session.userId !== user.userId ||
-        session.tokenFamily !== claims.tokenFamily || session.revokedAt !== null ||
-        !(session.expiresAt instanceof Date) || session.expiresAt <= new Date()
+        !session ||
+        session.userId !== user.userId ||
+        session.tokenFamily !== claims.tokenFamily ||
+        session.revokedAt !== null ||
+        !(session.expiresAt instanceof Date) ||
+        session.expiresAt <= new Date()
       ) {
         throw new AuthenticationRequiredError();
       }
@@ -109,6 +131,7 @@ function createAuthenticate(dependencies = {}) {
           name: user.role.name
         }
       };
+
       next();
     } catch (error) {
       next(
@@ -123,7 +146,9 @@ function createAuthenticate(dependencies = {}) {
 const authenticate = createAuthenticate();
 
 module.exports = authenticate;
-module.exports.AuthenticationRequiredError = AuthenticationRequiredError;
-module.exports.AuthenticationUnavailableError = AuthenticationUnavailableError;
+module.exports.AuthenticationRequiredError =
+  AuthenticationRequiredError;
+module.exports.AuthenticationUnavailableError =
+  AuthenticationUnavailableError;
 module.exports.createAuthenticate = createAuthenticate;
 module.exports.getBearerToken = getBearerToken;

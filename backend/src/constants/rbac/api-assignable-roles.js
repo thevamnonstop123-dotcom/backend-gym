@@ -5,6 +5,7 @@ const ROLES = require('./roles');
 const API_ASSIGNABLE_ROLES = Object.freeze([
   ROLES.RECEPTIONIST,
   ROLES.TRAINER,
+  ROLES.LEAD_TRAINER,
   ROLES.ACCOUNTANT
 ]);
 

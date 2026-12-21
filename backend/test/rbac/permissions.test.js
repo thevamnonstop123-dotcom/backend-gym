@@ -1,18 +1,58 @@
+
 'use strict';
 
 const assert = require('node:assert/strict');
 const test = require('node:test');
+
 const ROLES = require('../../src/constants/rbac/roles');
 const PERMISSIONS = require('../../src/constants/rbac/permissions');
 
-const ALL_ROLES = [ROLES.ADMIN, ROLES.RECEPTIONIST, ROLES.TRAINER, ROLES.ACCOUNTANT];
-const ADMIN_ONLY = [ROLES.ADMIN];
-const ADMIN_RECEPTIONIST = [ROLES.ADMIN, ROLES.RECEPTIONIST];
-const ADMIN_RECEPTIONIST_ACCOUNTANT = [ROLES.ADMIN, ROLES.RECEPTIONIST, ROLES.ACCOUNTANT];
-const ADMIN_RECEPTIONIST_TRAINER = [ROLES.ADMIN, ROLES.RECEPTIONIST, ROLES.TRAINER];
-const ADMIN_ACCOUNTANT = [ROLES.ADMIN, ROLES.ACCOUNTANT];
+const ALL_ROLES = [
+  ROLES.ADMIN,
+  ROLES.RECEPTIONIST,
+  ROLES.TRAINER,
+  ROLES.ACCOUNTANT
+];
 
-test('operation-level policies match the official Role-Permission Matrix', () => {
+const ADMIN_ONLY = [ROLES.ADMIN];
+
+const RECEPTIONIST_ONLY = [ROLES.RECEPTIONIST];
+
+const ADMIN_RECEPTIONIST = [
+  ROLES.ADMIN,
+  ROLES.RECEPTIONIST
+];
+
+const ADMIN_RECEPTIONIST_ACCOUNTANT = [
+  ROLES.ADMIN,
+  ROLES.RECEPTIONIST,
+  ROLES.ACCOUNTANT
+];
+
+const ADMIN_RECEPTIONIST_TRAINER = [
+  ROLES.ADMIN,
+  ROLES.RECEPTIONIST,
+  ROLES.TRAINER
+];
+
+const ADMIN_ACCOUNTANT = [
+  ROLES.ADMIN,
+  ROLES.ACCOUNTANT
+];
+
+const CLASS_SCHEDULE_READ = [
+  ROLES.ADMIN,
+  ROLES.RECEPTIONIST,
+  ROLES.LEAD_TRAINER,
+  ROLES.TRAINER
+];
+
+const ADMIN_LEAD_TRAINER = [
+  ROLES.ADMIN,
+  ROLES.LEAD_TRAINER
+];
+
+test('permission policies match the project Role-Permission Matrix', () => {
   const expectedPolicies = {
     DASHBOARD_VIEW: ALL_ROLES,
 
@@ -41,6 +81,12 @@ test('operation-level policies match the official Role-Permission Matrix', () =>
     ATTENDANCE_UPDATE: ADMIN_RECEPTIONIST,
     ATTENDANCE_DELETE: ADMIN_ONLY,
 
+    // Gym Attendance - Receptionist only
+    GYM_ATTENDANCE_READ: RECEPTIONIST_ONLY,
+    GYM_ATTENDANCE_MANAGE: RECEPTIONIST_ONLY,
+
+    STAFF_ATTENDANCE_READ: RECEPTIONIST_ONLY,
+
     STAFF_MANAGEMENT: ADMIN_ONLY,
 
     TRAINER_READ: ADMIN_RECEPTIONIST_TRAINER,
@@ -48,10 +94,10 @@ test('operation-level policies match the official Role-Permission Matrix', () =>
     TRAINER_UPDATE: ADMIN_ONLY,
     TRAINER_DELETE: ADMIN_ONLY,
 
-    CLASS_SCHEDULE_READ: ADMIN_RECEPTIONIST_TRAINER,
-    CLASS_SCHEDULE_CREATE: ADMIN_ONLY,
-    CLASS_SCHEDULE_UPDATE: ADMIN_ONLY,
-    CLASS_SCHEDULE_DELETE: ADMIN_ONLY,
+    CLASS_SCHEDULE_READ: CLASS_SCHEDULE_READ,
+    CLASS_SCHEDULE_CREATE: ADMIN_LEAD_TRAINER,
+    CLASS_SCHEDULE_UPDATE: ADMIN_LEAD_TRAINER,
+    CLASS_SCHEDULE_DELETE: ADMIN_LEAD_TRAINER,
 
     BOOKING_READ: ADMIN_RECEPTIONIST_TRAINER,
     BOOKING_CREATE: ADMIN_RECEPTIONIST,
@@ -79,6 +125,10 @@ test('operation-level policies match the official Role-Permission Matrix', () =>
   };
 
   assert.deepEqual(PERMISSIONS, expectedPolicies);
+
   assert.ok(Object.isFrozen(PERMISSIONS));
-  assert.ok(Object.values(PERMISSIONS).every(Object.isFrozen));
+
+  assert.ok(
+    Object.values(PERMISSIONS).every(Object.isFrozen)
+  );
 });

@@ -1,7 +1,9 @@
+
 'use strict';
 
 const express = require('express');
 const PERMISSIONS = require('../constants/rbac/permissions');
+
 const {
   changeStaffRole,
   assignStaffAccount,
@@ -14,7 +16,6 @@ const {
   uploadStaffImage,
   updateStaff
 } = require('../controllers/staff.controller');
-
 
 const authenticate = require('../middleware/auth/authenticate');
 const authorize = require('../middleware/auth/authorize');
@@ -34,9 +35,26 @@ const { uploadStaffImage: parseStaffImage } = require('../middleware/staff-image
 const router = express.Router();
 
 router.use(authenticate);
+
+// Admin and Receptionist can view staff.
+router.get(
+  '/',
+  authorize(...PERMISSIONS.STAFF_READ),
+  validateListStaff,
+  listStaff
+);
+
+// Admin and Receptionist can create staff records.
+router.post(
+  '/',
+  authorize(...PERMISSIONS.STAFF_CREATE),
+  validateCreateStaff,
+  createStaff
+);
+
+// Remaining staff management operations are Admin-only.
 router.use(authorize(...PERMISSIONS.STAFF_MANAGEMENT));
-router.get('/', validateListStaff, listStaff);
-router.post('/', validateCreateStaff, createStaff);
+
 router.get('/:staffId', validateStaffId, getStaffById);
 router.patch('/:staffId/role', validateStaffId, validateChangeStaffRole, changeStaffRole);
 router.post('/:staffId/account', validateStaffId, validateAssignStaffAccount, assignStaffAccount);

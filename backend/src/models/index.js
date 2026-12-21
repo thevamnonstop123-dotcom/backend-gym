@@ -377,10 +377,10 @@ safeBelongsTo(ClassAttendance, Member, {
   as: 'member'
 });
 
-safeHasOne(ClassBooking, ClassAttendance, {
+safeHasMany(ClassBooking, ClassAttendance, {
   foreignKey: 'bookingId',
   sourceKey: 'bookingId',
-  as: 'attendance'
+  as: 'attendances'
 });
 
 safeBelongsTo(ClassAttendance, ClassBooking, {

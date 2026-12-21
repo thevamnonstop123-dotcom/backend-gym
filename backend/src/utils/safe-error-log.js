@@ -1,3 +1,4 @@
+
 'use strict';
 
 const SAFE_ERROR_STATUSES = Object.freeze({
@@ -11,6 +12,24 @@ const SAFE_ERROR_STATUSES = Object.freeze({
   ADMIN_ROLE_CHANGE_FORBIDDEN: 403,
   AUTHENTICATION_REQUIRED: 401,
   AUTHENTICATION_UNAVAILABLE: 500,
+
+  BOOKING_NOT_FOUND: 404,
+  BOOKING_ALREADY_EXISTS: 409,
+  BOOKING_ALREADY_CANCELLED: 409,
+  CLASS_BOOKING_CLOSED: 409,
+  CLASS_FULL: 409,
+  MEMBER_NOT_FOUND: 404,
+
+  ATTENDANCE_ALREADY_RECORDED: 409,
+  ATTENDANCE_NOT_FOUND: 404,
+  ATTENDANCE_STATUS_TRANSITION_INVALID: 409,
+  ALREADY_CHECKED_IN: 409,
+  NOT_CHECKED_IN: 409,
+  SUBSCRIPTION_INVALID: 403,
+
+  CLASS_NOT_FOUND: 404,
+  CLASS_NOT_AVAILABLE: 409,
+
   CSRF_REJECTED: 403,
   EMAIL_ALREADY_EXISTS: 409,
   FORBIDDEN: 403,
@@ -45,7 +64,9 @@ function markSafeApplicationError(error) {
   if (!(error instanceof Error)) {
     throw new TypeError('Safe application errors must be Error instances.');
   }
+
   safeApplicationErrors.add(error);
+
   return error;
 }
 
@@ -71,10 +92,13 @@ function getSafeApplicationError(error) {
   }
 
   const expectedStatus = SAFE_ERROR_STATUSES[error.code];
+
   if (
     !safeApplicationErrors.has(error) ||
-    !Number.isInteger(expectedStatus) || expectedStatus !== error.status ||
-    typeof error.message !== 'string' || error.message.length === 0
+    !Number.isInteger(expectedStatus) ||
+    expectedStatus !== error.status ||
+    typeof error.message !== 'string' ||
+    error.message.length === 0
   ) {
     return null;
   }
@@ -88,11 +112,25 @@ function getSafeApplicationError(error) {
 
 function logRequestError(error) {
   const safeError = getSafeApplicationError(error);
+
   const diagnostic = safeError
-    ? { event: 'application_error', status: safeError.status, code: safeError.code }
-    : { event: 'unexpected_error', status: 500, code: 'INTERNAL_SERVER_ERROR' };
+    ? {
+        event: 'application_error',
+        status: safeError.status,
+        code: safeError.code
+      }
+    : {
+        event: 'unexpected_error',
+        status: 500,
+        code: 'INTERNAL_SERVER_ERROR'
+      };
 
   console.error('OTM Gym request error', diagnostic);
+
+  // Development only: show original error for debugging.
+  if (process.env.NODE_ENV !== 'production') {
+    console.error('DEBUG ERROR:', error);
+  }
 }
 
 module.exports = {

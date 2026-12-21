@@ -1,3 +1,4 @@
+
 'use strict';
 
 module.exports = function initializeGymClass(sequelize, DataTypes) {
@@ -62,7 +63,9 @@ module.exports = function initializeGymClass(sequelize, DataTypes) {
     },
     {
       tableName: 'gym_classes',
-      timestamps: false
+      timestamps: true,
+      createdAt: 'createdAt',
+      updatedAt: 'updatedAt'
     }
   );
 };

@@ -1,3 +1,4 @@
+
 'use strict';
 
 const assert = require('node:assert/strict');
@@ -201,8 +202,9 @@ test('router-level protection preserves public auth routes and role policies', a
     assert.deepEqual(roles.body.data.roles, [
       { roleId: 1, name: ROLES.ACCOUNTANT },
       { roleId: 2, name: ROLES.ADMIN },
-      { roleId: 3, name: ROLES.RECEPTIONIST },
-      { roleId: 4, name: ROLES.TRAINER }
+      { roleId: 3, name: ROLES.LEAD_TRAINER },
+      { roleId: 4, name: ROLES.RECEPTIONIST },
+      { roleId: 5, name: ROLES.TRAINER }
     ]);
 
     const unlinked = await request(server, 'GET', '/api/users/unlinked?page=1&limit=10', {

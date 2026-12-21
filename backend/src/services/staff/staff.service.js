@@ -1,3 +1,4 @@
+
 'use strict';
 
 const { Op } = require('sequelize');
@@ -161,7 +162,7 @@ class StaffRoleChangeUnavailableError extends Error {
 
 class StaffStatusChangeUnavailableError extends Error {
   constructor() {
-    super('Unable to change the staff status. Please try again later.');
+    super('Unable to change the staff account status. Please try again later.');
     this.status = 500;
     this.code = 'STAFF_STATUS_CHANGE_UNAVAILABLE';
     markSafeApplicationError(this);
@@ -213,12 +214,15 @@ function staffContactConflict(error) {
   }
 
   const fields = getUniqueConstraintFields(error);
+
   if (fields.some((field) => field === 'phone' || field.includes('staff_phone_unique'))) {
     return new StaffPhoneAlreadyExistsError();
   }
+
   if (fields.some((field) => field === 'contact_email' || field === 'contactEmail' || field.includes('staff_contact_email_unique'))) {
     return new StaffContactEmailAlreadyExistsError();
   }
+
   return null;
 }
 
@@ -228,12 +232,15 @@ function accountAssignmentConflict(error) {
   }
 
   const fields = getUniqueConstraintFields(error);
+
   if (fields.some((field) => field === 'email' || field.includes('users_email_unique') || field.includes('users.email'))) {
     return new DuplicateEmailError();
   }
+
   if (fields.some((field) => field === 'userId' || field.includes('staff_user_id_unique') || field.includes('staff.user_id'))) {
     return new StaffAccountAssignmentConflictError('The account is already linked to a staff record.');
   }
+
   return null;
 }
 
@@ -309,12 +316,14 @@ function escapeLikePattern(value) {
 
 function buildListWhere({ search, status }) {
   const conditions = [];
+
   if (status) {
     conditions.push({ status });
   }
 
   if (search) {
     const pattern = `%${escapeLikePattern(search)}%`;
+
     conditions.push({
       [Op.or]: [
         { fullName: { [Op.like]: pattern } },
@@ -360,6 +369,7 @@ async function createStaffWithNewAccount(staff, dependencies) {
       transaction,
       lock: transaction.LOCK.UPDATE
     });
+
     if (existingUser) {
       throw new DuplicateEmailError();
     }
@@ -369,6 +379,7 @@ async function createStaffWithNewAccount(staff, dependencies) {
       transaction,
       lock: transaction.LOCK.UPDATE
     });
+
     if (!role) {
       throw new RoleUnavailableError();
     }
@@ -380,6 +391,7 @@ async function createStaffWithNewAccount(staff, dependencies) {
       status: 'Active',
       authVersion: 0
     }, { transaction });
+
     const createdStaff = await Staff.create(staffValues(staff, user.userId), { transaction });
 
     return safeStaff(createdStaff, safeUser(user, role));
@@ -394,6 +406,7 @@ async function createStaffWithExistingAccount(staff, { models }) {
       transaction,
       lock: transaction.LOCK.UPDATE
     });
+
     if (!user) {
       throw new ExistingAccountNotFoundError();
     }
@@ -402,9 +415,11 @@ async function createStaffWithExistingAccount(staff, { models }) {
       transaction,
       lock: transaction.LOCK.UPDATE
     });
+
     if (role && !isApiAssignableRole(role.name)) {
       throw new AdminProvisioningForbiddenError();
     }
+
     if (user.status !== 'Active' || !role) {
       throw new AccountUnavailableError();
     }
@@ -414,19 +429,66 @@ async function createStaffWithExistingAccount(staff, { models }) {
       transaction,
       lock: transaction.LOCK.UPDATE
     });
+
     if (existingStaff) {
       throw new AccountAlreadyLinkedError();
     }
 
     const createdStaff = await Staff.create(staffValues(staff, user.userId), { transaction });
+
     return safeStaff(createdStaff, safeUser(user, role));
   });
 }
 
 async function createStaff(staff, overrides = {}) {
   const dependencies = getDependencies(overrides);
+  const { User, Role } = dependencies.models;
+  const { actingUser } = overrides;
 
   try {
+    // Resolve the acting user's role from the database.
+    // Do not rely on role information supplied by the client.
+    if (!actingUser?.userId) {
+      const error = new Error('You do not have permission to create staff.');
+      error.status = 403;
+      error.code = 'STAFF_CREATE_FORBIDDEN';
+      markSafeApplicationError(error);
+      throw error;
+    }
+
+    const actor = await User.findByPk(actingUser.userId);
+
+    if (!actor || actor.status !== 'Active') {
+      const error = new Error('You do not have permission to create staff.');
+      error.status = 403;
+      error.code = 'STAFF_CREATE_FORBIDDEN';
+      markSafeApplicationError(error);
+      throw error;
+    }
+
+    const actorRole = await Role.findByPk(actor.roleId);
+    const actorRoleName = actorRole?.name;
+
+    if (![ROLES.ADMIN, ROLES.RECEPTIONIST].includes(actorRoleName)) {
+      const error = new Error('You do not have permission to create staff.');
+      error.status = 403;
+      error.code = 'STAFF_CREATE_FORBIDDEN';
+      markSafeApplicationError(error);
+      throw error;
+    }
+
+    // Receptionists may create staff records, but cannot create or link login accounts.
+    if (
+      actorRoleName === ROLES.RECEPTIONIST &&
+      staff.account.mode !== 'none'
+    ) {
+      const error = new Error('Only Admin can create or assign staff login accounts.');
+      error.status = 403;
+      error.code = 'STAFF_ACCOUNT_CREATE_FORBIDDEN';
+      markSafeApplicationError(error);
+      throw error;
+    }
+
     if (staff.account.mode === 'none') {
       return await createStaffWithoutAccount(staff, dependencies.models);
     }
@@ -443,17 +505,23 @@ async function createStaff(staff, overrides = {}) {
       error instanceof AccountUnavailableError ||
       error instanceof AdminProvisioningForbiddenError ||
       error instanceof AccountAlreadyLinkedError ||
-      error instanceof RoleUnavailableError
+      error instanceof RoleUnavailableError ||
+      error.code === 'STAFF_CREATE_FORBIDDEN' ||
+      error.code === 'STAFF_ACCOUNT_CREATE_FORBIDDEN'
     ) {
       throw error;
     }
 
     const contactConflict = staffContactConflict(error);
+
     if (contactConflict) {
       throw contactConflict;
     }
+
     if (isUniqueConstraintError(error)) {
-      throw staff.account.mode === 'new' ? new DuplicateEmailError() : new AccountAlreadyLinkedError();
+      throw staff.account.mode === 'new'
+        ? new DuplicateEmailError()
+        : new AccountAlreadyLinkedError();
     }
 
     throw new StaffCreationUnavailableError();
@@ -474,6 +542,7 @@ async function listStaff(query, overrides = {}) {
       limit: query.limit,
       offset: (query.page - 1) * query.limit
     });
+
     const total = result.count;
 
     return {
@@ -490,12 +559,13 @@ async function listStaff(query, overrides = {}) {
   }
 }
 
-
 async function findStaff(staffId, models) {
   const staff = await models.Staff.findByPk(staffId, staffFindOptions(models));
+
   if (!staff) {
     throw new StaffNotFoundError();
   }
+
   return staff;
 }
 
@@ -508,6 +578,7 @@ async function getStaffById(staffId, overrides = {}) {
     if (error instanceof StaffNotFoundError) {
       throw error;
     }
+
     throw new StaffReadUnavailableError();
   }
 }
@@ -518,15 +589,19 @@ async function updateStaff(staffId, values, overrides = {}) {
   try {
     const staff = await findStaff(staffId, models);
     await staff.update(values);
+
     return safeStaff(staff);
   } catch (error) {
     if (error instanceof StaffNotFoundError) {
       throw error;
     }
+
     const contactConflict = staffContactConflict(error);
+
     if (contactConflict) {
       throw contactConflict;
     }
+
     throw new StaffUpdateUnavailableError();
   }
 }
@@ -538,6 +613,7 @@ async function changeStaffRole(staffId, roleName, actingUserId, overrides = {}) 
   if (!SYSTEM_ROLE_NAMES.has(roleName)) {
     throw new RoleUnavailableError();
   }
+
   if (!isApiAssignableRole(roleName)) {
     throw new AdminRoleChangeForbiddenError();
   }
@@ -546,6 +622,7 @@ async function changeStaffRole(staffId, roleName, actingUserId, overrides = {}) 
     const preflightStaff = await Staff.findByPk(staffId, {
       attributes: ['staffId', 'userId']
     });
+
     if (!preflightStaff) {
       throw new StaffNotFoundError();
     }
@@ -553,12 +630,14 @@ async function changeStaffRole(staffId, roleName, actingUserId, overrides = {}) 
     return await sequelize.transaction(async (transaction) => {
       const userIds = [...new Set([actingUserId, preflightStaff.userId].filter(Boolean))]
         .sort((left, right) => left - right);
+
       const users = await User.findAll({
         where: { userId: { [Op.in]: userIds } },
         transaction,
         lock: transaction.LOCK.UPDATE,
         order: [['userId', 'ASC']]
       });
+
       const usersById = new Map(users.map((user) => [user.userId, user]));
       const actingUser = usersById.get(actingUserId);
       const targetUser = preflightStaff.userId
@@ -571,6 +650,7 @@ async function changeStaffRole(staffId, roleName, actingUserId, overrides = {}) 
         lock: transaction.LOCK.UPDATE,
         order: [['roleId', 'ASC']]
       });
+
       const rolesById = new Map(roles.map((role) => [role.roleId, role]));
       const rolesByName = new Map(roles.map((role) => [role.name, role]));
       const actingRole = actingUser && rolesById.get(actingUser.roleId);
@@ -589,28 +669,40 @@ async function changeStaffRole(staffId, roleName, actingUserId, overrides = {}) 
         lock: transaction.LOCK.UPDATE,
         order: [['staffId', 'ASC']]
       });
+
       const staff = staffRows.find((record) => record.staffId === staffId);
       const actingStaff = staffRows.find((record) => record.userId === actingUserId);
 
-      if (!actingUser || !actingRole || actingRole.name !== ROLES.ADMIN || actingUser.status !== 'Active' ||
-        (actingStaff && actingStaff.status !== 'Active')) {
+      if (
+        !actingUser ||
+        !actingRole ||
+        actingRole.name !== ROLES.ADMIN ||
+        actingUser.status !== 'Active' ||
+        (actingStaff && actingStaff.status !== 'Active')
+      ) {
         throw new StaffRoleChangeForbiddenError();
       }
+
       if (!staff) {
         throw new StaffNotFoundError();
       }
+
       if (!staff.userId || !targetUser || staff.userId !== targetUser.userId) {
         throw new StaffAccountRequiredError();
       }
+
       if (!targetRole || !requestedRole) {
         throw new RoleUnavailableError();
       }
+
       if (!isApiAssignableRole(targetRole.name)) {
         throw new AdminRoleChangeForbiddenError();
       }
+
       if (targetUser.userId === actingUserId) {
         throw new StaffRoleChangeForbiddenError();
       }
+
       if (targetRole.roleId !== requestedRole.roleId) {
         await targetUser.update({ roleId: requestedRole.roleId }, { transaction });
       }
@@ -639,30 +731,50 @@ async function assignStaffAccount(staffId, account, actingUserId, overrides = {}
 
   try {
     const preflightStaff = await Staff.findByPk(staffId, { attributes: ['staffId', 'userId'] });
-    if (!preflightStaff) throw new StaffNotFoundError();
+
+    if (!preflightStaff) {
+      throw new StaffNotFoundError();
+    }
 
     return await sequelize.transaction(async (transaction) => {
       const userIds = [...new Set([actingUserId, account.userId].filter(Boolean))]
         .sort((left, right) => left - right);
+
       const lockedUsers = await User.findAll({
-        where: { userId: { [Op.in]: userIds } }, transaction,
-        lock: transaction.LOCK.UPDATE, order: [['userId', 'ASC']]
+        where: { userId: { [Op.in]: userIds } },
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+        order: [['userId', 'ASC']]
       });
+
       const usersById = new Map(lockedUsers.map((user) => [user.userId, user]));
       const actingUser = usersById.get(actingUserId);
       let selectedUser = account.mode === 'existing' ? usersById.get(account.userId) : null;
-      if (account.mode === 'existing' && !selectedUser) throw new ExistingAccountNotFoundError();
+
+      if (account.mode === 'existing' && !selectedUser) {
+        throw new ExistingAccountNotFoundError();
+      }
+
       if (account.mode === 'new') {
         selectedUser = await User.findOne({
-          where: { email: account.email }, attributes: ['userId'], transaction, lock: transaction.LOCK.UPDATE
+          where: { email: account.email },
+          attributes: ['userId'],
+          transaction,
+          lock: transaction.LOCK.UPDATE
         });
-        if (selectedUser) throw new DuplicateEmailError();
+
+        if (selectedUser) {
+          throw new DuplicateEmailError();
+        }
       }
 
       const roles = await Role.findAll({
-        where: { name: Object.values(ROLES) }, transaction,
-        lock: transaction.LOCK.UPDATE, order: [['roleId', 'ASC']]
+        where: { name: Object.values(ROLES) },
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+        order: [['roleId', 'ASC']]
       });
+
       const rolesById = new Map(roles.map((role) => [role.roleId, role]));
       const rolesByName = new Map(roles.map((role) => [role.name, role]));
       const actingRole = actingUser && rolesById.get(actingUser.roleId);
@@ -671,44 +783,97 @@ async function assignStaffAccount(staffId, account, actingUserId, overrides = {}
         : rolesByName.get(account.role);
 
       const staffRows = await Staff.findAll({
-        where: { [Op.or]: [
-          { staffId }, { userId: actingUserId },
-          ...(account.mode === 'existing' ? [{ userId: account.userId }] : [])
-        ] },
-        transaction, lock: transaction.LOCK.UPDATE, order: [['staffId', 'ASC']]
+        where: {
+          [Op.or]: [
+            { staffId },
+            { userId: actingUserId },
+            ...(account.mode === 'existing' ? [{ userId: account.userId }] : [])
+          ]
+        },
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+        order: [['staffId', 'ASC']]
       });
+
       const staff = staffRows.find((record) => record.staffId === staffId);
       const actingStaff = staffRows.find((record) => record.userId === actingUserId);
       const selectedUserStaff = account.mode === 'existing'
         ? staffRows.find((record) => record.userId === account.userId)
         : null;
 
-      if (!actingUser || !actingRole || actingRole.name !== ROLES.ADMIN || actingUser.status !== 'Active' ||
-        (actingStaff && actingStaff.status !== 'Active')) throw new StaffRoleChangeForbiddenError();
-      if (!staff) throw new StaffNotFoundError();
-      if (staff.status !== 'Active') throw new StaffAccountAssignmentConflictError('Inactive staff cannot be assigned an account.');
-      if (staff.userId) throw new StaffAccountAssignmentConflictError('The staff record already has a linked account.');
-      if (!selectedRole) throw new RoleUnavailableError();
-      if (!isApiAssignableRole(selectedRole.name)) throw new AdminProvisioningForbiddenError();
+      if (
+        !actingUser ||
+        !actingRole ||
+        actingRole.name !== ROLES.ADMIN ||
+        actingUser.status !== 'Active' ||
+        (actingStaff && actingStaff.status !== 'Active')
+      ) {
+        throw new StaffRoleChangeForbiddenError();
+      }
+
+      if (!staff) {
+        throw new StaffNotFoundError();
+      }
+
+      if (staff.status !== 'Active') {
+        throw new StaffAccountAssignmentConflictError('Inactive staff cannot be assigned an account.');
+      }
+
+      if (staff.userId) {
+        throw new StaffAccountAssignmentConflictError('The staff record already has a linked account.');
+      }
+
+      if (!selectedRole) {
+        throw new RoleUnavailableError();
+      }
+
+      if (!isApiAssignableRole(selectedRole.name)) {
+        throw new AdminProvisioningForbiddenError();
+      }
+
       if (account.mode === 'existing') {
-        if (selectedUser.status !== 'Active') throw new AccountUnavailableError();
-        if (selectedUserStaff) throw new AccountAlreadyLinkedError();
+        if (selectedUser.status !== 'Active') {
+          throw new AccountUnavailableError();
+        }
+
+        if (selectedUserStaff) {
+          throw new AccountAlreadyLinkedError();
+        }
       } else {
         selectedUser = await User.create({
-          email: account.email, passwordHash, roleId: selectedRole.roleId, status: 'Active', authVersion: 0
+          email: account.email,
+          passwordHash,
+          roleId: selectedRole.roleId,
+          status: 'Active',
+          authVersion: 0
         }, { transaction });
       }
+
       await staff.update({ userId: selectedUser.userId }, { transaction });
+
       return safeStaff(staff, safeUser(selectedUser, selectedRole));
     });
   } catch (error) {
-    if (error instanceof StaffNotFoundError || error instanceof ExistingAccountNotFoundError ||
-      error instanceof DuplicateEmailError || error instanceof AccountUnavailableError ||
-      error instanceof AccountAlreadyLinkedError || error instanceof AdminProvisioningForbiddenError ||
-      error instanceof RoleUnavailableError || error instanceof StaffRoleChangeForbiddenError ||
-      error instanceof StaffAccountAssignmentConflictError) throw error;
+    if (
+      error instanceof StaffNotFoundError ||
+      error instanceof ExistingAccountNotFoundError ||
+      error instanceof DuplicateEmailError ||
+      error instanceof AccountUnavailableError ||
+      error instanceof AccountAlreadyLinkedError ||
+      error instanceof AdminProvisioningForbiddenError ||
+      error instanceof RoleUnavailableError ||
+      error instanceof StaffRoleChangeForbiddenError ||
+      error instanceof StaffAccountAssignmentConflictError
+    ) {
+      throw error;
+    }
+
     const conflict = accountAssignmentConflict(error);
-    if (conflict) throw conflict;
+
+    if (conflict) {
+      throw conflict;
+    }
+
     throw new StaffAccountAssignmentUnavailableError();
   }
 }
@@ -716,40 +881,112 @@ async function assignStaffAccount(staffId, account, actingUserId, overrides = {}
 async function changeStaffStatus(staffId, status, actingUserId, overrides = {}) {
   const { models } = getDependencies(overrides);
   const { sequelize, User, Role, Staff, AuthSession } = models;
+
   try {
     const preflight = await Staff.findByPk(staffId, { attributes: ['staffId', 'userId'] });
-    if (!preflight) throw new StaffNotFoundError();
+
+    if (!preflight) {
+      throw new StaffNotFoundError();
+    }
+
     return await sequelize.transaction(async (transaction) => {
-      const userIds = [...new Set([actingUserId, preflight.userId].filter(Boolean))].sort((a, b) => a - b);
-      const users = await User.findAll({ where: { userId: { [Op.in]: userIds } }, transaction, lock: transaction.LOCK.UPDATE, order: [['userId', 'ASC']] });
+      const userIds = [...new Set([actingUserId, preflight.userId].filter(Boolean))]
+        .sort((a, b) => a - b);
+
+      const users = await User.findAll({
+        where: { userId: { [Op.in]: userIds } },
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+        order: [['userId', 'ASC']]
+      });
+
       const byId = new Map(users.map((user) => [user.userId, user]));
       const actor = byId.get(actingUserId);
       const targetUser = preflight.userId ? byId.get(preflight.userId) : null;
-      const roles = await Role.findAll({ where: { name: Object.values(ROLES) }, transaction, lock: transaction.LOCK.UPDATE, order: [['roleId', 'ASC']] });
+
+      const roles = await Role.findAll({
+        where: { name: Object.values(ROLES) },
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+        order: [['roleId', 'ASC']]
+      });
+
       const rolesById = new Map(roles.map((role) => [role.roleId, role]));
-      const rows = await Staff.findAll({ where: { [Op.or]: [{ staffId }, { userId: actingUserId }, ...(preflight.userId ? [{ userId: preflight.userId }] : [])] }, transaction, lock: transaction.LOCK.UPDATE, order: [['staffId', 'ASC']] });
+      const rows = await Staff.findAll({
+        where: {
+          [Op.or]: [
+            { staffId },
+            { userId: actingUserId },
+            ...(preflight.userId ? [{ userId: preflight.userId }] : [])
+          ]
+        },
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+        order: [['staffId', 'ASC']]
+      });
+
       const staff = rows.find((record) => record.staffId === staffId);
       const actorStaff = rows.find((record) => record.userId === actingUserId);
       const actorRole = actor && rolesById.get(actor.roleId);
       const targetRole = targetUser && rolesById.get(targetUser.roleId);
-      if (!actor || !actorRole || actorRole.name !== ROLES.ADMIN || actor.status !== 'Active' || (actorStaff && actorStaff.status !== 'Active')) throw new StaffStatusChangeForbiddenError();
-      if (!staff) throw new StaffNotFoundError();
-      if (staff.userId !== preflight.userId) throw new StaffStatusChangeUnavailableError();
-      if (staff.userId && (!targetUser || !targetRole)) throw new StaffStatusChangeUnavailableError();
-      if (targetRole?.name === ROLES.ADMIN) throw new AdminRoleChangeForbiddenError();
-      if (targetUser?.userId === actingUserId && status === 'Inactive') throw new StaffStatusChangeForbiddenError();
+
+      if (
+        !actor ||
+        !actorRole ||
+        actorRole.name !== ROLES.ADMIN ||
+        actor.status !== 'Active' ||
+        (actorStaff && actorStaff.status !== 'Active')
+      ) {
+        throw new StaffStatusChangeForbiddenError();
+      }
+
+      if (!staff) {
+        throw new StaffNotFoundError();
+      }
+
+      if (staff.userId !== preflight.userId) {
+        throw new StaffStatusChangeUnavailableError();
+      }
+
+      if (staff.userId && (!targetUser || !targetRole)) {
+        throw new StaffStatusChangeUnavailableError();
+      }
+
+      if (targetRole?.name === ROLES.ADMIN) {
+        throw new AdminRoleChangeForbiddenError();
+      }
+
+      if (targetUser?.userId === actingUserId && status === 'Inactive') {
+        throw new StaffStatusChangeForbiddenError();
+      }
+
       if (staff.status !== status) {
         if (status === 'Inactive' && targetUser) {
-          await AuthSession.update({ revokedAt: new Date() }, { where: { userId: targetUser.userId, revokedAt: null }, transaction });
-          await targetUser.update({ authVersion: targetUser.authVersion + 1 }, { transaction });
+          await AuthSession.update(
+            { revokedAt: new Date() },
+            { where: { userId: targetUser.userId, revokedAt: null }, transaction }
+          );
+
+          await targetUser.update(
+            { authVersion: targetUser.authVersion + 1 },
+            { transaction }
+          );
         }
+
         await staff.update({ status }, { transaction });
       }
+
       return safeStaff(staff, targetUser ? safeUser(targetUser, targetRole) : null);
     });
   } catch (error) {
-    if (error instanceof StaffNotFoundError || error instanceof AdminRoleChangeForbiddenError ||
-      error instanceof StaffStatusChangeForbiddenError) throw error;
+    if (
+      error instanceof StaffNotFoundError ||
+      error instanceof AdminRoleChangeForbiddenError ||
+      error instanceof StaffStatusChangeForbiddenError
+    ) {
+      throw error;
+    }
+
     throw new StaffStatusChangeUnavailableError();
   }
 }
