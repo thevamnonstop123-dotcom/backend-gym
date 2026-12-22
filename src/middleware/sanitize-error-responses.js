@@ -1,7 +1,7 @@
 'use strict';
 
-// Imported controllers sometimes serialize raw unexpected errors directly.
-module.exports = function sanitizeTeammateErrors(_req, res, next) {
+// Prevent unexpected server errors from exposing internal details in JSON responses.
+module.exports = function sanitizeErrorResponses(_req, res, next) {
   const sendJson = res.json;
   res.json = function safeJson(body) {
     if (res.statusCode >= 500 && body && typeof body === 'object' && !Array.isArray(body)) {

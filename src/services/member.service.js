@@ -2,6 +2,7 @@
 
 const { Op } = require('sequelize');
 const db = require('../models');
+const { markSafeApplicationError } = require('../utils/safe-error-log');
 
 const { sequelize, Member, Subscription, Payment } = db;
 
@@ -15,8 +16,6 @@ const ALLOWED_STATUSES = [
   'active',
   'inactive',
   'blocked',
-  'expired',
-  'suspended',
 ];
 
 async function listMembersService({ status, q, page = 1, limit = 50 } = {}) {
@@ -194,8 +193,10 @@ async function updateMemberProfileService(memberId, input = {}) {
       const nextStatus = String(input.status).toLowerCase();
       if (!ALLOWED_STATUSES.includes(nextStatus)) {
         const err = new Error('Invalid member status.');
+        err.status = 400;
         err.statusCode = 400;
-        throw err;
+        err.code = 'VALIDATION_ERROR';
+        throw markSafeApplicationError(err);
       }
       updates.status = nextStatus;
     }
@@ -215,8 +216,10 @@ async function updateMemberStatusService(memberId, status) {
     const err = new Error(
       `Invalid status. Allowed values: ${ALLOWED_STATUSES.join(', ')}.`
     );
+    err.status = 400;
     err.statusCode = 400;
-    throw err;
+    err.code = 'VALIDATION_ERROR';
+    throw markSafeApplicationError(err);
   }
 
   const member = await Member.findByPk(memberId);

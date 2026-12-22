@@ -3,6 +3,7 @@ const { Op } = require('sequelize');
 const db = require('../models');
 const { createPaymentRecord } = require('./payment.service');
 const membershipSettingsService = require('./membershipSettings.service');
+const { markSafeApplicationError } = require('../utils/safe-error-log');
 const {
   generateCode,
   generateSubscriptionCode,
@@ -539,6 +540,19 @@ async function registerMemberService(input = {}, actor = null) {
       startDate: registeredAt,
       registerFee: effectiveRegisterFee,
     });
+    if (paid_amount !== undefined && paid_amount !== null) {
+      const isNumericInput =
+        typeof paid_amount === 'number' ||
+        (typeof paid_amount === 'string' && paid_amount.trim() !== '');
+      const amount = isNumericInput ? Number(paid_amount) : NaN;
+      if (!Number.isFinite(amount) || amount < 0 || amount > pricing.netTotal) {
+        const err = new Error('paid_amount must be a valid amount between zero and the required total.');
+        err.status = 400;
+        err.statusCode = 400;
+        err.code = 'VALIDATION_ERROR';
+        throw markSafeApplicationError(err);
+      }
+    }
     const payState = resolvePaymentState({
       netTotal: pricing.netTotal,
       paidAmount: paid_amount,
