@@ -64,3 +64,25 @@ The Node/CLI workflows are intended for Linux, macOS and Windows PowerShell, but
 The 5 December 2026 dependency audit was historical: seven moderate affected package entries across five advisories. The runtime Sequelize/UUID chain had GHSA-w5hq-g745-h8pq; four development-tool advisories were GHSA-3g3m-2fjr-6pw4, GHSA-c6wh-w8c3-cv3g, GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4. The proposed forced downgrade was unsuitable for this Sequelize 6 project; reassess compatible remediation rather than forcing it. The 5 December SEC-012.3 snapshot reported 176 application tests, 36 database tests and 10 secret-scanning checks; SEC-012.4 reported 176 and 36 tests without a fresh scan. These are not current results.
 
 The assignment PDF is held separately because it contains personal information. Exact Burmese wording that could not be reliably extracted needs a human language review.
+
+## Phase 2 integration in progress
+
+The integration owner directed preservation of Baka's endpoint-specific activation behavior. Prior proposals on overlap and excess fixed discounts are deferred. Baka's in-place renewal conflicts with SUB-05; resolve this requirement discrepancy separately. Baka's direct plan change accepts a client-provided base amount, a financial-integrity issue requiring reconciliation before that workflow is enabled. The recovered membership-settings and member profile routes and `/api/plans` alias are mounted with authentication and RBAC. Migration origins and differences are recorded in [Baka migration provenance](BAKA_MIGRATION_PROVENANCE.md). Their forward migrations have not been applied and require verification against an explicitly approved isolated disposable database. Registration does not yet use the membership setting. Member lifecycle, payment, subscription, receipt, and daily-pass transaction routes remain incomplete. Baka’s default member list includes inactive members, while the restored rules say the active list excludes them; this discrepancy is deferred. Daily-pass check-in in the source updates a plan as if it were a purchased pass and conflicts with the restored schema. Original requests allowed 10 MiB JSON; the restored 100 KiB security limit remains in force and can affect image uploads.
+
+
+## Phase 4 infrastructure reconciliation
+
+See [Phase 4 infrastructure](PHASE4_INFRASTRUCTURE.md) for mounted routes, restricted permissions, exact teammate-file modifications and unresolved model/schema conflicts. No database or migration was accessed. The working tree is not ready to run or deploy.
+
+
+## Phase 5 schema reconciliation in progress
+
+The executable chain excludes duplicate and destructive imported migrations, which remain preserved outside it. See [schema reconciliation inventory](PHASE5_SCHEMA_RECONCILIATION.md) for classifications and provenance. The owner approved MMK as the default for new payments and Baka’s name-plus-phone guest identity rule. Historical remaining balances cannot be inferred reliably; plan/pass currency requirements and report attribute compatibility also remain unresolved. No baseline database was modified.
+
+## Teammate-first fresh-schema proposal
+
+The owner superseded the baseline-first schema strategy and payment MMK default. The [fresh migration proposal](../../src/database/fresh-migration-proposal/SOURCE-MANIFEST.md) prioritizes Baka and Project11 source definitions and is now the default Sequelize migration path. The original class-attendance schema uses guest name and phone rather than the baseline guest ID association. Existing report/payment schema differences and migration compatibility remain unresolved. No existing database may be modified.
+
+## Successful disposable verification
+
+As of 22 December 2026, all 55/55 teammate-first migrations were applied successfully to the approved isolated disposable database `otm_gym_integration_test` on a private socket-only MySQL instance using a database-scoped user. Targeted module, report and HTTP smoke checks passed. Daily-pass and report queries were reconciled with Baka’s currency-free schema; unavailable currency is returned as null. This verification did not modify an existing development or baseline database. The full test suite remains failing, and historical payment conversion remains outside scope.

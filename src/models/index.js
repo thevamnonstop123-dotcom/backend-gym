@@ -9,6 +9,7 @@ const entries = [
   ["Member", "member"],
   ["Guest", "guest"],
   ["MembershipPlan", "membershipPlan"],
+  ["MembershipSettings", "membership-settings"],
   ["DailyPass", "dailyPass"],
   ["Promotion", "promotion"],
   ["Equipment", "equipment"],
@@ -78,18 +79,18 @@ bt(
 );
 ho(Staff, Trainer, "staffId", "trainer", "staffId");
 bt(Trainer, Staff, "staffId", "staff", "staffId");
-bt(Subscription, Member, "memberId", "member", "memberId");
-hm(Member, Subscription, "memberId", "subscriptions", "memberId");
-bt(Subscription, MembershipPlan, "planId", "membershipPlan", "plan_id");
-hm(MembershipPlan, Subscription, "planId", "subscriptions", "plan_id");
-bt(Subscription, Promotion, "promotionId", "promotion", "promotion_id");
-hm(Promotion, Subscription, "promotionId", "subscriptions", "promotion_id");
+bt(Subscription, Member, "member_id", "member", "member_id");
+hm(Member, Subscription, "member_id", "subscriptions", "member_id");
+bt(Subscription, MembershipPlan, "plan_id", "membershipPlan", "plan_id");
+hm(MembershipPlan, Subscription, "plan_id", "subscriptions", "plan_id");
+bt(Subscription, Promotion, "promotion_id", "promotion", "promotion_id");
+hm(Promotion, Subscription, "promotion_id", "subscriptions", "promotion_id");
 bt(GymClass, Trainer, "trainerId", "trainer", "trainerId");
 hm(Trainer, GymClass, "trainerId", "gymClasses", "trainerId");
 bt(GymClass, User, "createdBy", "createdByUser", "userId");
 hm(User, GymClass, "createdBy", "createdGymClasses", "userId");
-bt(GymMemberAttendance, Member, "memberId", "member", "memberId");
-hm(Member, GymMemberAttendance, "memberId", "gymMemberAttendances", "memberId");
+bt(GymMemberAttendance, Member, "memberId", "member", "member_id");
+hm(Member, GymMemberAttendance, "memberId", "gymMemberAttendances", "member_id");
 bt(GymMemberAttendance, User, "checkedInBy", "checkedInByUser", "userId");
 hm(
   User,
@@ -121,24 +122,26 @@ hm(ExpenseCategory, Expense, "categoryId", "expenses", "categoryId");
 bt(Expense, User, "recordedBy", "recordedByUser", "userId");
 hm(User, Expense, "recordedBy", "recordedExpenses", "userId");
 for (const [target, f, as, inverse, key] of [
-  [Member, "memberId", "member", "payments", "memberId"],
-  [Guest, "guestId", "guest", "payments", "guestId"],
+  [Member, "member_id", "member", "payments", "member_id"],
+  [Guest, "guest_id", "guest", "payments", "guestId"],
   [
     Subscription,
-    "subscriptionId",
+    "subscription_id",
     "subscription",
     "payments",
-    "subscriptionId",
+    "subscription_id",
   ],
-  [DailyPass, "dailyPassId", "dailyPass", "payments", "daily_pass_id"],
+  [DailyPass, "daily_pass_id", "dailyPass", "payments", "daily_pass_id"],
 ]) {
   bt(Payment, target, f, as, key);
   hm(target, Payment, f, inverse, key);
 }
+bt(Payment, Payment, "settled_from_payment_id", "settledFromPayment", "payment_id", { onDelete: "SET NULL", onUpdate: "CASCADE" });
+hm(Payment, Payment, "settled_from_payment_id", "settlementPayments", "payment_id", { onDelete: "SET NULL", onUpdate: "CASCADE" });
 bt(ClassBooking, GymClass, "classId", "gymClass", "classId");
 hm(GymClass, ClassBooking, "classId", "classBookings", "classId");
-bt(ClassBooking, Member, "memberId", "member", "memberId");
-hm(Member, ClassBooking, "memberId", "classBookings", "memberId");
+bt(ClassBooking, Member, "memberId", "member", "member_id");
+hm(Member, ClassBooking, "memberId", "classBookings", "member_id");
 bt(ClassBooking, User, "bookedBy", "bookedByUser", "userId");
 hm(User, ClassBooking, "bookedBy", "classBookingsCreated", "userId");
 bt(ClassBooking, User, "cancelledBy", "cancelledByUser", "userId");
@@ -151,31 +154,29 @@ bt(StaffReport, GymClass, "relatedClassId", "relatedGymClass", "classId");
 hm(GymClass, StaffReport, "relatedClassId", "staffReports", "classId");
 bt(ClassAttendance, GymClass, "classId", "gymClass", "classId");
 hm(GymClass, ClassAttendance, "classId", "classAttendances", "classId");
-bt(ClassAttendance, Member, "memberId", "member", "memberId");
-hm(Member, ClassAttendance, "memberId", "classAttendances", "memberId");
-bt(ClassAttendance, Guest, "guestId", "guest", "guestId");
-hm(Guest, ClassAttendance, "guestId", "classAttendances", "guestId");
+bt(ClassAttendance, Member, "memberId", "member", "member_id");
+hm(Member, ClassAttendance, "memberId", "classAttendances", "member_id");
 bt(ClassAttendance, ClassBooking, "bookingId", "classBooking", "bookingId");
 ho(ClassBooking, ClassAttendance, "bookingId", "classAttendance", "bookingId");
 bt(ClassAttendance, User, "recordedBy", "recordedByUser", "userId");
 hm(User, ClassAttendance, "recordedBy", "recordedClassAttendances", "userId");
 bt(Notification, User, "createdByUserId", "createdByUser", "userId");
 hm(User, Notification, "createdByUserId", "createdNotifications", "userId");
-bt(Notification, Member, "memberId", "member", "memberId");
-hm(Member, Notification, "memberId", "notifications", "memberId");
+bt(Notification, Member, "memberId", "member", "member_id");
+hm(Member, Notification, "memberId", "notifications", "member_id");
 bt(
   Notification,
   Subscription,
   "subscriptionId",
   "subscription",
-  "subscriptionId",
+  "subscription_id",
 );
 hm(
   Subscription,
   Notification,
   "subscriptionId",
   "notifications",
-  "subscriptionId",
+  "subscription_id",
 );
 bt(Notification, StaffReport, "reportId", "staffReport", "reportId");
 hm(StaffReport, Notification, "reportId", "notifications", "reportId");

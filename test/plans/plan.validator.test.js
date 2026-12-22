@@ -28,19 +28,19 @@ function dailyId(dailyPassId) {
 test('membership-plan creation normalizes allowed input without converting monetary amounts or bigint identifiers', async () => {
   assert.deepEqual(await membershipCreate({
     name: '  Standard Plan  ', tier: '  Standard ', durationMonths: 12,
-    price: '125000.5', registrationFee: '0', facilities: ['Gym', ' Sauna '], currency: 'MMK'
+    price: '125000.5', facilities: ['Gym', ' Sauna ']
   }), {
     name: 'Standard Plan', tier: 'Standard', durationMonths: 12,
-    price: '125000.50', registrationFee: '0.00', facilities: ['Gym', 'Sauna'], currency: 'MMK'
+    price: '125000.50', facilities: ['Gym', 'Sauna']
   });
   assert.equal(await membershipId('18446744073709551615'), '18446744073709551615');
 });
 
 test('daily-pass creation accepts only an approved tier and exact decimal string', async () => {
   assert.deepEqual(await dailyCreate({
-    tier: 'standard', price: '999.9', currency: 'MMK', facilities: ['Gym']
+    tier: 'standard', price: '999.9', facilities: ['Gym']
   }), {
-    tier: 'standard', price: '999.90', currency: 'MMK', facilities: ['Gym']
+    tier: 'standard', price: '999.90', facilities: ['Gym']
   });
   assert.equal(await dailyId('18446744073709551615'), '18446744073709551615');
 });

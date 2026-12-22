@@ -70,13 +70,13 @@ async function getFinancialReport({ from, to }, overrides = {}) {
   try {
     const [byMethod, byType, monthlyIncome, byCategory, monthlyExpenses] = await Promise.all([
       models.Payment.findAll({
-        attributes: ['paymentMethod', SUM_AMOUNT('Payment'), countOf('Payment', 'payment_id')],
+        attributes: [['payment_method', 'paymentMethod'], SUM_AMOUNT('Payment'), countOf('Payment', 'payment_id')],
         where: paidWhere,
         group: ['Payment.payment_method'],
         raw: true
       }),
       models.Payment.findAll({
-        attributes: ['paymentType', SUM_AMOUNT('Payment'), countOf('Payment', 'payment_id')],
+        attributes: [['payment_type', 'paymentType'], SUM_AMOUNT('Payment'), countOf('Payment', 'payment_id')],
         where: paidWhere,
         group: ['Payment.payment_type'],
         raw: true
@@ -153,16 +153,16 @@ function buildPaymentWhere({ from, to, search, method, type, status }) {
     conditions.push({ status });
   }
   if (type) {
-    conditions.push({ paymentType: type });
+    conditions.push({ payment_type: type });
   }
   if (method) {
-    conditions.push({ paymentMethod: method });
+    conditions.push({ payment_method: method });
   }
   if (search) {
     const pattern = `%${escapeLikePattern(search)}%`;
     conditions.push({
       [Op.or]: [
-        { receiptNo: { [Op.like]: pattern } },
+        { receipt_no: { [Op.like]: pattern } },
         { '$member.full_name$': { [Op.like]: pattern } },
         { '$member.member_code$': { [Op.like]: pattern } },
         { '$guest.full_name$': { [Op.like]: pattern } }
@@ -174,19 +174,19 @@ function buildPaymentWhere({ from, to, search, method, type, status }) {
 
 function safePaymentRow(payment) {
   return {
-    paymentId: safeId(payment.paymentId),
-    receiptNo: payment.receiptNo,
-    paymentType: payment.paymentType,
-    paymentMethod: payment.paymentMethod,
+    paymentId: safeId(payment.payment_id ?? payment.paymentId),
+    receiptNo: payment.receipt_no ?? payment.receiptNo,
+    paymentType: payment.payment_type ?? payment.paymentType,
+    paymentMethod: payment.payment_method ?? payment.paymentMethod,
     amount: Number(payment.amount),
-    currency: payment.currency,
+    currency: payment.currency ?? null,
     status: payment.status,
-    paidAt: payment.paidAt ?? null,
-    createdAt: payment.createdAt ?? null,
-    memberId: payment.memberId === null || payment.memberId === undefined ? null : safeId(payment.memberId),
-    memberCode: payment.member?.memberCode ?? null,
-    payerName: payment.member?.fullName ?? payment.guest?.fullName ?? null,
-    subscriptionId: payment.subscriptionId === null || payment.subscriptionId === undefined ? null : safeId(payment.subscriptionId)
+    paidAt: payment.paid_at ?? payment.paidAt ?? null,
+    createdAt: payment.created_at ?? payment.createdAt ?? null,
+    memberId: (payment.member_id ?? payment.memberId) == null ? null : safeId(payment.member_id ?? payment.memberId),
+    memberCode: payment.member?.memberCode ?? payment.member?.member_code ?? null,
+    payerName: payment.member?.fullName ?? payment.member?.full_name ?? payment.guest?.fullName ?? null,
+    subscriptionId: (payment.subscription_id ?? payment.subscriptionId) == null ? null : safeId(payment.subscription_id ?? payment.subscriptionId)
   };
 }
 
@@ -207,14 +207,14 @@ async function getPaymentReport(query, overrides = {}) {
     const [result, grouped, methods] = await Promise.all([
       models.Payment.findAndCountAll({
         where,
-        include: joins(['memberCode', 'fullName'], ['fullName']),
-        order: [[fn('COALESCE', col('Payment.paid_at'), col('Payment.created_at')), 'DESC'], ['paymentId', 'DESC']],
+        include: joins([['member_code', 'memberCode'], ['full_name', 'fullName']], ['fullName']),
+        order: [[fn('COALESCE', col('Payment.paid_at'), col('Payment.created_at')), 'DESC'], ['payment_id', 'DESC']],
         limit: query.limit,
         offset: (query.page - 1) * query.limit,
         subQuery: false
       }),
       models.Payment.findAll({
-        attributes: ['paymentMethod', SUM_AMOUNT('Payment'), [fn('COUNT', col('Payment.payment_id')), 'count']],
+        attributes: [['payment_method', 'paymentMethod'], SUM_AMOUNT('Payment'), [fn('COUNT', col('Payment.payment_id')), 'count']],
         where,
         include: joins([], []),
         group: ['Payment.payment_method'],
@@ -222,7 +222,7 @@ async function getPaymentReport(query, overrides = {}) {
       }),
       models.Payment.findAll({
         attributes: [[fn('DISTINCT', col('Payment.payment_method')), 'method']],
-        order: [['paymentMethod', 'ASC']],
+        order: [['payment_method', 'ASC']],
         raw: true
       })
     ]);

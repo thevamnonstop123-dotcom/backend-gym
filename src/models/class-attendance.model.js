@@ -1,47 +1,65 @@
-"use strict";
-module.exports = (s, D) =>
-  s.define(
-    "ClassAttendance",
+'use strict';
+
+module.exports = function initializeClassAttendance(sequelize, DataTypes) {
+  return sequelize.define(
+    'ClassAttendance',
     {
       classAttendanceId: {
-        type: D.BIGINT.UNSIGNED,
-        field: "class_attendance_id",
+        type: DataTypes.BIGINT.UNSIGNED,
+        field: 'class_attendance_id',
         allowNull: false,
-        primaryKey: true,
         autoIncrement: true,
+        primaryKey: true
       },
       attendanceDate: {
-        type: D.DATEONLY,
-        field: "attendance_date",
-        allowNull: false,
+        type: DataTypes.DATEONLY,
+        field: 'attendance_date',
+        allowNull: false
       },
       classId: {
-        type: D.INTEGER.UNSIGNED,
-        field: "class_id",
-        allowNull: false,
+        type: DataTypes.INTEGER.UNSIGNED,
+        field: 'class_id',
+        allowNull: false
       },
       memberId: {
-        type: D.BIGINT.UNSIGNED,
-        field: "member_id",
-        allowNull: true,
+        type: DataTypes.BIGINT.UNSIGNED,
+        field: 'member_id',
+        allowNull: true
       },
-      guestId: { type: D.BIGINT.UNSIGNED, field: "guest_id", allowNull: true },
+      guestName: {
+        type: DataTypes.STRING(120),
+        field: 'guest_name',
+        allowNull: true
+      },
+      guestPhone: {
+        type: DataTypes.STRING(30),
+        field: 'guest_phone',
+        allowNull: true
+      },
       bookingId: {
-        type: D.BIGINT.UNSIGNED,
-        field: "booking_id",
-        allowNull: true,
-        unique: "class_attendance_booking_id_unique",
+        type: DataTypes.BIGINT.UNSIGNED,
+        field: 'booking_id',
+        allowNull: true
       },
-      checkedInAt: { type: D.DATE(3), field: "checked_in_at", allowNull: true },
+      checkedInAt: {
+        type: DataTypes.DATE(3),
+        field: 'checked_in_at',
+        allowNull: true
+      },
       status: {
-        type: D.ENUM("attended", "missed", "cancelled"),
+        type: DataTypes.ENUM('attended', 'missed', 'cancelled'),
         allowNull: false,
+        defaultValue: 'attended'
       },
       recordedBy: {
-        type: D.INTEGER.UNSIGNED,
-        field: "recorded_by",
-        allowNull: false,
-      },
+        type: DataTypes.INTEGER.UNSIGNED,
+        field: 'recorded_by',
+        allowNull: false
+      }
     },
-    { tableName: "class_attendance", timestamps: false },
+    {
+      tableName: 'class_attendance',
+      timestamps: false
+    }
   );
+};

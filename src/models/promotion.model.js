@@ -15,6 +15,11 @@ module.exports = (sequelize, DataTypes) => {
         allowNull: false,
         unique: true,
       },
+      applicable_to: {
+        type: DataTypes.STRING(20),
+        allowNull: false,
+        defaultValue: 'membership',
+      },
       title: {
         type: DataTypes.STRING(120),
         allowNull: false,
@@ -23,17 +28,14 @@ module.exports = (sequelize, DataTypes) => {
         type: DataTypes.JSON,
         allowNull: true,
       },
-      // Retained legacy field from the approved schema; it is not backfilled.
       plan_benefits: {
         type: DataTypes.JSON,
         allowNull: true,
       },
       benefit_type: {
         type: DataTypes.STRING(30),
-        // NULL is retained only for rows created before the additive benefit
-        // migration. New promotions are required to provide a benefit in the
-        // request validator.
-        allowNull: true,
+        allowNull: false,
+        defaultValue: 'discount_percent',
       },
       discount_percent: {
         type: DataTypes.DECIMAL(5, 2),
@@ -45,6 +47,14 @@ module.exports = (sequelize, DataTypes) => {
       },
       bonus_days: {
         type: DataTypes.INTEGER.UNSIGNED,
+        allowNull: true,
+      },
+      stripe_coupon_id: {
+        type: DataTypes.STRING(100),
+        allowNull: true,
+      },
+      stripe_promo_code_id: {
+        type: DataTypes.STRING(100),
         allowNull: true,
       },
       start_date: {
@@ -65,14 +75,14 @@ module.exports = (sequelize, DataTypes) => {
         defaultValue: 0,
       },
       status: {
-        type: DataTypes.ENUM('active', 'inactive', 'expired'),
+        type: DataTypes.STRING(20),
         allowNull: false,
-        defaultValue: 'inactive',
+        defaultValue: 'active',
       },
       announced: {
-        type: DataTypes.TINYINT(1),
+        type: DataTypes.BOOLEAN,
         allowNull: false,
-        defaultValue: 0,
+        defaultValue: false,
       },
       announced_at: {
         type: DataTypes.DATE,
@@ -84,7 +94,7 @@ module.exports = (sequelize, DataTypes) => {
       },
       created_at: {
         type: DataTypes.DATE,
-        allowNull: true,
+        allowNull: false,
         defaultValue: DataTypes.NOW,
       },
     },

@@ -1,103 +1,101 @@
 "use strict";
-module.exports = (s, D) =>
-  s.define(
+
+module.exports = (sequelize, DataTypes) =>
+  sequelize.define(
     "Payment",
     {
-      paymentId: {
-        type: D.BIGINT.UNSIGNED,
-        field: "payment_id",
+      payment_id: {
+        type: DataTypes.BIGINT.UNSIGNED,
         allowNull: false,
         primaryKey: true,
         autoIncrement: true,
       },
-      receiptNo: {
-        type: D.STRING(50),
-        field: "receipt_no",
+      receipt_no: {
+        type: DataTypes.STRING(50),
         allowNull: false,
         unique: "payments_receipt_no_unique",
       },
-      paymentType: {
-        type: D.ENUM("membership", "registration", "daily"),
-        field: "payment_type",
+      payment_type: {
+        type: DataTypes.ENUM("membership", "registration", "daily", "class"),
+        allowNull: false,
+        defaultValue: "membership",
+      },
+      member_id: { type: DataTypes.BIGINT.UNSIGNED, allowNull: true },
+      guest_id: { type: DataTypes.BIGINT.UNSIGNED, allowNull: true },
+      subscription_id: { type: DataTypes.BIGINT.UNSIGNED, allowNull: true },
+      daily_pass_id: { type: DataTypes.BIGINT.UNSIGNED, allowNull: true },
+      item_name_snapshot: { type: DataTypes.STRING(150), allowNull: true },
+      base_amount_snapshot: {
+        type: DataTypes.DECIMAL(12, 2),
+        allowNull: true,
+      },
+      promo_code_snapshot: { type: DataTypes.STRING(50), allowNull: true },
+      discount_amount_snapshot: {
+        type: DataTypes.DECIMAL(12, 2),
+        allowNull: true,
+      },
+      paid_amount_snapshot: {
+        type: DataTypes.DECIMAL(12, 2),
+        allowNull: true,
+      },
+      payment_method: {
+        type: DataTypes.STRING(40),
         allowNull: false,
       },
-      memberId: {
-        type: D.BIGINT.UNSIGNED,
-        field: "member_id",
+      amount: { type: DataTypes.DECIMAL(12, 2), allowNull: false },
+      reference_id: { type: DataTypes.STRING(100), allowNull: true },
+      stripe_invoice_id: { type: DataTypes.STRING(120), allowNull: true },
+      stripe_payment_intent_id: {
+        type: DataTypes.STRING(120),
         allowNull: true,
       },
-      guestId: { type: D.BIGINT.UNSIGNED, field: "guest_id", allowNull: true },
-      subscriptionId: {
-        type: D.BIGINT.UNSIGNED,
-        field: "subscription_id",
-        allowNull: true,
-      },
-      dailyPassId: {
-        type: D.BIGINT.UNSIGNED,
-        field: "daily_pass_id",
-        allowNull: true,
-      },
-      itemNameSnapshot: {
-        type: D.STRING(120),
-        field: "item_name_snapshot",
-        allowNull: true,
-      },
-      baseAmountSnapshot: {
-        type: D.DECIMAL(12, 2),
-        field: "base_amount_snapshot",
-        allowNull: true,
-      },
-      promoCodeSnapshot: {
-        type: D.STRING(50),
-        field: "promo_code_snapshot",
-        allowNull: true,
-      },
-      discountAmountSnapshot: {
-        type: D.DECIMAL(12, 2),
-        field: "discount_amount_snapshot",
-        allowNull: true,
-      },
-      paidAmountSnapshot: {
-        type: D.DECIMAL(12, 2),
-        field: "paid_amount_snapshot",
-        allowNull: true,
-      },
-      paymentMethod: {
-        type: D.STRING(40),
-        field: "payment_method",
-        allowNull: false,
-      },
-      amount: { type: D.DECIMAL(12, 2), allowNull: false },
-      currency: { type: D.STRING(10), allowNull: false },
-      referenceId: {
-        type: D.STRING(120),
-        field: "reference_id",
-        allowNull: true,
-      },
-      receiptPrinted: {
-        type: D.TINYINT(1),
-        field: "receipt_printed",
+      receipt_printed: {
+        type: DataTypes.TINYINT(1),
         allowNull: false,
         defaultValue: 0,
       },
-      printCount: {
-        type: D.INTEGER.UNSIGNED,
-        field: "print_count",
-        allowNull: false,
-        defaultValue: 0,
-      },
-      paidAt: { type: D.DATE, field: "paid_at", allowNull: true },
+      paid_at: { type: DataTypes.DATE, allowNull: true },
       status: {
-        type: D.ENUM("pending", "paid", "failed", "refunded"),
+        type: DataTypes.ENUM("pending", "partial", "paid", "failed", "refunded"),
         allowNull: false,
         defaultValue: "pending",
       },
-      createdAt: {
-        type: D.DATE,
-        field: "created_at",
+      created_by_user_id: {
+        type: DataTypes.INTEGER.UNSIGNED,
         allowNull: true,
-        defaultValue: s.literal("CURRENT_TIMESTAMP"),
       },
+      created_by_name: {
+        type: DataTypes.STRING(150),
+        allowNull: true,
+      },
+      created_by_role: {
+        type: DataTypes.STRING(40),
+        allowNull: true,
+      },
+      created_at: {
+        type: DataTypes.DATE,
+        allowNull: true,
+        defaultValue: sequelize.literal("CURRENT_TIMESTAMP"),
+      },
+      remaining_amount: {
+        type: DataTypes.DECIMAL(12, 2),
+        allowNull: false,
+        defaultValue: 0.0,
+      },
+      payment_proof_url: {
+        type: DataTypes.TEXT("long"),
+        allowNull: true,
+      },
+      settled_from_payment_id: {
+        type: DataTypes.BIGINT.UNSIGNED,
+        allowNull: true,
+      },
+      settled_from_receipt_no: {
+        type: DataTypes.STRING(50),
+        allowNull: true,
+      },
+      mobile_provider: { type: DataTypes.STRING(30), allowNull: true },
+      pending_registration_data: { type: DataTypes.JSON, allowNull: true },
     },
     { tableName: "payments", timestamps: false },
   );

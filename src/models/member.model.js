@@ -1,36 +1,33 @@
 "use strict";
+
 module.exports = (sequelize, DataTypes) =>
   sequelize.define(
     "Member",
     {
-      memberId: {
+      member_id: {
         type: DataTypes.BIGINT.UNSIGNED,
-        field: "member_id",
         allowNull: false,
         primaryKey: true,
         autoIncrement: true,
       },
-      memberCode: {
+      member_code: {
         type: DataTypes.STRING(30),
-        field: "member_code",
         allowNull: false,
         unique: "members_member_code_unique",
       },
-      fullName: {
+      full_name: {
         type: DataTypes.STRING(120),
-        field: "full_name",
         allowNull: false,
       },
-      image: { type: DataTypes.STRING(255), allowNull: true },
+      image: { type: DataTypes.TEXT("long"), allowNull: true },
       email: {
         type: DataTypes.STRING(150),
         allowNull: true,
         unique: "members_email_unique",
       },
       phone: { type: DataTypes.STRING(30), allowNull: false },
-      stripeCustomerId: {
+      stripe_customer_id: {
         type: DataTypes.STRING(100),
-        field: "stripe_customer_id",
         allowNull: true,
         unique: "members_stripe_customer_id_unique",
       },
@@ -39,18 +36,31 @@ module.exports = (sequelize, DataTypes) =>
         allowNull: false,
         defaultValue: "active",
       },
-      createdAt: {
+      created_at: {
         type: DataTypes.DATE,
-        field: "created_at",
         allowNull: true,
         defaultValue: sequelize.literal("CURRENT_TIMESTAMP"),
       },
-      updatedAt: {
+      updated_at: {
         type: DataTypes.DATE,
-        field: "updated_at",
         allowNull: true,
         defaultValue: sequelize.literal("CURRENT_TIMESTAMP"),
+      },
+      previous_names: {
+        type: DataTypes.JSON,
+        allowNull: true },
+      previous_phones: {
+        type: DataTypes.JSON,
+        allowNull: true },
+      updated_by: {
+        type: DataTypes.STRING(50),
+        allowNull: true },
+        credit_balance: {
+        type: DataTypes.DECIMAL(12, 2),
+        allowNull: false,
+        defaultValue: 0.0,
       },
     },
     { tableName: "members", timestamps: false },
+    
   );

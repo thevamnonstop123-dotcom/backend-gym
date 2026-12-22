@@ -46,13 +46,17 @@ function text(
   return normalized;
 }
 
-function decimal(value, fieldName) {
-  if (typeof value !== "string" || !/^\d{1,10}(?:\.\d{1,2})?$/.test(value)) {
+function decimal(value, fieldName, { allowNumber = false } = {}) {
+  const normalized =
+    allowNumber && typeof value === "number" && Number.isFinite(value)
+      ? String(value)
+      : value;
+  if (typeof normalized !== "string" || !/^\d{1,10}(?:\.\d{1,2})?$/.test(normalized)) {
     throw new RangeError(
       `${fieldName} must be a non-negative decimal amount with up to 10 integer digits and 2 decimal places.`,
     );
   }
-  const [integer, fraction = ""] = value.split(".");
+  const [integer, fraction = ""] = normalized.split(".");
   return `${integer}.${fraction.padEnd(2, "0")}`;
 }
 
@@ -61,12 +65,10 @@ function facilities(value) {
   if (!Array.isArray(value) || value.some((item) => typeof item !== "string")) {
     throw new TypeError("Facilities must be an array of strings or null.");
   }
-  if (value.length > 50)
-    throw new RangeError("Facilities must not contain more than 50 items.");
   return value.map((item) => {
     const normalized = item.trim();
-    if (!normalized || Array.from(normalized).length > 100)
-      throw new RangeError("Each facility must contain 1 to 100 characters.");
+    if (!normalized)
+      throw new RangeError("Each facility must not be empty.");
     return normalized;
   });
 }
