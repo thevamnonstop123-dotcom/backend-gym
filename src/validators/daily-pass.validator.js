@@ -14,8 +14,8 @@ const {
 } = require("./plan.validation");
 
 const TIERS = new Set(["express", "standard", "premium"]);
-const CREATE_FIELDS = new Set(["tier", "name", "price", "currency", "facilities", "status", "announced"]);
-const UPDATE_FIELDS = new Set(["tier", "name", "price", "currency", "facilities", "status", "announced"]);
+const CREATE_FIELDS = new Set(["tier", "price", "currency", "facilities"]);
+const UPDATE_FIELDS = new Set(["tier", "price", "currency", "facilities"]);
 
 function normalize(body, { create = false } = {}) {
   objectBody(body);
@@ -25,25 +25,18 @@ function normalize(body, { create = false } = {}) {
       "Request body must contain at least one supported field.",
     );
   const result = {};
-  if (create || Object.hasOwn(body, "tier") || Object.hasOwn(body, "name")) {
-    if (Object.hasOwn(body, "tier") && Object.hasOwn(body, "name"))
-      throw new RangeError("Provide either tier or name, not both.");
-    const rawTier = Object.hasOwn(body, "tier") ? body.tier : body.name;
-    const tier = text(rawTier, "Tier", 50, { required: true }).toLowerCase();
+  if (create || Object.hasOwn(body, "tier")) {
+    const tier = text(body.tier, "Tier", 50, { required: true });
     if (!TIERS.has(tier))
       throw new RangeError("Tier must be express, standard, or premium.");
     result.tier = tier;
   }
   if (create || Object.hasOwn(body, "price"))
     result.price = decimal(body.price, "Price");
-  if (Object.hasOwn(body, "currency")) {
-    result.currency = text(body.currency, "Currency", 10, { required: true }).toUpperCase();
-    if (result.currency !== "MMK") throw new RangeError("New transactions must use MMK.");
-  }
+  if (create || Object.hasOwn(body, "currency"))
+    result.currency = text(body.currency, "Currency", 10, { required: true });
   if (Object.hasOwn(body, "facilities"))
     result.facilities = facilities(body.facilities);
-  if (Object.hasOwn(body, "status")) result.status = status(body.status);
-  if (Object.hasOwn(body, "announced")) result.announced = boolean(body.announced, "Announced");
   return result;
 }
 

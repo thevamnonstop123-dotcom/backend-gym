@@ -26,13 +26,19 @@ module.exports = (sequelize, DataTypes) => {
         type: DataTypes.DECIMAL(12, 2),
         allowNull: false,
       },
-      registration_fee: { type: DataTypes.DECIMAL(12, 2), allowNull: false, defaultValue: '0.00' },
-      currency: { type: DataTypes.STRING(10), allowNull: false },
-      effective_from: { type: DataTypes.DATEONLY, allowNull: true },
-      effective_to: { type: DataTypes.DATEONLY, allowNull: true },
+      registration_fee: {
+        type: DataTypes.DECIMAL(12, 2),
+        allowNull: false,
+        // Match the existing DECIMAL(12,2) database default exactly.
+        defaultValue: '0.00',
+      },
       facilities: {
         type: DataTypes.JSON,
         allowNull: true,
+      },
+      currency: {
+        type: DataTypes.STRING(10),
+        allowNull: false,
       },
       stripe_price_id: {
         type: DataTypes.STRING(100),
@@ -45,6 +51,14 @@ module.exports = (sequelize, DataTypes) => {
       },
       announced_at: {
         type: DataTypes.DATE,
+        allowNull: true,
+      },
+      effective_from: {
+        type: DataTypes.DATEONLY,
+        allowNull: true,
+      },
+      effective_to: {
+        type: DataTypes.DATEONLY,
         allowNull: true,
       },
       history: {
