@@ -27,7 +27,7 @@ This is a conceptual flow; inspect actual middleware order for each route. Contr
 | `src/controllers/` | HTTP adapters |
 | `src/services/` | Business logic, queries and transactions |
 | `src/models/index.js` | Central model registry and associations |
-| `src/database/migrations/` | Schema evolution |
+| `src/database/migrations/` | Canonical 24-table fresh-schema baseline |
 | `src/database/seeders/` | Mandatory initialization (system roles) |
 | `src/database/sample-seeders/` | Optional isolated sample data |
 | `src/scripts/` | Existing administrative and operational commands |
@@ -37,7 +37,7 @@ Current backend stack: Node.js 24+, Express 5, Sequelize 6, Sequelize CLI 6, MyS
 
 ## Data architecture
 
-The assignment requires primary/foreign keys, appropriate cardinalities, DECIMAL for money, DATE/DATETIME for dates, and NOT NULL, UNIQUE, DEFAULT and CHECK/ENUM constraints where appropriate. The baseline contains 23 schema migrations. The following logical relationships reflect the reviewed foundation:
+The assignment requires primary/foreign keys, appropriate cardinalities, DECIMAL for money, DATE/DATETIME for dates, and NOT NULL, UNIQUE, DEFAULT and CHECK/ENUM constraints where appropriate. The canonical baseline contains one ordered create-table migration for each of the 24 final application tables. Its first migration rejects databases with existing application tables; it is for fresh installations only. The following logical relationships reflect the reviewed schema:
 
 - Roles → users; users ↔ staff (optional one-to-one); users → auth sessions; staff ↔ trainers.
 - Members → subscriptions; membership plans → subscriptions; promotions → subscriptions.

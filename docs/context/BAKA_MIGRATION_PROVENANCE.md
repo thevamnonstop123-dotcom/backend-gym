@@ -1,6 +1,6 @@
-# Baka Phase 2 migration provenance
+# Baka Phase 2 migration provenance (historical)
 
-Source: Baka commit `3697dc1`. Baseline: `f143575`. No migration listed here has been executed as part of this integration.
+Source: Baka commit `3697dc1`. Baseline: `f143575`. This records prior baseline-first migration reconciliations, not the current executable path. The final teammate-first schema is consolidated under `src/database/migrations/`; the prior migration collections remain recoverable from Git checkpoint `c4b13eb`. The 55-migration chain was verified on the approved disposable database only; the consolidated chain remains unverified. Existing databases must remain untouched.
 
 ## `20261216000000-create-membership-settings.js`
 

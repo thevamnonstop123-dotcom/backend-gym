@@ -1,8 +1,21 @@
 'use strict';
-const test = require('node:test'); const assert = require('node:assert/strict');
-const migration = require('../src/database/migrations/20261223000004-reconcile-promotion-fields');
-test('promotion reconciliation preserves records and adds Baka identifier columns', async () => {
- const calls = []; await migration.up({ addColumn: async (...a) => calls.push(a) }, { STRING: n => `STRING(${n})` });
- assert.deepEqual(calls.map(c=>[c[0],c[1],c[2].type,c[2].allowNull]), [['promotions','stripe_coupon_id','STRING(100)',true],['promotions','stripe_promo_code_id','STRING(100)',true]]);
- await assert.rejects(()=>migration.down(),/data-preserving/);
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { runMigration, tableDefinition, typeInfo } = require('./migration-test-utils');
+const migration = require('../src/database/migrations/009-create-promotions');
+
+test('promotions create migration includes final Baka identifiers and signed fields', async () => {
+  const calls = await runMigration(migration);
+  const table = tableDefinition(calls, 'promotions');
+  assert.equal(typeInfo(table.stripe_coupon_id).key, 'STRING');
+  assert.deepEqual(typeInfo(table.stripe_coupon_id).args, [100]);
+  assert.equal(typeInfo(table.stripe_promo_code_id).key, 'STRING');
+  assert.equal(typeInfo(table.bonus_days).key, 'INTEGER');
+  assert.equal(typeInfo(table.max_uses).key, 'INTEGER');
+
+  const codeIndex = calls.find((call) => call.method === 'addIndex');
+  assert.deepEqual(codeIndex.args[1], ['code']);
+  assert.equal(codeIndex.args[2].name, 'promotions_code_unique');
+  assert.equal(codeIndex.args[2].unique, true);
 });

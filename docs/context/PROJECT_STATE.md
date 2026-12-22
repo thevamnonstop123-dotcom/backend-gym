@@ -77,12 +77,12 @@ See [Phase 4 infrastructure](PHASE4_INFRASTRUCTURE.md) for mounted routes, restr
 
 ## Phase 5 schema reconciliation in progress
 
-The executable chain excludes duplicate and destructive imported migrations, which remain preserved outside it. See [schema reconciliation inventory](PHASE5_SCHEMA_RECONCILIATION.md) for classifications and provenance. The owner approved MMK as the default for new payments and Baka’s name-plus-phone guest identity rule. Historical remaining balances cannot be inferred reliably; plan/pass currency requirements and report attribute compatibility also remain unresolved. No baseline database was modified.
+The earlier baseline-first reconciliation notes are historical; see [schema reconciliation inventory](PHASE5_SCHEMA_RECONCILIATION.md). They are superseded for fresh installations by the consolidated teammate-first baseline below. Historical remaining balances are not inferred.
 
-## Teammate-first fresh-schema proposal
+## Consolidated fresh-schema baseline
 
-The owner superseded the baseline-first schema strategy and payment MMK default. The [fresh migration proposal](../../src/database/fresh-migration-proposal/SOURCE-MANIFEST.md) prioritizes Baka and Project11 source definitions and is now the default Sequelize migration path. The original class-attendance schema uses guest name and phone rather than the baseline guest ID association. Existing report/payment schema differences and migration compatibility remain unresolved. No existing database may be modified.
+The canonical Sequelize migration directory is [`src/database/migrations/`](../../src/database/migrations/). It contains 24 ordered create-table migrations for the final application schema, retaining Auth/RBAC/Staff and Baka/Project11 definitions. The first migration rejects existing application tables. Existing databases must remain untouched. The previous 55-migration proposal and imported source collections were removed from the working tree; their contents remain recoverable from Git checkpoint `c4b13eb`.
 
-## Successful disposable verification
+## Historical disposable verification
 
-As of 22 December 2026, all 55/55 teammate-first migrations were applied successfully to the approved isolated disposable database `otm_gym_integration_test` on a private socket-only MySQL instance using a database-scoped user. Targeted module, report and HTTP smoke checks passed. Daily-pass and report queries were reconciled with Baka’s currency-free schema; unavailable currency is returned as null. This verification did not modify an existing development or baseline database. The full test suite remains failing, and historical payment conversion remains outside scope.
+As of 22 December 2026, the prior 55-migration chain was applied to the approved isolated disposable database `otm_gym_integration_test`; targeted module, report and HTTP smoke checks passed. This does not verify the new 24-file consolidated baseline, which has not been applied or tested. No existing development or baseline database was modified. Historical payment conversion remains outside scope.

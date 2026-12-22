@@ -1,8 +1,14 @@
-# Phase 5 schema reconciliation inventory
+# Phase 5 schema reconciliation inventory (historical)
 
-Baseline: `f143575`. Original migrations remain byte-identical either in the executable directory or in `src/database/source-migrations`. No migration has been applied and no database operation has been run.
+## Phase 3.1 guest attendance index correction
 
-Executable chain: 23 unchanged baseline migrations plus 16 added migrations.
+The consolidated class-attendance migration includes the guest-phone unique index from checkpoint `c4b13eb`, on `(attendance_date, class_id, guest_phone)`. On the approved isolated MySQL 8.4.13 database, all 24 migrations were rolled back and reapplied, the system-role seeder ran, and MySQL rejected duplicate guest attendance through the named index. Transactional test fixtures were rolled back; the consolidated schema and standard seeds remain. The live schema matched the saved reference for 24 tables, 265 column definitions excluding ordinal positions, 41 foreign-key semantics, eight checks, and index structures.
+
+The saved reference snapshot's `members.email_2` index duplicates its `email` index structurally, so the consolidated schema retains only `email`. Two foreign keys and their support indexes have different names, and column order differs in promotions and subscriptions. A targeted source search found no dependency on the changed index names or positional SQL for those tables. External consumers were not checked.
+
+This document records the superseded baseline-first reconciliation proposal at checkpoint `c4b13eb`; its migration paths and executable-chain descriptions are historical. The previous teammate-first 55-migration chain was verified only on the approved isolated disposable database. Phase 2 consolidates its final schema into 24 create-table migrations under `src/database/migrations/`. The consolidated chain has not been applied or tested, and no existing database may be modified.
+
+The classifications below explain source provenance and earlier reconciliation decisions. Historical source files are recoverable from Git checkpoint `c4b13eb`; the source-migration directories are no longer in the working tree.
 
 ## Executable additions
 
@@ -90,9 +96,9 @@ Executable chain: 23 unchanged baseline migrations plus 16 added migrations.
 
 After explicit approval, provision a new empty, isolated loopback MySQL test database distinct from every development and production database. Verify its server identity, database name, connectivity and emptiness without relying on existing environment credentials or modifying existing targets. Back up any fixture-only state, run the baseline and reconciled migrations there, inspect columns, enum definitions, checks, foreign keys and indexes, run the guarded database suite plus representative transaction/rollback and guest-identity scenarios, and verify legacy unknown balances are never inferred. Retain the database for inspection on failure; remove only the approved disposable resources after review. No step is authorized against an existing development database.
 
-## Full-tree source verification additions
+## Full-tree source verification additions (historical)
 
-The following original files were recovered after comparing both entire source trees. They are preserved unchanged outside the executable chain. The create-table migrations duplicate tables already created by the baseline; the final migration adds `announced` columns already present in both baseline plan tables. Their definitions may differ and remain source material, not verified executable replacements.
+The following inventory records original source paths and exclusion reasons from the earlier baseline-first strategy. The original files remain available in Git checkpoint `c4b13eb`; they are not part of the current executable migration directory. The consolidated migrations encode the approved final schema directly.
 
 | Commit | Archived original migration | Exclusion reason |
 |---|---|---|

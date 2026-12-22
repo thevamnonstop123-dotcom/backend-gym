@@ -52,65 +52,35 @@ const sequelizeCli = path.join(
 const seederName = '20261202000004-initialize-system-roles.js';
 const systemRoles = ['Admin', 'Receptionist', 'Trainer', 'Accountant'];
 const migrationNames = [
-  '001-20261202000000-create-roles.js',
-  '002-20261202000001-create-users.js',
-  '003-20261202000002-create-staff.js',
-  '004-20261202000003-create-auth-sessions.js',
-  '005-20261208073204-create-members.js',
-  '006-20261208073231-create-guests.js',
-  '007-20261208073303-create-membership-plans.js',
-  '008-20261208073341-create-daily-passes.js',
-  '009-20261208073411-create-promotions.js',
-  '010-20261208073444-create-subscriptions.js',
-  '011-20261208073518-create-payments.js',
-  '012-20261207111809-create-trainers.js',
-  '013-20261207112419-create-gym-member-attendances.js',
-  '014-20261207112446-create-staff-work-attendance.js',
-  '015-20261207112509-create-gym-classes.js',
-  '016-20261207112534-create-class-bookings.js',
-  '017-20261207112615-create-class-attendance.js',
-  '018-20261208000005-create-equipment.js',
-  '019-20261208000006-create-expense-categories.js',
-  '020-20261208000012-create-expenses.js',
-  '021-20261208000015-create-staff-reports.js',
-  '022-20261208000017-create-notifications.js',
-  '023-20261208000018-create-notification-recipients.js',
-  '024-20261210043944-add-guest-attendance-unique-index.js',
-  '025-20261209015005-create-pending-registration.js',
-  '026-20261209015056-add-extra-columns-to-existing-tables.js',
-  '027-20261209044811-add-history-and-announce-meta-to-membership-plans.js',
-  '028-20261209045244-add-history-and-announce-meta-to-daily-passes.js',
-  '029-20261209045421-add-snapshots-to-subscriptions.js',
-  '030-20261209045636-add-announce-and-history-to-promotions.js',
-  '031-20261209045746-add-snapshots-to-payments.js',
-  '032-20261209121605-rename-plan-benefits-to-description-in-promotions.js',
-  '033-20261209121914-change-description-to-json-in-promotions.js',
-  '034-20261209123806-recreate-promotions-table.js',
-  '035-20261210135600-add-applicable-to-promotions.js',
-  '036-20261213162913-update-members-for-ui.js',
-  '037-20261213163004-update-subscriptions-for-ui.js',
-  '038-20261213163141-update-payments-for-ui.js',
-  '039-20261213163932-drop-pending-registrations-table.js',
-  '040-20261213164346-drop-pending-registrations-underscore.js',
-  '041-20261214015409-add-subscription-code-to-subscriptions.js',
-  '042-20261214030000-add-pending-registration-data-to-payments.js',
-  '043-20261214100000-remove-effective-dates-from-membership-plans.js',
-  '044-20261214120000-remove-effective-dates-from-daily-passes.js',
-  '045-20261214130000-match-guests-by-name-and-phone.js',
-  '046-20261214150000-add-partial-payment-status.js',
-  '047-20261215000000-add-guest-access-status.js',
-  '048-20261215010000-reconcile-promotion-columns.js',
-  '049-20261216000000-create-membership-settings.js',
-  '050-20261218032123-drop-registration-fee-from-membership-plans.js',
-  '051-20261218033110-add-switched-to-subscriptions-status.js',
-  '052-20261220032446-drop-currency-from-plans-passes-payments.js',
-  '053-20261220033006-add-credit-balance-to-members.js',
-  '054-20261220142041-drop-print-count-from-payments.js',
-  '055-20261221041158-add-created-by-audit-to-payments.js'
+  '001-create-roles.js',
+  '002-create-users.js',
+  '003-create-staff.js',
+  '004-create-auth-sessions.js',
+  '005-create-members.js',
+  '006-create-guests.js',
+  '007-create-membership-plans.js',
+  '008-create-daily-passes.js',
+  '009-create-promotions.js',
+  '010-create-membership-settings.js',
+  '011-create-trainers.js',
+  '012-create-gym-member-attendances.js',
+  '013-create-staff-work-attendance.js',
+  '014-create-gym-classes.js',
+  '015-create-subscriptions.js',
+  '016-create-payments.js',
+  '017-create-class-bookings.js',
+  '018-create-class-attendance.js',
+  '019-create-equipment.js',
+  '020-create-expense-categories.js',
+  '021-create-expenses.js',
+  '022-create-staff-reports.js',
+  '023-create-notifications.js',
+  '024-create-notification-recipients.js'
 ];
 const expectedModelTables = {
   Role: 'roles', User: 'users', Staff: 'staff', AuthSession: 'auth_sessions',
-  Member: 'members', Guest: 'guests', MembershipPlan: 'membership_plans', DailyPass: 'daily_passes',
+  Member: 'members', Guest: 'guests', MembershipPlan: 'membership_plans', MembershipSettings: 'membership_settings',
+  DailyPass: 'daily_passes',
   Promotion: 'promotions', Equipment: 'equipment', ExpenseCategory: 'expense_categories', Trainer: 'trainers',
   Subscription: 'subscriptions', GymClass: 'gym_classes', GymMemberAttendance: 'gym_member_attendances',
   StaffWorkAttendance: 'staff_work_attendance', Expense: 'expenses', Payment: 'payments',
@@ -148,7 +118,6 @@ const expectedAssociations = [
   ['GymClass', 'staffReports', 'HasMany', 'StaffReport', 'relatedClassId'], ['StaffReport', 'relatedGymClass', 'BelongsTo', 'GymClass', 'relatedClassId'],
   ['GymClass', 'classAttendances', 'HasMany', 'ClassAttendance', 'classId'], ['ClassAttendance', 'gymClass', 'BelongsTo', 'GymClass', 'classId'],
   ['Member', 'classAttendances', 'HasMany', 'ClassAttendance', 'memberId'], ['ClassAttendance', 'member', 'BelongsTo', 'Member', 'memberId'],
-  ['Guest', 'classAttendances', 'HasMany', 'ClassAttendance', 'guestId'], ['ClassAttendance', 'guest', 'BelongsTo', 'Guest', 'guestId'],
   ['ClassBooking', 'classAttendance', 'HasOne', 'ClassAttendance', 'bookingId'], ['ClassAttendance', 'classBooking', 'BelongsTo', 'ClassBooking', 'bookingId'],
   ['User', 'recordedClassAttendances', 'HasMany', 'ClassAttendance', 'recordedBy'], ['ClassAttendance', 'recordedByUser', 'BelongsTo', 'User', 'recordedBy'],
   ['User', 'createdNotifications', 'HasMany', 'Notification', 'createdByUserId'], ['Notification', 'createdByUser', 'BelongsTo', 'User', 'createdByUserId'],
@@ -170,6 +139,7 @@ const expectedSchemaTables = [
   'gym_member_attendances',
   'members',
   'membership_plans',
+  'membership_settings',
   'notification_recipients',
   'notifications',
   'payments',
@@ -185,7 +155,7 @@ const expectedSchemaTables = [
   'class_attendance'
 ];
 expectedSchemaTables.sort();
-const foundationTables = ['daily_passes', 'equipment', 'expense_categories', 'guests', 'members', 'membership_plans', 'promotions', 'trainers'];
+const foundationTables = ['daily_passes', 'equipment', 'expense_categories', 'guests', 'members', 'membership_plans', 'membership_settings', 'promotions', 'trainers'];
 const remainingTables = expectedSchemaTables.filter((name) => ![
   'auth_sessions', 'roles', 'staff', 'users', ...foundationTables
 ].includes(name));
@@ -359,6 +329,7 @@ async function assertFoundationSchema() {
     guests: ['guest_id', 'full_name', 'phone'],
     members: ['member_id', 'member_code', 'full_name', 'phone'],
     membership_plans: ['plan_id', 'name', 'duration_months', 'price', 'status'],
+    membership_settings: ['id', 'registration_fee'],
     promotions: ['promotion_id', 'code', 'title', 'status'],
     trainers: ['trainer_id', 'staff_id', 'created_at', 'updated_at']
   })) {
@@ -366,6 +337,11 @@ async function assertFoundationSchema() {
   }
   assert.ok(!namesByTable.daily_passes.includes('currency'));
   assert.ok(!namesByTable.membership_plans.includes('currency'));
+  assert.ok(!namesByTable.membership_plans.includes('registration_fee'));
+  assert.ok(!namesByTable.membership_plans.includes('effective_from'));
+  assert.ok(!namesByTable.membership_plans.includes('effective_to'));
+  assert.ok(!namesByTable.daily_passes.includes('effective_from'));
+  assert.ok(!namesByTable.daily_passes.includes('effective_to'));
 
   const constraints = await queryRows(
     `SELECT tc.TABLE_NAME AS tableName, tc.CONSTRAINT_NAME AS constraintName, tc.CONSTRAINT_TYPE AS constraintType
@@ -401,7 +377,7 @@ async function assertRemainingSchema() {
   const actual = Object.fromEntries(remainingTables.map((table) => [table, []]));
   for (const column of columns) actual[column.tableName].push(column.columnName);
   for (const [table, required] of Object.entries({
-    class_attendance: ['class_attendance_id', 'attendance_date', 'class_id', 'status'],
+    class_attendance: ['class_attendance_id', 'attendance_date', 'class_id', 'guest_name', 'guest_phone', 'status'],
     class_bookings: ['booking_id', 'class_id', 'member_id'],
     expenses: ['expense_id', 'category_id', 'amount'],
     gym_classes: ['class_id', 'trainer_id', 'name', 'starts_at', 'ends_at'],
@@ -417,6 +393,7 @@ async function assertRemainingSchema() {
   }
   assert.ok(!actual.payments.includes('currency'));
   assert.ok(!actual.payments.includes('print_count'));
+  assert.ok(!actual.class_attendance.includes('guest_id'));
 
   const typedColumns = await queryRows(
     `SELECT TABLE_NAME AS tableName, COLUMN_NAME AS columnName, COLUMN_TYPE AS columnType, IS_NULLABLE AS isNullable
@@ -426,7 +403,7 @@ async function assertRemainingSchema() {
        (table_name = 'gym_classes' AND column_name IN ('class_id', 'starts_at', 'ends_at', 'capacity')) OR
        (table_name = 'payments' AND column_name IN ('payment_id', 'amount', 'receipt_printed', 'base_amount_snapshot', 'paid_amount_snapshot')) OR
        (table_name = 'subscriptions' AND column_name IN ('subscription_id', 'member_id', 'plan_id', 'promotion_id', 'base_price_snapshot', 'final_amount_snapshot')) OR
-       (table_name = 'class_attendance' AND column_name IN ('class_attendance_id', 'attendance_date', 'member_id', 'guest_id'))
+       (table_name = 'class_attendance' AND column_name IN ('class_attendance_id', 'attendance_date', 'member_id', 'guest_name', 'guest_phone'))
      ) ORDER BY table_name, column_name`
   );
   const typedByName = new Map(
@@ -890,7 +867,7 @@ test('database migrations and constraints', { timeout: 60000 }, async (t) => {
       assert.equal((await m.StaffWorkAttendance.findByPk(workAttendance.staffWorkAttendanceId, { include: [{ model: m.Staff, as: 'staff' }] })).staff.staffId, staff.staffId);
       assert.equal((await m.Expense.findByPk(expense.expenseId, { include: [{ model: m.ExpenseCategory, as: 'expenseCategory' }] })).expenseCategory.categoryId, String(category.categoryId));
       assert.equal((await m.Promotion.findByPk(promotion.promotion_id, { include: [{ model: m.Subscription, as: 'subscriptions' }] })).subscriptions.length, 1);
-      assert.equal((await m.Guest.findByPk(guest.guestId, { include: [{ model: m.ClassAttendance, as: 'classAttendances' }, { model: m.Payment, as: 'payments' }] })).classAttendances.length, 0);
+      assert.equal((await m.Guest.findByPk(guest.guestId, { include: [{ model: m.Payment, as: 'payments' }] })).payments.length, 0);
       assert.equal((await m.DailyPass.findByPk(dailyPass.daily_pass_id, { include: [{ model: m.Payment, as: 'payments' }] })).payments.length, 0);
       assert.equal((await m.Subscription.findByPk(subscription.subscriptionId)).basePriceSnapshot, '12345678.91');
       assert.equal((await m.Payment.findByPk(payment.paymentId)).paidAmountSnapshot, '12345678.90');
@@ -1028,7 +1005,7 @@ test('database migrations and constraints', { timeout: 60000 }, async (t) => {
           `SELECT
              (SELECT status FROM members WHERE member_code = :memberCode) AS memberStatus,
              (SELECT visit_count FROM guests WHERE phone = :guestPhone) AS guestVisits,
-             (SELECT registration_fee FROM membership_plans WHERE name = :planName) AS registrationFee,
+             (SELECT registration_fee FROM membership_settings WHERE id = 1) AS registrationFee,
              (SELECT announced FROM membership_plans WHERE name = :planName) AS planAnnounced,
              (SELECT status FROM membership_plans WHERE name = :planName) AS planStatus,
              (SELECT announced FROM daily_passes WHERE tier = 'express') AS passAnnounced,
@@ -1040,9 +1017,9 @@ test('database migrations and constraints', { timeout: 60000 }, async (t) => {
           { memberCode, guestPhone, planName: `${suffix}-plan`, promotionCode, categoryName, staffId }
         );
         assert.deepEqual(defaults[0], {
-          memberStatus: 'active', guestVisits: 0, registrationFee: '0.00', planAnnounced: 0,
-          planStatus: 'inactive', passAnnounced: 0, passStatus: 'inactive', promotionUses: 0,
-          promotionStatus: 'inactive', categoryStatus: 'Active', trainerStatus: 'Active'
+          memberStatus: 'active', guestVisits: 0, registrationFee: '30000.00', planAnnounced: 0,
+          planStatus: 'active', passAnnounced: 0, passStatus: 'active', promotionUses: 0,
+          promotionStatus: 'active', categoryStatus: 'Active', trainerStatus: 'Active'
         });
       } finally {
         if (staffId) {

@@ -2,24 +2,16 @@
 
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const migration = require('../src/database/source-migrations/20261215010000-reconcile-promotion-columns');
+const { runMigration, tableDefinition, typeInfo } = require('./migration-test-utils');
+const migration = require('../src/database/migrations/009-create-promotions');
 
-test('promotion schema migration adds only columns missing from older schemas', async () => {
-  const added = [];
-  const queryInterface = {
-    async describeTable() {
-      return { description: {}, announced: {} };
-    },
-    async addColumn(table, name, definition) {
-      added.push({ table, name, definition });
-    },
-  };
-
-  await migration.up(queryInterface, { JSON: 'JSON', DATE: 'DATE' });
-
-  assert.deepEqual(added, [
-    { table: 'promotions', name: 'plan_benefits', definition: { type: 'JSON', allowNull: true } },
-    { table: 'promotions', name: 'announced_at', definition: { type: 'DATE', allowNull: true } },
-    { table: 'promotions', name: 'history', definition: { type: 'JSON', allowNull: true } },
-  ]);
+test('promotion creation migration defines both final benefit fields and history', async () => {
+  const calls = await runMigration(migration);
+  const table = tableDefinition(calls, 'promotions');
+  assert.equal(typeInfo(table.description).key, 'JSON');
+  assert.equal(typeInfo(table.plan_benefits).key, 'JSON');
+  assert.equal(typeInfo(table.announced_at).key, 'DATE');
+  assert.equal(typeInfo(table.history).key, 'JSON');
+  assert.equal(table.discount_type, undefined);
+  assert.equal(table.discount_value, undefined);
 });
