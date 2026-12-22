@@ -1,5 +1,9 @@
 # Phase 5 schema reconciliation inventory (historical)
 
+## Approved Phase 4.1B payment schema deviation
+
+The team lead approved `payments.item_name_snapshot VARCHAR(255)` in the consolidated fresh-schema migration, replacing the reference schema's `VARCHAR(120)` to preserve generated registration and settlement descriptions. After separate approval, the isolated MySQL 8.4.13 database was altered from VARCHAR(120) to VARCHAR(255). Captured before/after metadata matched for all other columns, indexes, constraints, tables, and seed records; SHOW CREATE now explicitly lists the unchanged character set and collation. Transactional checks verified Unicode payment boundaries and signed promotion bounds, then rolled back all fixtures. Other databases were not altered. The earlier Phase 3.1 comparison below predates this approved change.
+
 ## Phase 3.1 guest attendance index correction
 
 The consolidated class-attendance migration includes the guest-phone unique index from checkpoint `c4b13eb`, on `(attendance_date, class_id, guest_phone)`. On the approved isolated MySQL 8.4.13 database, all 24 migrations were rolled back and reapplied, the system-role seeder ran, and MySQL rejected duplicate guest attendance through the named index. Transactional test fixtures were rolled back; the consolidated schema and standard seeds remain. The live schema matched the saved reference for 24 tables, 265 column definitions excluding ordinal positions, 41 foreign-key semantics, eight checks, and index structures.

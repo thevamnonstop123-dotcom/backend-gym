@@ -40,6 +40,8 @@ test('Payment model maps the complete payments table using database column names
   ];
 
   assert.deepEqual(Object.keys(Payment.rawAttributes), expectedColumns);
+  assert.equal(Payment.rawAttributes.item_name_snapshot.type.options.length, 255);
+  assert.equal(Payment.rawAttributes.reference_id.type.options.length, 120);
   assert.deepEqual(Payment.rawAttributes.payment_type.values, [
     'membership',
     'registration',

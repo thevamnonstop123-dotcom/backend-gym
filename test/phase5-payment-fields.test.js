@@ -19,7 +19,7 @@ test('payment creation migration includes final Baka fields and exact legacy-com
     assert.ok(table[field], field);
   }
   assert.deepEqual(typeInfo(table.reference_id).args, [120]);
-  assert.deepEqual(typeInfo(table.item_name_snapshot).args, [120]);
+  assert.deepEqual(typeInfo(table.item_name_snapshot).args, [255]);
   assert.equal(table.remaining_amount.defaultValue, 0.0);
   assert.equal(table.currency, undefined);
 });

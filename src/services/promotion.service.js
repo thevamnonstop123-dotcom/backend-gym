@@ -296,7 +296,7 @@ async function createPromotion(input = {}) {
     );
     let bonusDays = sanitizeOptionalNumber(
       input.bonus_days ?? input.bonusDays,
-      { allowDecimal: false, min: 1, max: null, fieldName: 'bonus_days' }
+      { allowDecimal: false, min: 1, max: 2147483647, fieldName: 'bonus_days' }
     );
 
     if (benefitType === 'discount_percent') {
@@ -344,7 +344,7 @@ async function createPromotion(input = {}) {
     const maxUses = sanitizeOptionalNumber(input.max_uses ?? input.maxUses, {
       allowDecimal: false,
       min: 1,
-      max: null,
+      max: 2147483647,
       fieldName: 'max_uses',
     });
     const usedCount = 0;
@@ -490,7 +490,7 @@ async function updatePromotion(id, input = {}) {
         ? sanitizeOptionalNumber(input.bonus_days ?? input.bonusDays, {
             allowDecimal: false,
             min: 1,
-            max: null,
+            max: 2147483647,
             fieldName: 'bonus_days',
           })
         : undefined;
@@ -561,7 +561,7 @@ async function updatePromotion(id, input = {}) {
         ? sanitizeOptionalNumber(input.max_uses ?? input.maxUses, {
             allowDecimal: false,
             min: 1,
-            max: null,
+            max: 2147483647,
             fieldName: 'max_uses',
           })
         : promo.max_uses;

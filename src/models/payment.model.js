@@ -24,7 +24,7 @@ module.exports = (sequelize, DataTypes) =>
       guest_id: { type: DataTypes.BIGINT.UNSIGNED, allowNull: true },
       subscription_id: { type: DataTypes.BIGINT.UNSIGNED, allowNull: true },
       daily_pass_id: { type: DataTypes.BIGINT.UNSIGNED, allowNull: true },
-      item_name_snapshot: { type: DataTypes.STRING(150), allowNull: true },
+      item_name_snapshot: { type: DataTypes.STRING(255), allowNull: true },
       base_amount_snapshot: {
         type: DataTypes.DECIMAL(12, 2),
         allowNull: true,
@@ -43,7 +43,7 @@ module.exports = (sequelize, DataTypes) =>
         allowNull: false,
       },
       amount: { type: DataTypes.DECIMAL(12, 2), allowNull: false },
-      reference_id: { type: DataTypes.STRING(100), allowNull: true },
+      reference_id: { type: DataTypes.STRING(120), allowNull: true },
       stripe_invoice_id: { type: DataTypes.STRING(120), allowNull: true },
       stripe_payment_intent_id: {
         type: DataTypes.STRING(120),

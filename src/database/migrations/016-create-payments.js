@@ -48,7 +48,7 @@ module.exports = {
         onDelete: 'SET NULL'
       },
       item_name_snapshot: {
-        type: Sequelize.STRING(120),
+        type: Sequelize.STRING(255),
         allowNull: true
       },
       base_amount_snapshot: {

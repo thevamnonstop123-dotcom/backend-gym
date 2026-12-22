@@ -51,7 +51,7 @@ test("registration starts at the registration time and adds 30 days per plan mon
   };
   models.MembershipPlan.findByPk = async () => ({
     plan_id: 7,
-    name: "Monthly",
+    name: "😀".repeat(100),
     duration_months: 1,
     price: "100.00",
     registration_fee: "0.00",
@@ -115,6 +115,7 @@ test("registration starts at the registration time and adds 30 days per plan mon
     assert.equal(createdSubscription.discount_amount_snapshot, 10);
     assert.equal(createdSubscription.final_amount_snapshot, 110);
     assert.equal(createdSubscription.bonus_days, 0);
+    assert.equal(createdPayment.item_name_snapshot, `${"😀".repeat(100)} (Registration)`);
     assert.equal(createdPayment.amount, 110);
     assert.equal(createdPayment.status, "paid");
     assert.equal(promotionIncremented, true);
@@ -343,6 +344,7 @@ test("settling a pending registration copies its saved plan and promotion snapsh
     payment_id: 1,
     receipt_no: "REG-2026-0001",
     payment_type: "registration",
+    item_name_snapshot: `${"😀".repeat(100)} (Registration)`,
     amount: "50.00",
     paid_amount_snapshot: "50.00",
     remaining_amount: "50.00",
@@ -391,6 +393,7 @@ test("settling a pending registration copies its saved plan and promotion snapsh
       settle_amount: 20,
     });
 
+    assert.equal(firstSettlement.settlement_payment.item_name_snapshot, `${"😀".repeat(100)} (Registration) (Settlement)`);
     assert.equal(firstSettlement.settlement_payment.status, "partial");
     assert.equal(firstSettlement.settlement_payment.amount, 20);
     assert.match(firstSettlement.settlement_payment.receipt_no, /^REG-/);

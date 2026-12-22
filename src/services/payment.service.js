@@ -43,6 +43,16 @@ function normalizeEmptyToNull(val) {
   return trimmed === '' ? null : trimmed;
 }
 
+function normalizePaymentText(value, field, maximum) {
+  const normalized = normalizeEmptyToNull(value);
+  if (normalized !== null && Array.from(normalized).length > maximum) {
+    const error = new Error(`${field} must not exceed ${maximum} characters.`);
+    error.statusCode = 400;
+    throw error;
+  }
+  return normalized;
+}
+
 function resolveCreatorAudit(payload = {}, actor = null) {
   const src = actor && typeof actor === 'object' ? actor : {};
   const rawUserId =
@@ -324,7 +334,7 @@ async function createPaymentRecord(payload, externalTx = null, actor = null) {
         settled_from_receipt_no: normalizeEmptyToNull(
           payload.settled_from_receipt_no
         ),
-        item_name_snapshot: normalizeEmptyToNull(payload.item_name_snapshot),
+        item_name_snapshot: normalizePaymentText(payload.item_name_snapshot, 'item_name_snapshot', 255),
         promo_code_snapshot: normalizeEmptyToNull(payload.promo_code_snapshot),
         base_amount_snapshot: baseAmount,
         discount_amount_snapshot: discountAmount,
@@ -335,7 +345,7 @@ async function createPaymentRecord(payload, externalTx = null, actor = null) {
         mobile_provider: normalizeEmptyToNull(
           payload.mobile_provider ?? payload.mobileProvider
         ),
-        reference_id: normalizeEmptyToNull(payload.reference_id),
+        reference_id: normalizePaymentText(payload.reference_id, 'reference_id', 120),
         payment_proof_url: normalizeEmptyToNull(payload.payment_proof_url),
         stripe_invoice_id: normalizeEmptyToNull(payload.stripe_invoice_id),
         stripe_payment_intent_id: normalizeEmptyToNull(
