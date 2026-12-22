@@ -45,7 +45,7 @@ module.exports = {
         allowNull: true,
         defaultValue: Sequelize.literal('CURRENT_TIMESTAMP')
       }
-    });
+    }, { charset: 'utf8mb4', collate: 'utf8mb4_general_ci' });
   },
 
   async down(queryInterface) {

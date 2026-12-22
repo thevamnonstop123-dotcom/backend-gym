@@ -51,7 +51,7 @@ module.exports = {
         onUpdate: 'CASCADE',
         onDelete: 'SET NULL'
       }
-    });
+    }, { charset: 'utf8mb4', collate: 'utf8mb4_general_ci' });
 
     await queryInterface.addIndex('class_bookings', ['class_id'], {
       name: 'idx_class_bookings_class_id'

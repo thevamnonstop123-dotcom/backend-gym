@@ -95,7 +95,7 @@ module.exports = {
         allowNull: false,
         defaultValue: Sequelize.literal('CURRENT_TIMESTAMP')
       }
-    }, { engine: 'InnoDB' });
+    }, { engine: 'InnoDB', charset: 'utf8mb4', collate: 'utf8mb4_general_ci' });
 
     await queryInterface.addIndex('promotions', ['code'], {
       name: 'promotions_code_unique',

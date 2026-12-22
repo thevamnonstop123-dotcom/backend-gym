@@ -64,6 +64,8 @@ Invoke-RestMethod http://localhost:3000/api/health
      CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
    ```
 
+   `CREATE DATABASE IF NOT EXISTS` does not change an existing database's collation. All application tables and ordinary character columns require `utf8mb4_general_ci`; the two authentication token columns retain `ascii_bin`. The guarded migration command refuses an incompatible database default. Existing databases require a separate backup, collision assessment and conversion plan.
+
 4. Configure `.env` before running database commands. Supply the required database settings, JWT secret, token settings, issuer, audience, and applicable CORS settings. See the [database setup guide](docs/guides/database-setup.md) for safe local MySQL account options and troubleshooting.
 
 5. Generate a private JWT signing secret and place it only in `JWT_SECRET` in `.env`:
@@ -85,12 +87,12 @@ Invoke-RestMethod http://localhost:3000/api/health
 7. Verify configuration and initialize the development database:
 
    ```bash
-   npm run db:check
    npm run db:migrate
    npm run db:seed
+   npm run db:check
    ```
 
-   `npm run db:check` only verifies connectivity and inspects the Staff schema. It succeeds for a newly created empty database and reports that migrations are still required. Run migrations before seeding. Use `npm run db:migrate:status` whenever you need to inspect migration state.
+   `npm run db:migrate` first checks the database default before invoking the migration CLI. `npm run db:check` authenticates and verifies all application table and character-column collations after migration; missing tables or incompatible collations cause a failure. Run migrations before seeding. Use `npm run db:migrate:status` whenever you need to inspect migration state.
 
 8. Create an initial Admin account through the trusted local CLI:
 
@@ -138,9 +140,9 @@ Run these from the repository root.
 | `npm start` | Start the API normally. |
 | `npm test` | Run database-independent application tests. |
 | `npm run test:db` | Run guarded MySQL integration tests against `TEST_DB_NAME`. |
-| `npm run db:check` | Verify database connectivity and inspect the expected Staff schema without writing data. |
+| `npm run db:check` | Verify connectivity, Staff schema and application collations without writing data; mismatches fail. |
 | `npm run db:migrate:status` | Show Sequelize migration status. |
-| `npm run db:migrate` | Apply approved migrations. |
+| `npm run db:migrate` | Check the database default, then apply approved migrations. |
 | `npm run db:seed` | Add missing fixed system roles. |
 | `npm run admin:create` | Interactively create a local-development Admin account. |
 | `npm run admin:deactivate` | Interactively deactivate an Admin account while preserving at least one eligible Admin. |

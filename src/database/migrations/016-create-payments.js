@@ -150,7 +150,7 @@ module.exports = {
         type: Sequelize.JSON,
         allowNull: true
       }
-    });
+    }, { charset: 'utf8mb4', collate: 'utf8mb4_general_ci' });
 
     await queryInterface.addIndex('payments', ['created_by_user_id'], {
       name: 'idx_payments_created_by_user_id'

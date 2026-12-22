@@ -1,5 +1,7 @@
 'use strict';
 
+const { assertDatabaseCollation } = require('../assert-database-collation');
+
 module.exports = {
   async up(queryInterface, Sequelize) {
     const internalTables = new Set(['SequelizeMeta', 'SequelizeData']);
@@ -13,6 +15,8 @@ module.exports = {
         'The consolidated migration baseline requires an empty fresh database; existing application tables were detected.'
       );
     }
+
+    await assertDatabaseCollation(queryInterface.sequelize);
 
     await queryInterface.createTable(
       'roles',

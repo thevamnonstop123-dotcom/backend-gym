@@ -1,3 +1,9 @@
 # Project11 integration handover
 
 Phase 4.1B made no verified Project11-specific corrections. Historical handover entries remain to be completed before final integration.
+
+## Phase 4.2A collation standardization
+
+The owner approved `utf8mb4_general_ci` for database, table and ordinary character-column defaults, with binary Auth token exceptions. Project11-related migrations for trainers, gym-member attendance, staff-work attendance, gym classes, class bookings and class attendance now explicitly request the standard table collation. No other column, key or business rule was intentionally changed. The guarded migration command rejects an incompatible database default before launching the CLI. Existing databases are not converted by these edits.
+
+This differs from the earlier reference schema's `utf8mb4_0900_ai_ci` tables: MySQL comparison, uniqueness and ordering can change, including trailing spaces and some Unicode characters. Existing databases require a verified backup, collision assessment and separately approved conversion plan. After separately approved isolated rebuild, all 24 migrations, standard seeding and strict database checks passed on MySQL 8.4.13. Metadata verified all 24 table defaults, 90 ordinary character columns and both binary token exceptions; normalized schema definitions, indexes, constraints and foreign keys matched the pre-rebuild capture except approved collation changes. Case/accent and representative uniqueness fixtures passed and were rolled back. The actual application entry point and read-only HTTP checks passed; database authentication was verified separately. The initial guarded migration attempt failed because it forwarded the environment twice; the wrapper was corrected and focused argument regression tests passed before the successful retry.

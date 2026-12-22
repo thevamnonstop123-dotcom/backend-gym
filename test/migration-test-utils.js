@@ -33,7 +33,7 @@ Sequelize.literal = (sql) => ({ key: 'LITERAL', sql });
 async function runMigration(migration, existingTables = []) {
   const calls = [];
   const queryInterface = new Proxy(
-    { showAllTables: async () => existingTables },
+    { showAllTables: async () => existingTables, sequelize: { query: async () => [{ charset: 'utf8mb4', collation: 'utf8mb4_general_ci' }] } },
     {
       get(target, property) {
         if (property in target) return target[property];

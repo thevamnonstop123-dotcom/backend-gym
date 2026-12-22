@@ -49,7 +49,7 @@ module.exports = {
         type: Sequelize.DATEONLY,
         allowNull: true
       }
-    });
+    }, { charset: 'utf8mb4', collate: 'utf8mb4_general_ci' });
 
     await queryInterface.addIndex('guests', ['full_name', 'phone'], {
       unique: true,

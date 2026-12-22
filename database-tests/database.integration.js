@@ -267,39 +267,34 @@ async function assertTestDatabaseCollation() {
 
   assert.deepEqual(rows.length, 1);
   assert.equal(rows[0].charset, 'utf8mb4');
-  assert.ok(
-    ['utf8mb4_general_ci', 'utf8mb4_0900_ai_ci'].includes(rows[0].collation),
-    `Unexpected database collation: ${rows[0].collation}`
-  );
+  assert.equal(rows[0].collation, 'utf8mb4_general_ci');
 }
 
 async function assertApplicationCollations() {
   const tables = await queryRows(
     `SELECT TABLE_NAME AS tableName, TABLE_COLLATION AS collation
-     FROM information_schema.tables
-     WHERE table_schema = DATABASE()
-       AND table_name IN ('roles', 'users', 'staff', 'auth_sessions')
-     ORDER BY table_name`
+     FROM information_schema.tables WHERE table_schema = DATABASE()
+       AND table_name IN (:tables) ORDER BY table_name`,
+    { tables: expectedSchemaTables }
   );
-  assert.deepEqual(tables, [
-    { tableName: 'auth_sessions', collation: 'utf8mb4_general_ci' },
-    { tableName: 'roles', collation: 'utf8mb4_general_ci' },
-    { tableName: 'staff', collation: 'utf8mb4_general_ci' },
-    { tableName: 'users', collation: 'utf8mb4_general_ci' }
-  ]);
+  assert.deepEqual(tables.map((table) => table.tableName), expectedSchemaTables);
+  for (const table of tables) assert.equal(table.collation, 'utf8mb4_general_ci', table.tableName);
 
-  const tokenColumns = await queryRows(
-    `SELECT COLUMN_NAME AS columnName, CHARACTER_SET_NAME AS charset, COLLATION_NAME AS collation
-     FROM information_schema.columns
-     WHERE table_schema = DATABASE()
-       AND table_name = 'auth_sessions'
-       AND column_name IN ('token_hash', 'token_family')
-     ORDER BY column_name`
+  const columns = await queryRows(
+    `SELECT TABLE_NAME AS tableName, COLUMN_NAME AS columnName,
+            CHARACTER_SET_NAME AS charset, COLLATION_NAME AS collation
+     FROM information_schema.columns WHERE table_schema = DATABASE()
+       AND table_name IN (:tables) AND COLLATION_NAME IS NOT NULL`,
+    { tables: expectedSchemaTables }
   );
-  assert.deepEqual(tokenColumns, [
-    { columnName: 'token_family', charset: 'ascii', collation: 'ascii_bin' },
-    { columnName: 'token_hash', charset: 'ascii', collation: 'ascii_bin' }
-  ]);
+  const tokenColumns = new Set();
+  for (const column of columns) {
+    const token = column.tableName === 'auth_sessions' && ['token_hash', 'token_family'].includes(column.columnName);
+    if (token) tokenColumns.add(column.columnName);
+    assert.equal(column.charset, token ? 'ascii' : 'utf8mb4', `${column.tableName}.${column.columnName}`);
+    assert.equal(column.collation, token ? 'ascii_bin' : 'utf8mb4_general_ci', `${column.tableName}.${column.columnName}`);
+  }
+  assert.deepEqual([...tokenColumns].sort(), ['token_family', 'token_hash']);
 }
 
 async function assertFoundationSchema() {

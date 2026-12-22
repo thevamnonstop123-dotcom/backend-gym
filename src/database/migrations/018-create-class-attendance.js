@@ -58,7 +58,7 @@ module.exports = {
         onUpdate: 'CASCADE',
         onDelete: 'RESTRICT'
       }
-    });
+    }, { charset: 'utf8mb4', collate: 'utf8mb4_general_ci' });
 
     await queryInterface.addIndex(
       'class_attendance',

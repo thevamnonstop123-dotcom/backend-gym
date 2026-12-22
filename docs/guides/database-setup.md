@@ -87,7 +87,7 @@ Copy the generated value privately into the `JWT_SECRET` entry in `.env`, then k
 
 ## Create databases
 
-The default development database is `otm_gym_dev`; the default test name is `otm_gym_dev_test`. `TEST_DB_NAME` may use another name, but it must differ from `DB_NAME`. Create the databases with phpMyAdmin or MySQL. Application migrations use `utf8mb4_general_ci` table defaults while preserving intentional column-specific collations:
+The default development database is `otm_gym_dev`; the default test name is `otm_gym_dev_test`. `TEST_DB_NAME` may use another name, but it must differ from `DB_NAME`. Create the databases with phpMyAdmin or MySQL. All 24 application table defaults and ordinary character columns use `utf8mb4` / `utf8mb4_general_ci`. The approved exceptions are `auth_sessions.token_hash` and `token_family`, which use `ascii` / `ascii_bin`. Existing binary status checks remain unchanged:
 
 ```sql
 CREATE DATABASE IF NOT EXISTS `otm_gym_dev`
@@ -99,27 +99,22 @@ CREATE DATABASE IF NOT EXISTS `otm_gym_dev_test`
   COLLATE utf8mb4_general_ci;
 ```
 
-Create the test database only when running the integration suite. Do not point database tests at `otm_gym_dev`. `CREATE DATABASE IF NOT EXISTS` does not prove an existing database is empty and does not remove existing tables or data; the guarded integration suite will refuse a populated or unexpected test database.
+Create the test database only when running the integration suite. Do not point database tests at `otm_gym_dev`. `CREATE DATABASE IF NOT EXISTS` does not change an existing database default, prove it is empty, or remove existing tables or data; the guarded integration suite will refuse a populated or unexpected test database.
 
-Verify that the configured development connection works:
-
-```bash
-npm run db:check
-```
-
-This command authenticates, performs a read-only Staff schema compatibility report, closes its connection, and does not create, alter, or remove tables.
+The guarded `npm run db:migrate` command checks the database default before launching the Sequelize CLI, so an incompatible default fails before migration metadata or application tables are created. The first migration repeats the check as a safeguard for direct CLI use; invoking Sequelize CLI directly can create its own metadata table before that safeguard. The guarded command accepts `--env`, `--to` and `--debug`; alternate CLI configuration or connection URL options are rejected to prevent checking a different target. Use the project environment configuration and `npm run db:migrate -- --env test` for the configured test database.
 
 ## Apply schema and system roles
 
 For migration management, inspect status, apply pending migrations, and initialize fixed roles:
 
 ```bash
-npm run db:migrate:status
 npm run db:migrate
 npm run db:seed
+npm run db:check
+npm run db:migrate:status
 ```
 
-The completed migration set creates 23 application tables. Do not use `sequelize.sync()` or manually alter a shared schema. Create a new migration for an approved future schema change.
+The completed migration set creates 24 application tables. `npm run db:check` authenticates and verifies all 24 table collations and all character columns; missing tables, incompatible defaults or unexpected token collations produce a nonzero result. Do not use `sequelize.sync()` or manually alter a shared schema. Create a new migration for an approved future schema change.
 
 Security hardening introduced no database migrations. A development database with the current Staff schema does not need to be rebuilt solely for this security release.
 
@@ -138,11 +133,11 @@ Replace `7` with the chosen existing user ID. Equipment loads only into an empty
 
 The CLI stores completed seeder filenames in `SequelizeData`. If an earlier run recorded either sample filename, the optional command can skip it even after the file has moved. Inspect that history and the target data before proceeding; do not edit seeder history manually. The safeguards check the configured loopback target and connected database name, but cannot prove that a local tunnel does not lead to a remote server or that a database is disposable; the operator must verify both.
 
-For an existing database, inspect status and back up needed local data before any coordinated recovery. A rebuild removes schema data and history; it is never normal troubleshooting and must not be used for shared, production, or unknown databases.
+For an existing database, arrange a verified backup, collision assessment and approved conversion plan before any coordinated recovery. Changing collation changes equality, uniqueness and ordering: for example, trailing spaces and distinct supplementary characters may compare differently. A rebuild removes schema data and history; it is never normal troubleshooting and must not be used for shared, production, or unknown databases.
 
 ## Synchronize an existing local database
 
-Sequelize records completed migration filenames in `SequelizeMeta`. It does not rerun a migration merely because its file later changes. The current 23-migration set includes columns and CHECK constraints that were consolidated into original table-creation migrations, so a database that already recorded those migrations is not changed automatically.
+Sequelize records completed migration filenames in `SequelizeMeta`. It does not rerun a migration merely because its file later changes. The current 24-migration set includes columns and CHECK constraints that were consolidated into original table-creation migrations, so a database that already recorded those migrations is not changed automatically.
 
 Use the path that matches your database:
 
@@ -151,10 +146,10 @@ Use the path that matches your database:
 Create the database as shown above, then run:
 
 ```bash
-npm run db:check
-npm run db:migrate:status
 npm run db:migrate
 npm run db:seed
+npm run db:check
+npm run db:migrate:status
 npm run admin:create
 ```
 

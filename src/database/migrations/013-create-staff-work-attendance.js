@@ -52,7 +52,7 @@ module.exports = {
         onUpdate: 'CASCADE',
         onDelete: 'RESTRICT'
       }
-    });
+    }, { charset: 'utf8mb4', collate: 'utf8mb4_general_ci' });
 
     await queryInterface.addIndex('staff_work_attendance', ['staff_id', 'date'], {
       name: 'idx_staff_work_att_staff_date'

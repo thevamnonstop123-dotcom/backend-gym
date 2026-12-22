@@ -39,7 +39,7 @@ module.exports = {
         type: Sequelize.DATE(3),
         allowNull: true
       }
-    });
+    }, { charset: 'utf8mb4', collate: 'utf8mb4_general_ci' });
 
     await queryInterface.addIndex('gym_member_attendances', ['member_id'], {
       name: 'idx_gym_member_att_member_id'
