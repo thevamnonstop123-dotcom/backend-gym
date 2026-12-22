@@ -107,6 +107,35 @@ test('public key retrieval defaults to false when absent', () => {
   assert.equal(config.dialectOptions.decimalNumbers, false);
 });
 
+test('development uses an optional local socket and otherwise retains TCP configuration', () => {
+  const socket = readConfiguration({ DB_SOCKET_PATH: '/tmp/mysql.sock' });
+  const tcp = readConfiguration({ DB_SOCKET_PATH: undefined });
+  assert.equal(socket.dialectOptions.socketPath, '/tmp/mysql.sock');
+  assert.equal(tcp.dialectOptions.socketPath, undefined);
+  assert.equal(tcp.host, 'localhost');
+  assert.equal(tcp.port, 3306);
+});
+
+test('development socket requires an absolute path and loopback host', () => {
+  for (const overrides of [
+    { DB_SOCKET_PATH: 'mysql.sock' },
+    { DB_SOCKET_PATH: '/tmp/mysql.sock', DB_HOST: 'mysql.example.test' }
+  ]) {
+    const result = loadConfiguration(overrides);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /DB_SOCKET_PATH requires an absolute path and loopback DB_HOST/);
+  }
+});
+
+test('development socket does not affect test or production connections', () => {
+  const overrides = { DB_SOCKET_PATH: '/tmp/development.sock', TEST_DB_SOCKET_PATH: '/tmp/test.sock' };
+  const testConfig = readConfiguration({ ...overrides, NODE_ENV: 'test' });
+  const production = readConfiguration({ ...overrides, NODE_ENV: 'production' });
+  assert.equal(testConfig.database, 'otm_gym_test');
+  assert.equal(testConfig.dialectOptions.socketPath, '/tmp/test.sock');
+  assert.equal(production.dialectOptions.socketPath, undefined);
+});
+
 test('development allows public key retrieval on localhost', () => {
   const config = readConfiguration({ DB_ALLOW_PUBLIC_KEY_RETRIEVAL: 'true' });
 

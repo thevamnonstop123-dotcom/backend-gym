@@ -122,9 +122,10 @@ function getDatabaseConfig(environment) {
     throw new Error('TEST_DB_NAME must be different from DB_NAME.');
   }
 
-  const testSocketPath = environment === 'test' ? process.env.TEST_DB_SOCKET_PATH : undefined;
-  if (testSocketPath && (!isLoopbackHost(host) || !path.isAbsolute(testSocketPath))) {
-    throw new Error('TEST_DB_SOCKET_PATH requires an absolute path and loopback DB_HOST.');
+  const socketVariable = environment === 'test' ? 'TEST_DB_SOCKET_PATH' : environment === 'development' ? 'DB_SOCKET_PATH' : undefined;
+  const socketPath = socketVariable ? process.env[socketVariable] : undefined;
+  if (socketPath && (!isLoopbackHost(host) || !path.isAbsolute(socketPath))) {
+    throw new Error(`${socketVariable} requires an absolute path and loopback DB_HOST.`);
   }
 
   return Object.freeze({
@@ -140,7 +141,7 @@ function getDatabaseConfig(environment) {
       supportBigNumbers: true,
       bigNumberStrings: true,
       decimalNumbers: false,
-      ...(testSocketPath ? { socketPath: testSocketPath } : {})
+      ...(socketPath ? { socketPath } : {})
     }
   });
 }

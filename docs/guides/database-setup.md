@@ -44,7 +44,9 @@ On Windows, retain the file in a user-private directory and review normal file-s
 | `DB_HOST` | MySQL host. |
 | `DB_PORT` | MySQL TCP port. |
 | `DB_NAME` | Development database name. |
+| `DB_SOCKET_PATH` | Optional development-only Unix socket, using an absolute path and loopback `DB_HOST`; omit or leave empty for TCP. |
 | `TEST_DB_NAME` | Separate integration-test database; it defaults to `<DB_NAME>_test` when omitted. |
+| `TEST_DB_SOCKET_PATH` | Optional test-only Unix socket, independent of `DB_SOCKET_PATH`, with the same path and host requirements. |
 | `DB_USER` | Database account name. |
 | `DB_PASSWORD` | Database account password; its presence is always required. |
 | `DB_ALLOW_PUBLIC_KEY_RETRIEVAL` | Optional local compatibility setting; defaults to `false`. |
@@ -72,6 +74,8 @@ DB_PASSWORD=your_private_local_password
 Do not copy either example as real credentials. Keep production accounts non-root, password-protected, and least-privileged.
 
 For local development or test only, an explicitly empty `DB_PASSWORD` is accepted when `DB_HOST` is a loopback host (`localhost`, `127.0.0.1`, or `::1`). It is not accepted for remote connections or production. A dedicated password-protected MySQL account is preferred even locally; production must use a dedicated non-root account with a non-empty password.
+
+For a local MySQL Unix socket, set `DB_SOCKET_PATH` to the server's absolute socket path, for example `/var/run/mysqld/mysqld.sock`, and keep `DB_HOST` loopback. Discover the actual path on your installation with `SELECT @@socket` through an authenticated MySQL session. Runtime, migrations, seeders, the connection checker and Admin CLI share this setting. Test connections use only `TEST_DB_SOCKET_PATH`; production ignores both socket variables. The configured database account and password are still required.
 
 If a local MySQL installation reports an RSA public-key retrieval error, `DB_ALLOW_PUBLIC_KEY_RETRIEVAL=true` is allowed only for a loopback development or test connection. It accepts an untrusted RSA public key and is not appropriate for remote or production databases. Use TLS or an authenticated server-key approach outside local development.
 

@@ -40,7 +40,9 @@ test('payment report maps teammate payment fields to the existing report contrac
 test('isolated database socket is restricted to test configuration', () => {
   const { getDatabaseConfig } = require('../src/config/env');
   const previous = process.env.TEST_DB_SOCKET_PATH;
+  const previousDevelopmentSocket = process.env.DB_SOCKET_PATH;
   try {
+    delete process.env.DB_SOCKET_PATH;
     process.env.TEST_DB_SOCKET_PATH = '/tmp/isolated-integration/mysql.sock';
     assert.equal(getDatabaseConfig('test').dialectOptions.socketPath, '/tmp/isolated-integration/mysql.sock');
     assert.equal(getDatabaseConfig('development').dialectOptions.socketPath, undefined);
@@ -49,5 +51,7 @@ test('isolated database socket is restricted to test configuration', () => {
   } finally {
     if (previous === undefined) delete process.env.TEST_DB_SOCKET_PATH;
     else process.env.TEST_DB_SOCKET_PATH = previous;
+    if (previousDevelopmentSocket === undefined) delete process.env.DB_SOCKET_PATH;
+    else process.env.DB_SOCKET_PATH = previousDevelopmentSocket;
   }
 });
