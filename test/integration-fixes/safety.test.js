@@ -70,17 +70,3 @@ test('payment report rejects unsafe bigint IDs without rounding', async () => {
   await assert.rejects(report.getPaymentReport({ from: '2026-12-01', to: '2026-12-31', status: 'paid', page: 1, limit: 10 }, { models }), report.PaymentReportUnavailableError);
   assert.equal(calls, 2);
 });
-
-test('payment report limits totals to MMK and does not date paid rows from creation', async () => {
-  const { Op } = require('sequelize');
-  let captured;
-  const models = { Member: {}, Guest: {}, Payment: {
-    async findAndCountAll(options) { captured = options.where; return { rows: [], count: 0 }; },
-    async findAll() { return []; }
-  } };
-  await report.getPaymentReport({ from: '2026-12-01', to: '2026-12-31', status: 'all', page: 1, limit: 10 }, { models });
-  assert.deepEqual(captured[Op.and][0], { currency: 'MMK' });
-  const branches = captured[Op.and][1][Op.or];
-  assert.equal(branches[0].status, 'paid');
-  assert.equal(branches[1].status[Op.ne], 'paid');
-});

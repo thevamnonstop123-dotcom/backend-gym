@@ -16,7 +16,7 @@ test('history analytics preserves DECIMAL strings and distinguishes missing lega
   models.DailyPass.findAll = async () => [];
   models.Promotion.findAll = async () => [];
   models.Payment.findAll = async () => [
-    { payment_id: '1', currency: 'MMK', base_amount_snapshot: '90071992547409.91', discount_amount_snapshot: '0.01', paid_amount_snapshot: '90071992547409.90', paid_at: '2026-12-11' },
+    { payment_id: '1', base_amount_snapshot: '90071992547409.91', discount_amount_snapshot: '0.01', paid_amount_snapshot: '90071992547409.90', paid_at: '2026-12-11' },
     { payment_id: '2', amount: '22.22', paid_at: '2026-12-11' },
   ];
   try {
@@ -51,7 +51,7 @@ test('history analytics filters eligible payments before detail limiting and sum
     paymentQuery = query;
     // Simulate MySQL: without a date predicate the newest non-matching row
     // wins the old query's limit; with it, older matching records are returned.
-    if (!query.where?.paid_at) {
+    if (!query.where?.paidAt) {
       return [{ payment_id: 'newest', paid_at: '2026-03-31', status: 'paid', base_amount_snapshot: '999.00', discount_amount_snapshot: '0.00', paid_amount_snapshot: '999.00' }];
     }
     return [
@@ -61,8 +61,8 @@ test('history analytics filters eligible payments before detail limiting and sum
   };
   try {
     const result = await service.getOverview({ fromDate: '2026-03-01', toDate: '2026-03-02', limit: 1 });
-    const dateOperator = Object.getOwnPropertySymbols(paymentQuery.where.paid_at)[0];
-    assert.deepEqual(paymentQuery.where.paid_at[dateOperator], ['2026-03-01T00:00:00.000Z', '2026-03-02T23:59:59.999Z']);
+    const dateOperator = Object.getOwnPropertySymbols(paymentQuery.where.paidAt)[0];
+    assert.deepEqual(paymentQuery.where.paidAt[dateOperator], ['2026-03-01T00:00:00.000Z', '2026-03-02T23:59:59.999Z']);
     assert.equal(result.summary.grossAmount, '30.00');
     assert.equal(result.summary.totalDiscount, '3.00');
     assert.equal(result.summary.netRevenue, '27.00');

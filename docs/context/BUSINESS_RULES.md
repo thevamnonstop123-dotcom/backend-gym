@@ -38,10 +38,10 @@ A staff position describes employment; a system role determines API access. The 
 |---|---|---|
 | SUB-01 | Existing member required. | Unknown member rejected. |
 | SUB-02 | Existing active plan required. | Unknown/inactive plan rejected. |
-| SUB-03 | Persisted statuses are Active, Inactive, Cancel and Switched. Membership access requires Active status, today within the inclusive start/end dates (Asia/Yangon), and applicable payment requirements. | Future-start and past-end subscriptions do not grant access, regardless of persisted status. Pending-payment condition must be decided. |
-| SUB-04 | Inactive, Cancel and Switched subscriptions are excluded from active counts and ordinary access; Active status alone does not override the inclusive date or payment checks. | Dashboard and check-in use the same eligibility rule. |
-| SUB-05 | Renewal updates the selected existing subscription record in place; it does not create a new record. | The renewed subscription retains its ID; other records remain intact. |
-| SUB-06 | Enforce selected overlap policy: A = at most one Active subscription per member; B = new subscription starts after current end date. Pending registrations are not persisted subscription statuses. | Reject overlaps according to approved choice; document choice. |
+| SUB-03 | Status follows dates and selected payment policy: future start Pending, start ≤ today ≤ end Active subject to policy, past end Expired. | Past-end record never Active. Pending payment condition must be decided. |
+| SUB-04 | Expired subscriptions excluded from active counts and ordinary attendance eligibility. | Dashboard and check-in agree. |
+| SUB-05 | Renewal creates new record without deleting or modifying previous subscription records. | History retains both records. |
+| SUB-06 | Enforce selected overlap policy: A = at most one Active/Pending subscription per member; B = new subscription starts after current end date. | Reject overlaps according to approved choice; document choice. |
 
 ## Payment (p. 23)
 
@@ -93,16 +93,6 @@ Before subscription creation, lock the selected plan and any promotion with `FOR
 
 Until subscription creation reliably writes snapshots, a referenced plan's price, registration fee, duration and currency must not be changed. Existing unknown snapshots remain NULL; analytics must identify missing historical data rather than treating it as zero or reconstructing it from current prices. Consolidated original migrations affect fresh databases only; existing databases need an approved additive reconciliation migration or controlled schema comparison, never manual `SequelizeMeta` edits or a reset.
 
-### Approved integration policies
-
-For new business transactions the approved currency is MMK; retain historical currencies and do not combine different currencies in one total. A newly paid transaction requires a valid `paid_at`; do not infer historical paid timestamps from creation dates. Paid records without `paid_at` are reconciliation exceptions. Use Asia/Yangon business dates without changing the database timezone. Subscription day durations use inclusive calendar dates; a 30-day period beginning January 1 ends January 30. A pending registration creates no member or subscription until final settlement; the resulting subscription uses the four persisted statuses, while its saved dates and applicable payment requirements determine access eligibility. Calendar-month durations must remain distinct from day durations.
-
-These policies are approved; implementation and database verification remain in progress.
-
-### Approved global registration fee
-
-The team lead approved Baka's singleton global registration fee: Admins can read and update it, Receptionists can read it, and registration snapshots the fee in the transaction (including pending registration data for partial payments). The submitted behavior uses zero registration fee on renewals and plan changes and seeds a default of 30,000. The submitted `GET` and `PUT /api/membership-settings` API accepts `registration_fee` as a non-negative decimal with at most two fractional digits; the incoming document gives `{ "registration_fee": 30000 }` as an example response. Preserve the legacy per-plan fee column and historical snapshots; new registrations use the global setting. Integration behavior is not yet verified against MySQL.
-
 ## Expenses and reporting (pp. 24–25)
 
 | ID | Rule | Acceptance check |
@@ -132,6 +122,8 @@ Dashboard monthly income also follows the payment-only principle even if bonus e
 | ATT-02 exception role and recording mechanism | Attendance owner | Unknown |
 | BKG-05 cancellation cutoff | Booking owner | Unknown |
 | PRM-03 reject vs zero-floor | Promotion + Subscription owners | Unknown |
-| Reminder boundary | Notification/report owners | Unknown |
+| Reminder boundary and business timezone | Notification/report owners | Unknown |
+| Currency policy, including expenses without currency | Payment + Reports owners | Deferred (EQ-003) |
+| Paid payment with null paid_at | Payment + Reports owners | Deferred (EQ-006) |
 
 Unknown means no approved choice was available when drafting, not that none exists. Check existing team decisions before asking or changing code. See [Project state](PROJECT_STATE.md).
