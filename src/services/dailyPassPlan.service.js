@@ -1,6 +1,7 @@
 'use strict';
 
 const db = require('../models');
+const { markSafeApplicationError } = require('../utils/safe-error-log');
 const DailyPass = db.DailyPass;
 
 const ALLOWED_TIERS = ['express', 'standard', 'premium'];
@@ -354,7 +355,8 @@ async function create(data = {}) {
       const conflictErr = new Error(`Tier "${getAttr(payload, 'tier', 'tier')}" already exists`);
       conflictErr.statusCode = 409;
       conflictErr.status = 409;
-      throw conflictErr;
+      conflictErr.code = 'DAILY_PASS_TIER_ALREADY_EXISTS';
+      throw markSafeApplicationError(conflictErr);
     }
     throw err;
   }
@@ -396,8 +398,9 @@ async function update(id, data = {}) {
       const conflictErr = new Error(`Tier "${targetTier}" already exists`);
       conflictErr.statusCode = 409;
       conflictErr.status = 409;
+      conflictErr.code = 'DAILY_PASS_TIER_ALREADY_EXISTS';
       await transaction.rollback();
-      throw conflictErr;
+      throw markSafeApplicationError(conflictErr);
     }
     if (!transaction.finished) await transaction.rollback();
     throw err;
