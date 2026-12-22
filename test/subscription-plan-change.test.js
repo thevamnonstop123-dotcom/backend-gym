@@ -52,6 +52,7 @@ test("subscription plan change excludes the selected plan registration fee", asy
     duration_days: 30,
     price: "100.00",
     registration_fee: "999.00",
+    status: "active",
   });
 
   try {
