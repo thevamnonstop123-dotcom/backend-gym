@@ -3,6 +3,8 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const models = require("../src/models");
+// Existing payment workflow tests isolate notification delivery.
+require("../src/services/notification.service").createEvent = async () => null;
 const {
   changeSubscriptionPlanService,
 } = require("../src/services/subscription.service");

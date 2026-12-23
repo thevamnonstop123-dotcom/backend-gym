@@ -1,6 +1,7 @@
 'use strict';
 
 const { Op } = require('sequelize');
+const notificationService = require('./notification.service');
 const db = require('../models');
 const {
   generateReceiptNo,
@@ -362,6 +363,16 @@ async function createPaymentRecord(payload, externalTx = null, actor = null) {
       { transaction: tx }
     );
 
+    if (effectivePaid > 0 && ['paid', 'partial'].includes(resolvedStatus)) {
+      const paymentId = payment.payment_id ?? payment.paymentId;
+      if (!paymentId) throw new Error('Payment identity is required for notification.');
+      await notificationService.createEvent({
+        category: 'payment', type: 'payment_received', eventKey: `payment:${paymentId}`,
+        roles: ['Admin', 'Receptionist', 'Accountant'],
+        title: 'Payment received', message: `${effectivePaid.toFixed(2)} MMK received.`,
+        memberId: payload.member_id || null, subscriptionId: payload.subscription_id || null
+      }, tx);
+    }
     if (ownTx) {
       await tx.commit();
     }

@@ -31,6 +31,7 @@ module.exports = (s, D) =>
       tableName: "notification_recipients",
       timestamps: false,
       indexes: [
+        { fields: ["recipient_user_id", "status", "notification_id"], name: "notification_recipients_user_status_notification" },
         {
           unique: true,
           fields: ["notification_id", "recipient_user_id"],

@@ -42,7 +42,7 @@ test('Sequelize CLI uses the canonical migration directory', () => {
 
 test('canonical baseline contains exactly the ordered 24 final-table migrations', () => {
   const filenames = fs.readdirSync(migrationDir)
-    .filter((filename) => filename.endsWith('.js'))
+    .filter((filename) => filename.endsWith('.js') && Number.parseInt(filename, 10) <= 24)
     .sort();
   assert.deepEqual(filenames, expectedMigrations);
 });

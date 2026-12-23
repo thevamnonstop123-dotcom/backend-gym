@@ -10,6 +10,7 @@ const {
   Trainer
 } = require('../models');
 const ROLES = require('../constants/rbac/roles');
+const notificationService = require('./notification.service');
 
 const {
   markSafeApplicationError
@@ -114,13 +115,15 @@ async function createBooking(data, userId) {
       );
     }
 
-    return ClassBooking.create({
+    const booking = await ClassBooking.create({
       classId,
       memberId,
       bookedBy,
       status: 'booked',
       bookedAt: new Date()
     }, { transaction });
+    await notificationService.bookingEvent({ bookingId: booking.bookingId, classId, memberId, action: 'created', gymClass }, transaction);
+    return booking;
   });
 }
 
@@ -229,6 +232,7 @@ async function cancelBooking(id, userId) {
     booking.cancelledBy = cancelledBy;
 
     await booking.save({ transaction });
+    await notificationService.bookingEvent({ bookingId, classId: booking.classId, memberId: booking.memberId, action: 'cancelled' }, transaction);
 
     return booking;
   });

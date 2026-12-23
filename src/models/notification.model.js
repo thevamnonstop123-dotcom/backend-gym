@@ -11,7 +11,7 @@ module.exports = (s, D) =>
         autoIncrement: true,
       },
       category: {
-        type: D.ENUM("stripe", "announcement", "report", "class_timetable"),
+        type: D.ENUM("stripe", "announcement", "report", "class_timetable", "subscription", "payment", "booking"),
         allowNull: false,
       },
       sourceModule: {
@@ -22,7 +22,7 @@ module.exports = (s, D) =>
       targetRole: {
         type: D.STRING(40),
         field: "target_role",
-        allowNull: false,
+        allowNull: true,
       },
       createdByUserId: {
         type: D.INTEGER.UNSIGNED,
@@ -49,6 +49,8 @@ module.exports = (s, D) =>
         field: "related_class_id",
         allowNull: true,
       },
+      eventKey: { type: D.STRING(191), field: "event_key", allowNull: true },
+      archivedAt: { type: D.DATE(3), field: "archived_at", allowNull: true },
       type: { type: D.STRING(60), allowNull: false },
       title: { type: D.STRING(150), allowNull: false },
       message: { type: D.TEXT, allowNull: false },

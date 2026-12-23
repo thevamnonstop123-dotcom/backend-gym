@@ -1,4 +1,6 @@
 'use strict';
+// Existing booking unit fixtures isolate notification delivery.
+require('../src/services/notification.service').bookingEvent = async () => null;
 
 const assert = require('node:assert/strict');
 const test = require('node:test');
