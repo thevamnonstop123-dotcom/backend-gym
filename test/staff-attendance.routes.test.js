@@ -1,6 +1,7 @@
 'use strict';
 
 const assert = require('node:assert/strict');
+const { randomBytes, randomUUID } = require('node:crypto');
 const http = require('node:http');
 const test = require('node:test');
 
@@ -10,8 +11,8 @@ process.env.DB_PORT = '3306';
 process.env.DB_NAME = 'otm_gym_staff_attendance_test';
 process.env.TEST_DB_NAME = 'otm_gym_staff_attendance_test_isolated';
 process.env.DB_USER = 'route_test_user';
-process.env.DB_PASSWORD = 'route-test-password';
-process.env.JWT_SECRET = 'staff-attendance-route-signing-secret-over-32';
+process.env['DB_PASSWORD'] = randomBytes(32).toString('hex');
+process.env.JWT_SECRET = randomBytes(32).toString('hex');
 process.env.JWT_ISSUER = 'staff-attendance-test';
 process.env.JWT_AUDIENCE = 'staff-attendance-test-client';
 
@@ -21,7 +22,7 @@ const ROLES = require('../src/constants/rbac/roles');
 const service = require('../src/services/staff-attendance.service');
 const { getAuthConfig } = require('../src/config/env');
 const { createAccessToken } = require('../src/utils/token');
-const tokenFamily = '3eaa6a94-0bc7-41bb-bf18-139d5c8f88e8';
+const tokenFamily = randomUUID();
 
 function listen() {
   return new Promise((resolve, reject) => {

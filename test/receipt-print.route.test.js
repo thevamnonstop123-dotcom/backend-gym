@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict');
 const http = require('node:http');
 const test = require('node:test');
-const { randomBytes } = require('node:crypto');
+const { randomBytes, randomUUID } = require('node:crypto');
 Object.assign(process.env, { NODE_ENV: 'test', DB_NAME: 'unused', TEST_DB_NAME: 'unused_test', DB_HOST: '127.0.0.1', DB_PORT: '1', DB_USER: 'unused', DB_PASSWORD: '' });
 Object.assign(process.env, { JWT_SECRET: randomBytes(32).toString('hex'), JWT_ISSUER: 'route-test', JWT_AUDIENCE: 'route-client' });
 const express = require('express');
@@ -41,7 +41,7 @@ test('POST /api/receipts/:identifier/print persists print status', async () => {
     async rollback() {},
   });
   models.Payment.findOne = async () => payment;
-  const tokenFamily = 'a4a6f9b1-4e77-4bb7-9f3f-5e3cc9a8a312';
+  const tokenFamily = randomUUID();
   models.User.findByPk = async () => ({
     userId: 1,
     status: 'Active',

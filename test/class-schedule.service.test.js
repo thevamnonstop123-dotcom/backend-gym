@@ -53,4 +53,3 @@ test('class schedule validates date order and trainer existence', async (t) => {
     endsAt: '2026-10-02T11:00:00Z'
   }, 8), (error) => error.status === 404);
 });
-
