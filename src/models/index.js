@@ -21,6 +21,7 @@ const entries = [
   ["StaffWorkAttendance", "staff-work-attendance"],
   ["Expense", "expense"],
   ["Payment", "payment"],
+  ["PaymentVerificationLog", "paymentVerificationLog"],
   ["ClassBooking", "class-booking"],
   ["StaffReport", "staff-report"],
   ["ClassAttendance", "class-attendance"],
@@ -52,6 +53,7 @@ const {
   StaffWorkAttendance,
   Expense,
   Payment,
+  PaymentVerificationLog,
   ClassBooking,
   StaffReport,
   ClassAttendance,
@@ -167,6 +169,8 @@ for (const [target, f, as, inverse, key] of [
   bt(Payment, target, f, as, key);
   hm(target, Payment, f, inverse, key);
 }
+bt(PaymentVerificationLog, Payment, 'payment_id', 'payment', 'payment_id');
+hm(Payment, PaymentVerificationLog, 'payment_id', 'verificationLogs', 'payment_id');
 bt(
   Payment,
   Payment,

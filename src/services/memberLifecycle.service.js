@@ -39,6 +39,16 @@ function resolveActor(input = {}, actor = null) {
   if (input && typeof input.actor === 'object' && input.actor) {
     return input.actor;
   }
+  if (
+    input &&
+    (input.created_by_user_id || input.created_by_name || input.created_by_role)
+  ) {
+    return {
+      user_id: input.created_by_user_id ?? null,
+      name: input.created_by_name ?? null,
+      role: input.created_by_role ?? null,
+    };
+  }
   return null;
 }
 function parseJsonObjectSafe(raw) {

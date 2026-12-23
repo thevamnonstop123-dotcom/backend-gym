@@ -43,46 +43,6 @@ function normalizeEmptyToNull(val) {
   return trimmed === '' ? null : trimmed;
 }
 
-function resolveCreatorAudit(payload = {}, actor = null) {
-  const src = actor && typeof actor === 'object' ? actor : {};
-  const rawUserId =
-    payload.created_by_user_id ??
-    src.user_id ??
-    src.id ??
-    src.admin_id ??
-    null;
-  const parsedUserId =
-    rawUserId != null && /^\d+$/.test(String(rawUserId).trim())
-      ? Number(rawUserId)
-      : null;
-
-  const isStripe =
-    String(payload.payment_method || '').toLowerCase() === 'stripe' ||
-    Boolean(payload.stripe_invoice_id || payload.stripe_payment_intent_id);
-
-  const createdByRole =
-    normalizeEmptyToNull(
-      payload.created_by_role ??
-        src.role ??
-        (isStripe ? 'stripe' : null)
-    )?.toLowerCase() || null;
-
-  const createdByName =
-    normalizeEmptyToNull(
-      payload.created_by_name ??
-        src.full_name ??
-        src.name ??
-        src.username ??
-        (isStripe ? 'Stripe Auto' : null)
-    ) || null;
-
-  return {
-    created_by_user_id: parsedUserId,
-    created_by_name: createdByName,
-    created_by_role: createdByRole,
-  };
-}
-
 function mapToModelAttributes(model, values) {
   const normalize = (value) =>
     String(value).replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
@@ -155,7 +115,7 @@ function computeDiscount({ baseAmount, promotion, promoCode }) {
   };
 }
 
-function serializePaymentRow(row, options = {}) {
+function serializePaymentRow(row) {
   const plain =
     row && typeof row.toJSON === 'function' ? row.toJSON() : { ...row };
   const memberObj = plain.member || {};
@@ -203,10 +163,7 @@ function serializePaymentRow(row, options = {}) {
     guestObj.activeUntil ||
     null;
 
-  const includeCreatorAudit =
-    String(options.viewerRole || '').toLowerCase() === 'admin';
-
-  const serialized = {
+  return {
     ...plain,
     receipt_printed: plain.receipt_printed ?? plain.receiptPrinted ?? 0,
     receipt_no: plain.receipt_no ?? plain.receiptNo ?? null,
@@ -233,21 +190,9 @@ function serializePaymentRow(row, options = {}) {
     guest_status: guestStatus,
     guest_active_until: guestActiveUntil,
   };
-
-  if (includeCreatorAudit) {
-    serialized.created_by_user_id = plain.created_by_user_id ?? null;
-    serialized.created_by_name = plain.created_by_name ?? null;
-    serialized.created_by_role = plain.created_by_role ?? null;
-  } else {
-    delete serialized.created_by_user_id;
-    delete serialized.created_by_name;
-    delete serialized.created_by_role;
-  }
-
-  return serialized;
 }
 
-async function createPaymentRecord(payload, externalTx = null, actor = null) {
+async function createPaymentRecord(payload, externalTx = null) {
   const ownTx = !externalTx;
   const tx = externalTx || (await sequelize.transaction());
 
@@ -302,14 +247,13 @@ async function createPaymentRecord(payload, externalTx = null, actor = null) {
           ? payload.pending_registration_data
           : JSON.stringify(payload.pending_registration_data);
 
+    // 0 MMK credit-covered Plan Switch (status: 'paid') မှာလည်း paid_at မှတ်တမ်းကျန်အောင် ထားမယ်
     const resolvedPaidAt =
       payload.paid_at !== undefined
         ? payload.paid_at
         : effectivePaid > 0 || resolvedStatus === 'paid'
           ? new Date()
           : null;
-
-    const creatorAudit = resolveCreatorAudit(payload, actor);
 
     const payment = await Payment.create(
       mapToModelAttributes(Payment, {
@@ -343,9 +287,6 @@ async function createPaymentRecord(payload, externalTx = null, actor = null) {
         ),
         receipt_printed: 0,
         status: resolvedStatus,
-        created_by_user_id: creatorAudit.created_by_user_id,
-        created_by_name: creatorAudit.created_by_name,
-        created_by_role: creatorAudit.created_by_role,
         paid_at: resolvedPaidAt,
         created_at: new Date(),
       }),
@@ -364,7 +305,7 @@ async function createPaymentRecord(payload, externalTx = null, actor = null) {
   }
 }
 
-async function checkoutDailyPassService(input, actor = null) {
+async function checkoutDailyPassService(input) {
   const tx = await sequelize.transaction();
   try {
     const {
@@ -551,8 +492,7 @@ async function checkoutDailyPassService(input, actor = null) {
         paid_at: resolvedStatus === 'paid' ? new Date() : null,
         status: resolvedStatus,
       },
-      tx,
-      actor || input.actor || null
+      tx
     );
 
     if (promotion && promoCalc.promotionId && resolvedStatus === 'paid') {
@@ -561,13 +501,10 @@ async function checkoutDailyPassService(input, actor = null) {
 
     await tx.commit();
     return {
-      payment: serializePaymentRow(
-        {
-          ...payment.toJSON(),
-          guest: guest?.toJSON?.() || null,
-        },
-        { viewerRole: actor?.role }
-      ),
+      payment: serializePaymentRow({
+        ...payment.toJSON(),
+        guest: guest?.toJSON?.() || null,
+      }),
       guest: guest?.toJSON?.() || null,
       daily_pass_id: dailyPassId,
     };
@@ -577,12 +514,7 @@ async function checkoutDailyPassService(input, actor = null) {
   }
 }
 
-async function listPaymentsService({
-  payment_type,
-  status,
-  q,
-  viewerRole,
-} = {}) {
+async function listPaymentsService({ payment_type, status, q } = {}) {
   await expireDailyPassGuests();
   const where = {};
 
@@ -657,11 +589,12 @@ async function listPaymentsService({
     ],
   });
 
-  return payments.map((row) => serializePaymentRow(row, { viewerRole }));
+  return payments.map(serializePaymentRow);
 }
 
-async function settlePartialPaymentService(paymentId, input = {}, actor = null) {
+async function settlePartialPaymentService(paymentId, input = {}) {
   const tx = await sequelize.transaction();
+  const resolvedActor = actor || input?.actor || null;
   try {
     const {
       settle_amount,
@@ -1011,7 +944,7 @@ async function settlePartialPaymentService(paymentId, input = {}, actor = null) 
         status: nextRemaining === 0 ? 'paid' : 'partial',
       },
       tx,
-      actor || input.actor || null
+      actor
     );
 
     await original.update(
@@ -1028,12 +961,8 @@ async function settlePartialPaymentService(paymentId, input = {}, actor = null) 
 
     await tx.commit();
     return {
-      original_payment: serializePaymentRow(original, {
-        viewerRole: actor?.role,
-      }),
-      settlement_payment: serializePaymentRow(settlementPayment, {
-        viewerRole: actor?.role,
-      }),
+      original_payment: serializePaymentRow(original),
+      settlement_payment: serializePaymentRow(settlementPayment),
       member: createdMember?.toJSON
         ? createdMember.toJSON()
         : createdMember || null,
@@ -1047,7 +976,7 @@ async function settlePartialPaymentService(paymentId, input = {}, actor = null) 
   }
 }
 
-async function markReceiptPrintedService(identifier, options = {}) {
+async function markReceiptPrintedService(identifier) {
   const cleanIdentifier = String(identifier).trim();
   const tx = await sequelize.transaction();
   try {
@@ -1068,9 +997,12 @@ async function markReceiptPrintedService(identifier, options = {}) {
       throw err;
     }
 
-    await payment.update({ receipt_printed: 1 }, { transaction: tx });
+    await payment.update(
+      { receipt_printed: 1},
+      { transaction: tx }
+    );
     await tx.commit();
-    return serializePaymentRow(payment, { viewerRole: options.viewerRole });
+    return serializePaymentRow(payment);
   } catch (err) {
     await tx.rollback();
     throw err;

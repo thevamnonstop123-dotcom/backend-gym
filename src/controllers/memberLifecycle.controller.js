@@ -102,3 +102,16 @@ exports.settleMemberBalance = async (req, res) => {
     });
   }
 };
+function buildActorFromReq(req) {
+  const user = req?.user;
+  if (!user) return null;
+  return {
+    user_id: user.user_id ?? user.userId ?? user.id ?? null,
+    name: user.name ?? user.full_name ?? user.email ?? null,
+    email: user.email ?? null,
+    role:
+      typeof user.role === 'string'
+        ? user.role
+        : user.role?.name ?? user.role_name ?? null,
+  };
+}

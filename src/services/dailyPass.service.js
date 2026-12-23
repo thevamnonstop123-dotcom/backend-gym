@@ -29,7 +29,7 @@ async function listDailyPassesService({ status, visit_date, q } = {}) {
   }
 
   const transactions = await Payment.findAll({
-    attributes: ['payment_id', 'receipt_no', 'payment_type', 'guest_id', 'daily_pass_id', 'item_name_snapshot', 'amount', 'currency', 'payment_method', 'reference_id', 'paid_at', 'status', 'created_at'],
+    attributes: ['payment_id', 'receipt_no', 'payment_type', 'guest_id', 'daily_pass_id', 'item_name_snapshot', 'amount', 'payment_method', 'reference_id', 'paid_at', 'status', 'verification_status', 'verified_by_name', 'verified_at', 'created_by_user_id','created_by_name', 'created_by_role', 'created_at'],
     include: [
       {
         model: Guest,
@@ -40,7 +40,7 @@ async function listDailyPassesService({ status, visit_date, q } = {}) {
       {
         model: DailyPass,
         as: 'dailyPass',
-        attributes: ['daily_pass_id', 'tier', 'price', 'currency'],
+        attributes: ['daily_pass_id', 'tier', 'price'],
         required: false,
       },
     ],
@@ -63,6 +63,7 @@ async function listDailyPassesService({ status, visit_date, q } = {}) {
     const row = payment.get({ plain: true });
     return {
       ...row,
+      created_by: row.created_by_name || row.created_by_role || null,
       id: row.payment_id,
       daily_pass_id: row.payment_id,
       payment_id: row.payment_id,
@@ -101,6 +102,7 @@ async function getDailyPassByIdService(dailyPassId) {
   const row = pass.get({ plain: true });
   return {
     ...row,
+    created_by: row.created_by_name || row.created_by_role || null,
     id: row.payment_id,
     daily_pass_id: row.payment_id,
     payment_id: row.payment_id,

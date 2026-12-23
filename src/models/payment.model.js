@@ -72,11 +72,23 @@ module.exports = (sequelize, DataTypes) =>
         type: DataTypes.STRING(40),
         allowNull: true,
       },
+      verification_status: {
+        type: DataTypes.ENUM('pending', 'verified', 'rejected', 'flagged'),
+        allowNull: false,
+        defaultValue: 'pending',
+      },
+      verified_by_user_id: { type: DataTypes.INTEGER.UNSIGNED, allowNull: true },
+      verified_by_name: { type: DataTypes.STRING(150), allowNull: true },
+      verified_at: { type: DataTypes.DATE, allowNull: true },
+      rejected_by_user_id: { type: DataTypes.INTEGER.UNSIGNED, allowNull: true },
+      rejected_at: { type: DataTypes.DATE, allowNull: true },
+      verification_note: { type: DataTypes.TEXT, allowNull: true },
       created_at: {
         type: DataTypes.DATE,
         allowNull: true,
         defaultValue: sequelize.literal("CURRENT_TIMESTAMP"),
       },
+      updated_at: { type: DataTypes.DATE, allowNull: true },
       remaining_amount: {
         type: DataTypes.DECIMAL(12, 2),
         allowNull: false,

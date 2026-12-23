@@ -4,22 +4,6 @@ const express = require('express');
 const router = express.Router();
 const paymentController = require('../controllers/payment.controller');
 
-let authMiddleware = null;
-try {
-  const authMod = require('../middlewares/auth.middleware');
-  authMiddleware =
-    authMod.authenticate ||
-    authMod.verifyToken ||
-    authMod.requireAuth ||
-    (typeof authMod === 'function' ? authMod : null);
-} catch (_err) {
-  authMiddleware = null;
-}
-
-if (typeof authMiddleware === 'function') {
-  router.use(authMiddleware);
-}
-
 // List payments (?payment_type=&status=&q=)
 router.get('/', paymentController.listPayments);
 
