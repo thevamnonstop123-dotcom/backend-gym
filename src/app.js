@@ -6,6 +6,7 @@ const { createCorsOptions } = require('./config/cors');
 const { createSecurityHeaders, preventSensitiveCaching } = require('./middleware/security-headers');
 const authRoutes = require('./routes/auth.routes');
 const healthRoutes = require('./routes/health.routes');
+const dashboardRoutes = require('./routes/dashboard.routes');
 const roleRoutes = require('./routes/role.routes');
 const staffRoutes = require('./routes/staff.routes');
 const trainerRoutes = require('./routes/trainer.routes');
@@ -50,6 +51,7 @@ function createApp({
 
   app.use('/api/auth', authRouter);
   app.use('/api/health', healthRoutes);
+  app.use('/api/dashboard', dashboardRoutes);
   app.use('/api/roles', roleRoutes);
   app.use('/api/staff', staffRoutes);
   app.use('/api/trainers', trainerRoutes);
