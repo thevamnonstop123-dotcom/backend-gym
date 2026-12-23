@@ -1,4 +1,6 @@
 'use strict';
+// These unit tests isolate existing payment workflows; notification behavior is tested separately.
+require('../src/services/notification.service').createEvent = async () => null;
 const test=require('node:test');const assert=require('node:assert/strict');const crypto=require('node:crypto');const http=require('node:http');
 Object.assign(process.env,{NODE_ENV:'test',DB_NAME:'offline',TEST_DB_NAME:'offline_test',DB_HOST:'127.0.0.1',DB_PORT:'1',DB_USER:'offline',DB_PASSWORD:'',JWT_SECRET:crypto.randomBytes(32).toString('hex'),JWT_ISSUER:'test',JWT_AUDIENCE:'test'});
 const db=require('../src/models'),app=require('../src/app'),{createAccessToken}=require('../src/utils/token'),{getAuthConfig}=require('../src/config/env');

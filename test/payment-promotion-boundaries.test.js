@@ -1,4 +1,6 @@
 'use strict';
+// These unit tests isolate existing payment workflows; notification behavior is tested separately.
+require('../src/services/notification.service').createEvent = async () => null;
 const test = require('node:test');
 const assert = require('node:assert/strict');
 Object.assign(process.env, { NODE_ENV: 'test', DB_NAME: 'unused', TEST_DB_NAME: 'unused_test', DB_HOST: '127.0.0.1', DB_PORT: '1', DB_USER: 'unused', DB_PASSWORD: '' });
@@ -9,7 +11,7 @@ const { createPromotion, updatePromotion } = require('../src/services/promotion.
 test('payment creation enforces Unicode character limits and preserves optional values', async () => {
   const original = models.Payment.create;
   let calls = 0;
-  models.Payment.create = async (values) => { calls++; return values; };
+  models.Payment.create = async (values) => { calls++; return { ...values, payment_id: calls }; };
   const tx = {};
   const payload = { receipt_no: 'fixture', amount: 1, payment_method: 'cash' };
   try {
@@ -74,7 +76,7 @@ test('member balance settlement preserves a maximum plan name and the generated 
   models.Payment.max = models.Member.max = models.Subscription.max = async () => 0;
   models.Member.findByPk = async () => ({ member_id: 1, status: 'active' });
   let writes = 0;
-  models.Payment.create = async (values) => { writes++; return values; };
+  models.Payment.create = async (values) => { writes++; return { ...values, payment_id: writes }; };
   try {
     const result = await settleMemberBalanceService(1, { payment_id: 1, settle_amount: 10 });
     assert.equal(result.settlement_payment.item_name_snapshot, `${name} (Registration) (Settlement)`);

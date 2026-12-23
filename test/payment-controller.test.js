@@ -1,4 +1,6 @@
 'use strict';
+// These unit tests isolate existing payment workflows; notification behavior is tested separately.
+require('../src/services/notification.service').createEvent = async () => null;
 
 const assert = require('node:assert/strict');
 const test = require('node:test');

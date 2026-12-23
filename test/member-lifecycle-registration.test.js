@@ -4,6 +4,8 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 Object.assign(process.env, { NODE_ENV: 'test', DB_NAME: 'unused', TEST_DB_NAME: 'unused_test', DB_HOST: '127.0.0.1', DB_PORT: '1', DB_USER: 'unused', DB_PASSWORD: '' });
 const models = require("../src/models");
+// Existing payment workflow tests isolate notification delivery.
+require("../src/services/notification.service").createEvent = async () => null;
 const {
   registerMemberService,
   switchMemberPlanService,
