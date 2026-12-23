@@ -1,11 +1,11 @@
 'use strict';
-
 const assert = require('node:assert/strict');
 const test = require('node:test');
+Object.assign(process.env, { NODE_ENV: 'test', DB_NAME: 'unused', TEST_DB_NAME: 'unused_test', DB_HOST: '127.0.0.1', DB_PORT: '1', DB_USER: 'unused', DB_PASSWORD: '' });
 const models = require('../src/models');
 const service = require('../src/services/membershipPlan.service');
 
-test('referenced membership plans reject registration-fee changes until subscription snapshots are reliably written', async () => {
+test('referenced membership plans reject material price changes', async () => {
   const originals = {
     transaction: models.sequelize.transaction,
     findByPk: models.MembershipPlan.findByPk,
@@ -22,7 +22,7 @@ test('referenced membership plans reject registration-fee changes until subscrip
   models.Subscription.count = async () => 1;
   try {
     await assert.rejects(
-      () => service.update('9007199254740993', { registration_fee: '6.00' }),
+      () => service.update('9007199254740993', { price: '101.00' }),
       { code: 'MEMBERSHIP_PLAN_MATERIAL_CHANGE_FORBIDDEN', status: 409 }
     );
   } finally {

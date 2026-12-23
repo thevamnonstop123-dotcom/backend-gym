@@ -127,3 +127,7 @@ Dashboard monthly income also follows the payment-only principle even if bonus e
 | Paid payment with null paid_at | Payment + Reports owners | Deferred (EQ-006) |
 
 Unknown means no approved choice was available when drafting, not that none exists. Check existing team decisions before asking or changing code. See [Project state](PROJECT_STATE.md).
+
+## Implementation status references (documentation checkpoint)
+
+The rules above remain the policy source and are not changed by implementation. Current mounted behavior and limitations are documented under [API reference](../api/README.md): member lifecycle in [members and lifecycle](../api/members-and-lifecycle.md), subscriptions in [subscriptions](../api/subscriptions.md), payments in [payments and receipts](../api/payments-and-receipts.md), attendance/bookings in [classes, bookings and attendance](../api/class-bookings-attendance.md), promotions in [promotions](../api/promotions.md), and reporting in [history analytics](../api/history-analytics.md). Known implementation divergences and unresolved decisions include in-place renewal vs SUB-05, partial-installment handling across switch/settlement vs direct change-plan, PRM-03 zero-floor clamping, attendance exception role (ATT-02), booking cancellation cutoff (BKG-05), promotion expiry timezone, mixed-currency summaries (EQ-003) and null `paid_at` reporting (EQ-006).

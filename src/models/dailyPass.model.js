@@ -19,10 +19,6 @@ module.exports = (sequelize, DataTypes) => {
         type: DataTypes.DECIMAL(12, 2),
         allowNull: false,
       },
-      currency: {
-        type: DataTypes.STRING(10),
-        allowNull: false,
-      },
       facilities: {
         type: DataTypes.JSON,
         allowNull: true,
@@ -34,14 +30,6 @@ module.exports = (sequelize, DataTypes) => {
       },
       announced_at: {
         type: DataTypes.DATE,
-        allowNull: true,
-      },
-      effective_from: {
-        type: DataTypes.DATEONLY,
-        allowNull: true,
-      },
-      effective_to: {
-        type: DataTypes.DATEONLY,
         allowNull: true,
       },
       history: {

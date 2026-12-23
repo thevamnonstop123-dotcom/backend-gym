@@ -1,47 +1,71 @@
-"use strict";
-module.exports = (s, D) =>
-  s.define(
-    "GymClass",
+
+'use strict';
+
+module.exports = function initializeGymClass(sequelize, DataTypes) {
+  return sequelize.define(
+    'GymClass',
     {
       classId: {
-        type: D.INTEGER.UNSIGNED,
-        field: "class_id",
+        type: DataTypes.INTEGER.UNSIGNED,
+        field: 'class_id',
         allowNull: false,
-        primaryKey: true,
         autoIncrement: true,
+        primaryKey: true
       },
       trainerId: {
-        type: D.INTEGER.UNSIGNED,
-        field: "trainer_id",
-        allowNull: false,
+        type: DataTypes.INTEGER.UNSIGNED,
+        field: 'trainer_id',
+        allowNull: false
       },
       createdBy: {
-        type: D.INTEGER.UNSIGNED,
-        field: "created_by",
-        allowNull: false,
+        type: DataTypes.INTEGER.UNSIGNED,
+        field: 'created_by',
+        allowNull: false
       },
-      name: { type: D.STRING(120), allowNull: false },
-      startsAt: { type: D.DATE(3), field: "starts_at", allowNull: false },
-      endsAt: { type: D.DATE(3), field: "ends_at", allowNull: false },
-      capacity: { type: D.INTEGER.UNSIGNED, allowNull: false },
+      name: {
+        type: DataTypes.STRING(120),
+        allowNull: false
+      },
+      startsAt: {
+        type: DataTypes.DATE(3),
+        field: 'starts_at',
+        allowNull: false
+      },
+      endsAt: {
+        type: DataTypes.DATE(3),
+        field: 'ends_at',
+        allowNull: false
+      },
+      capacity: {
+        type: DataTypes.INTEGER.UNSIGNED,
+        allowNull: false,
+        defaultValue: 20
+      },
       status: {
-        type: D.ENUM("scheduled", "active", "completed", "cancelled"),
+        type: DataTypes.ENUM('scheduled', 'active', 'completed', 'cancelled'),
         allowNull: false,
-        defaultValue: "scheduled",
+        defaultValue: 'scheduled'
       },
-      location: { type: D.STRING(100), allowNull: true },
+      location: {
+        type: DataTypes.STRING(100),
+        allowNull: true
+      },
       createdAt: {
-        type: D.DATE(3),
-        field: "created_at",
-        allowNull: false,
-        defaultValue: s.literal("CURRENT_TIMESTAMP(3)"),
+        type: DataTypes.DATE(3),
+        field: 'created_at',
+        allowNull: false
       },
       updatedAt: {
-        type: D.DATE(3),
-        field: "updated_at",
-        allowNull: false,
-        defaultValue: s.literal("CURRENT_TIMESTAMP(3)"),
-      },
+        type: DataTypes.DATE(3),
+        field: 'updated_at',
+        allowNull: false
+      }
     },
-    { tableName: "gym_classes", timestamps: false },
+    {
+      tableName: 'gym_classes',
+      timestamps: true,
+      createdAt: 'createdAt',
+      updatedAt: 'updatedAt'
+    }
   );
+};

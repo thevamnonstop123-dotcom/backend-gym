@@ -21,9 +21,7 @@ const CREATE_FIELDS = new Set([
   "duration_months",
   "duration",
   "price",
-  "registrationFee",
   "facilities",
-  "currency",
   "stripePriceId",
   "effectiveFrom",
   "effective_from",
@@ -40,7 +38,6 @@ const UPDATE_FIELDS = new Set([
   "price",
   "registrationFee",
   "facilities",
-  "currency",
   "stripePriceId",
   "effectiveFrom",
   "effective_from",
@@ -84,8 +81,6 @@ function normalize(body, { create = false } = {}) {
     result.registrationFee = decimal(body.registrationFee, "Registration fee");
   if (Object.hasOwn(body, "facilities"))
     result.facilities = facilities(body.facilities);
-  if (create || Object.hasOwn(body, "currency"))
-    result.currency = text(body.currency, "Currency", 10, { required: true });
   if (Object.hasOwn(body, "stripePriceId"))
     result.stripePriceId = text(body.stripePriceId, "Stripe price ID", 100, {
       nullable: true,

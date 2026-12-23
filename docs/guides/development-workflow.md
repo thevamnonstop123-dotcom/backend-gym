@@ -82,7 +82,7 @@ Place a future feature's route, controller, validator, and service in the matchi
 ## Implementing a module
 
 1. Confirm the feature requirement, role-level policy, record-level restrictions, request fields, responses, and error cases.
-2. Reuse the 23 shared Sequelize models in [model and association guidance](database-setup.md#models-and-associations). Add a migration and model only when an approved schema change needs one.
+2. Reuse the 24 shared Sequelize models in [model and association guidance](database-setup.md#models-and-associations). Add a migration and model only when an approved schema change needs one.
 3. Add a validator with explicit allowed fields, types, lengths, and pagination bounds.
 4. Implement the workflow in a service. Keep transaction boundaries, locking order, and database constraints consistent with related workflows.
 5. Add a controller that maps validated input and service results to the established JSON response shape.

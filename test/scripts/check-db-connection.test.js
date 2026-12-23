@@ -1,66 +1,20 @@
 'use strict';
-
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const { checkCollationSchema } = require('../../src/scripts/check-db-connection');
-
-function createSequelize({ schema, tables, tokenColumns }) {
-  const responses = [schema, tables, tokenColumns];
-  return {
-    async query() {
-      return responses.shift();
-    }
-  };
+const tableNames = ['roles','users','staff','auth_sessions','members','guests','membership_plans','daily_passes','promotions','membership_settings','trainers','gym_member_attendances','staff_work_attendance','gym_classes','subscriptions','payments','class_bookings','class_attendance','equipment','expense_categories','expenses','staff_reports','notifications','notification_recipients'];
+function fakeDatabase({schema = [{charset:'utf8mb4',collation:'utf8mb4_general_ci'}], tables = tableNames.map(name=>({name,collation:'utf8mb4_general_ci'})), columns = [{tableName:'auth_sessions',name:'token_family',charset:'ascii',collation:'ascii_bin'},{tableName:'auth_sessions',name:'token_hash',charset:'ascii',collation:'ascii_bin'},{tableName:'members',name:'email',charset:'utf8mb4',collation:'utf8mb4_general_ci'}]} = {}) {
+  const responses = [schema,tables,columns];
+  return { query: async () => responses.shift() };
 }
-
-async function reportCollation(configuration) {
-  const messages = [];
-  const originalLog = console.log;
-  console.log = (message) => messages.push(message);
-  try {
-    await checkCollationSchema(createSequelize(configuration), 'otm_gym_dev');
-  } finally {
-    console.log = originalLog;
-  }
-  return messages;
-}
-
-test('database check confirms the standard collation and binary token columns', async () => {
-  const messages = await reportCollation({
-    schema: [{ charset: 'utf8mb4', collation: 'utf8mb4_general_ci' }],
-    tables: [
-      { name: 'auth_sessions', collation: 'utf8mb4_general_ci' },
-      { name: 'roles', collation: 'utf8mb4_general_ci' },
-      { name: 'staff', collation: 'utf8mb4_general_ci' },
-      { name: 'users', collation: 'utf8mb4_general_ci' }
-    ],
-    tokenColumns: [
-      { name: 'token_family', charset: 'ascii', collation: 'ascii_bin' },
-      { name: 'token_hash', charset: 'ascii', collation: 'ascii_bin' }
-    ]
-  });
-
-  assert.deepEqual(messages, [
-    'Collation: database and application tables use utf8mb4/utf8mb4_general_ci; token columns use ascii/ascii_bin.'
-  ]);
+test('database check confirms all table defaults and character columns with binary token exceptions', async () => {
+  await assert.doesNotReject(checkCollationSchema(fakeDatabase(),'otm_gym_dev'));
 });
-
-test('database check reports only collation differences that need attention', async () => {
-  const messages = await reportCollation({
-    schema: [{ charset: 'utf8mb4', collation: 'utf8mb4_0900_ai_ci' }],
-    tables: [
-      { name: 'auth_sessions', collation: 'utf8mb4_general_ci' },
-      { name: 'roles', collation: 'utf8mb4_general_ci' },
-      { name: 'staff', collation: 'utf8mb4_0900_ai_ci' },
-      { name: 'users', collation: 'utf8mb4_general_ci' }
-    ],
-    tokenColumns: [
-      { name: 'token_family', charset: 'ascii', collation: 'ascii_bin' },
-      { name: 'token_hash', charset: 'utf8mb4', collation: 'utf8mb4_general_ci' }
-    ]
-  });
-
-  assert.deepEqual(messages, [
-    'Collation compatibility: database uses utf8mb4/utf8mb4_0900_ai_ci; table staff uses utf8mb4_0900_ai_ci; token column token_hash uses utf8mb4/utf8mb4_general_ci.'
-  ]);
+test('database check fails on database defaults and missing tables or token columns', async () => {
+  await assert.rejects(checkCollationSchema(fakeDatabase({schema:[{charset:'utf8mb4',collation:'utf8mb4_0900_ai_ci'}]}),'otm_gym_dev'),/database uses/);
+  await assert.rejects(checkCollationSchema(fakeDatabase({tables:[]}),'otm_gym_dev'),/table roles is missing/);
+  await assert.rejects(checkCollationSchema(fakeDatabase({columns:[]}),'otm_gym_dev'),/token column token_hash is missing/);
+});
+test('database check propagates metadata query failures', async () => {
+  await assert.rejects(checkCollationSchema({query:async()=>{throw new Error('metadata unavailable')}},'otm_gym_dev'),/metadata unavailable/);
 });

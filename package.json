@@ -10,7 +10,7 @@
     "test": "node --test",
     "test:db": "node database-tests/run.js",
     "db:check": "node src/scripts/check-db-connection.js",
-    "db:migrate": "sequelize-cli db:migrate",
+    "db:migrate": "node src/scripts/migrate.js",
     "db:migrate:status": "sequelize-cli db:migrate:status",
     "db:seed": "sequelize-cli db:seed:all",
     "admin:create": "node src/scripts/create-admin.js",

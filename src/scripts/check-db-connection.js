@@ -5,7 +5,13 @@ const { getDatabaseConfig, getDatabaseEnvironment } = require('../config/env');
 
 const REQUIRED_STAFF_COLUMNS = ['salary_type', 'base_salary', 'image'];
 const REQUIRED_STAFF_INDEXES = ['staff_phone_unique', 'staff_contact_email_unique'];
-const APPLICATION_TABLES = ['auth_sessions', 'roles', 'staff', 'users'];
+const APPLICATION_TABLES = [
+  'roles', 'users', 'staff', 'auth_sessions', 'members', 'guests',
+  'membership_plans', 'daily_passes', 'promotions', 'membership_settings', 'trainers',
+  'gym_member_attendances', 'staff_work_attendance', 'gym_classes', 'subscriptions',
+  'payments', 'class_bookings', 'class_attendance', 'equipment', 'expense_categories',
+  'expenses', 'staff_reports', 'notifications', 'notification_recipients'
+];
 const APPLICATION_COLLATION = 'utf8mb4_general_ci';
 const TOKEN_COLUMNS = ['token_family', 'token_hash'];
 
@@ -53,66 +59,53 @@ async function checkStaffSchema(sequelize, database) {
 }
 
 async function checkCollationSchema(sequelize, database) {
-  try {
-    const [schemas, tables, tokenColumns] = await Promise.all([
-      sequelize.query(
-        `SELECT DEFAULT_CHARACTER_SET_NAME AS charset, DEFAULT_COLLATION_NAME AS collation
-         FROM INFORMATION_SCHEMA.SCHEMATA
-         WHERE SCHEMA_NAME = :database`,
-        { replacements: { database }, type: QueryTypes.SELECT }
-      ),
-      sequelize.query(
-        `SELECT TABLE_NAME AS name, TABLE_COLLATION AS collation
-         FROM INFORMATION_SCHEMA.TABLES
-         WHERE TABLE_SCHEMA = :database AND TABLE_NAME IN (:tables)`,
-        { replacements: { database, tables: APPLICATION_TABLES }, type: QueryTypes.SELECT }
-      ),
-      sequelize.query(
-        `SELECT COLUMN_NAME AS name, CHARACTER_SET_NAME AS charset, COLLATION_NAME AS collation
-         FROM INFORMATION_SCHEMA.COLUMNS
-         WHERE TABLE_SCHEMA = :database AND TABLE_NAME = 'auth_sessions'
-           AND COLUMN_NAME IN (:columns)`,
-        { replacements: { database, columns: TOKEN_COLUMNS }, type: QueryTypes.SELECT }
-      )
-    ]);
+  const [schemas, tables, columns] = await Promise.all([
+    sequelize.query(
+      `SELECT DEFAULT_CHARACTER_SET_NAME AS charset, DEFAULT_COLLATION_NAME AS collation
+       FROM INFORMATION_SCHEMA.SCHEMATA WHERE SCHEMA_NAME = :database`,
+      { replacements: { database }, type: QueryTypes.SELECT }
+    ),
+    sequelize.query(
+      `SELECT TABLE_NAME AS name, TABLE_COLLATION AS collation
+       FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = :database AND TABLE_NAME IN (:tables)`,
+      { replacements: { database, tables: APPLICATION_TABLES }, type: QueryTypes.SELECT }
+    ),
+    sequelize.query(
+      `SELECT TABLE_NAME AS tableName, COLUMN_NAME AS name, CHARACTER_SET_NAME AS charset, COLLATION_NAME AS collation
+       FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = :database AND TABLE_NAME IN (:tables)
+         AND COLLATION_NAME IS NOT NULL`,
+      { replacements: { database, tables: APPLICATION_TABLES }, type: QueryTypes.SELECT }
+    )
+  ]);
+  const differences = [];
+  const schema = schemas[0];
+  if (!schema) differences.push('database metadata is unavailable');
+  else if (schema.charset !== 'utf8mb4' || schema.collation !== APPLICATION_COLLATION)
+    differences.push(`database uses ${schema.charset}/${schema.collation}`);
 
-    const schema = schemas[0];
-    const tableByName = new Map(tables.map((table) => [table.name, table]));
-    const tokenByName = new Map(tokenColumns.map((column) => [column.name, column]));
-    const differences = [];
-
-    if (!schema) {
-      differences.push('database metadata is unavailable');
-    } else if (schema.charset !== 'utf8mb4' || schema.collation !== APPLICATION_COLLATION) {
-      differences.push(`database uses ${schema.charset}/${schema.collation}`);
-    }
-
-    for (const name of APPLICATION_TABLES) {
-      const table = tableByName.get(name);
-      if (!table) {
-        differences.push(`table ${name} is missing`);
-      } else if (table.collation !== APPLICATION_COLLATION) {
-        differences.push(`table ${name} uses ${table.collation}`);
-      }
-    }
-
-    for (const name of TOKEN_COLUMNS) {
-      const column = tokenByName.get(name);
-      if (!column) {
-        differences.push(`token column ${name} is missing`);
-      } else if (column.charset !== 'ascii' || column.collation !== 'ascii_bin') {
-        differences.push(`token column ${name} uses ${column.charset}/${column.collation}`);
-      }
-    }
-
-    if (differences.length === 0) {
-      console.log('Collation: database and application tables use utf8mb4/utf8mb4_general_ci; token columns use ascii/ascii_bin.');
-    } else {
-      console.log(`Collation compatibility: ${differences.join('; ')}.`);
-    }
-  } catch (_error) {
-    console.log('Collation check unavailable. Verify the local database configuration and try again.');
+  const tableByName = new Map(tables.map((table) => [table.name, table]));
+  for (const name of APPLICATION_TABLES) {
+    const table = tableByName.get(name);
+    if (!table) differences.push(`table ${name} is missing`);
+    else if (table.collation !== APPLICATION_COLLATION) differences.push(`table ${name} uses ${table.collation}`);
   }
+
+  const tokensFound = new Set();
+  for (const column of columns) {
+    const isToken = column.tableName === 'auth_sessions' && TOKEN_COLUMNS.includes(column.name);
+    if (isToken) tokensFound.add(column.name);
+    const expectedCharset = isToken ? 'ascii' : 'utf8mb4';
+    const expectedCollation = isToken ? 'ascii_bin' : APPLICATION_COLLATION;
+    if (column.charset !== expectedCharset || column.collation !== expectedCollation)
+      differences.push(`column ${column.tableName}.${column.name} uses ${column.charset}/${column.collation}`);
+  }
+  for (const name of TOKEN_COLUMNS) if (!tokensFound.has(name)) differences.push(`token column ${name} is missing`);
+  if (differences.length) {
+    const error = new Error(`Collation compatibility: ${differences.join('; ')}.`);
+    error.code = 'COLLATION_MISMATCH';
+    throw error;
+  }
+  console.log('Collation: database and application tables use utf8mb4/utf8mb4_general_ci; token columns use ascii/ascii_bin.');
 }
 
 async function checkDatabaseConnection() {
@@ -125,7 +118,7 @@ async function checkDatabaseConnection() {
     await checkStaffSchema(sequelize, getDatabaseConfig(getDatabaseEnvironment()).database);
     await checkCollationSchema(sequelize, getDatabaseConfig(getDatabaseEnvironment()).database);
   } catch (error) {
-    console.error('Database connection failed. Verify the local database configuration and try again.');
+    console.error(error.code === 'COLLATION_MISMATCH' ? error.message : 'Database connection or collation check failed. Verify the local database configuration and try again.');
     process.exitCode = 1;
   } finally {
     if (sequelize) {

@@ -18,12 +18,21 @@ module.exports = (sequelize, DataTypes) =>
       phone: {
         type: DataTypes.STRING(40),
         allowNull: true,
-        unique: "guests_phone_unique",
       },
       guestType: {
         type: DataTypes.ENUM("daily_pass", "class", "both"),
         field: "guest_type",
         allowNull: false,
+      },
+      status: {
+        type: DataTypes.ENUM("active", "inactive", "blocked"),
+        allowNull: false,
+        defaultValue: "active",
+      },
+      activeUntil: {
+        type: DataTypes.DATEONLY,
+        field: "active_until",
+        allowNull: true,
       },
       visitCount: {
         type: DataTypes.INTEGER.UNSIGNED,
@@ -49,5 +58,9 @@ module.exports = (sequelize, DataTypes) =>
         defaultValue: sequelize.literal("CURRENT_TIMESTAMP"),
       },
     },
-    { tableName: "guests", timestamps: false },
+    {
+      tableName: "guests",
+      timestamps: false,
+      indexes: [{ unique: true, name: "guests_full_name_phone_unique", fields: ["full_name", "phone"] }],
+    },
   );
