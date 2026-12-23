@@ -8,6 +8,7 @@ const authRoutes = require('./routes/auth.routes');
 const healthRoutes = require('./routes/health.routes');
 const roleRoutes = require('./routes/role.routes');
 const staffRoutes = require('./routes/staff.routes');
+const trainerRoutes = require('./routes/trainer.routes');
 const userRoutes = require('./routes/user.routes');
 const membershipPlanRoutes = require('./routes/membershipPlan.routes');
 const membershipSettingsRoutes = require('./routes/membershipSettings.routes');
@@ -51,6 +52,7 @@ function createApp({
   app.use('/api/health', healthRoutes);
   app.use('/api/roles', roleRoutes);
   app.use('/api/staff', staffRoutes);
+  app.use('/api/trainers', trainerRoutes);
   app.use('/api/users', userRoutes);
   app.use('/api/plans', membershipPlanRoutes);
   app.use('/api/membership-plans', membershipPlanRoutes);

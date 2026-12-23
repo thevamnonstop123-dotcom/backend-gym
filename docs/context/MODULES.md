@@ -39,29 +39,44 @@ Other workflows: staff → trainer → class schedule → member booking → can
 
 ## Known backend route surface
 
-Verified route mounts at the December 15 integration checkpoint:
+The 15 December integration checkpoint mounted only the foundation, Baka and Linlin prefixes listed below. The working tree documented on 23 December additionally mounts the membership lifecycle, subscription, payment, receipt, trainer, booking and attendance routes. Verify `src/app.js` and route files when changing mounts.
 
-| Owner / area | Mounted API prefixes |
+| Owner / area | Mounted API prefixes (current working tree) |
 |---|---|
-| Foundation | `/api/auth`, `/api/health`, `/api/roles`, `/api/staff`, `/api/users` |
-| Baka | `/api/membership-plans`, `/api/daily-pass-plans`, `/api/promotions`, `/api/history-analytics` |
+| Foundation / Thomas | `/api/auth`, `/api/health`, `/api/roles`, `/api/staff`, `/api/trainers`, `/api/users` |
+| Membership / Baka and integration | `/api/plans`, `/api/membership-plans`, `/api/membership-settings`, `/api/members`, `/api/daily-pass-plans`, `/api/promotions`, `/api/history-analytics` |
+| Subscriptions, payments and receipts | `/api/subscriptions`, `/api/payments`, `/api/receipts`, `/api/daily-passes` |
+| Project11 / classes and attendance | `/api/gym-attendance`, `/api/staff-attendance`, `/api/class-schedules`, `/api/class-bookings`, `/api/class-attendance` |
 | Linlin | `/api/equipment`, `/api/expense-categories`, `/api/expenses`, `/api/reports` |
 
-Linlin's 17 endpoints at this checkpoint (all require authentication):
+Current route groups and notable authorization/behavior limits:
 
-| Prefix | Methods and suffixes | Access |
+| Prefix | Methods and suffixes | Access and notes |
 |---|---|---|
-| `/api/equipment` | GET/POST base; GET/PUT/DELETE `/:equipmentId` | Admin writes; Admin/Receptionist/Trainer read |
-| `/api/expense-categories` | GET/POST base; PUT/DELETE `/:categoryId` | Admin/Accountant |
-| `/api/expenses` | GET/POST base; GET/PUT/DELETE `/:expenseId`; GET `/report` | Admin/Accountant |
-| `/api/reports` | GET `/financial`; GET `/payments` | Admin/Accountant |
+| `/api/trainers` | GET/POST base; GET/PUT/DELETE `/:trainerId` | Admin writes; Admin/Receptionist/Trainer read. Trainer is restricted to the trainer profile linked to their own Staff account. |
+| `/api/members` | POST `/register`; POST `/:memberId/renew`; GET `/:memberId/switch-preview`; POST `/:memberId/switch-plan`; POST `/:memberId/settle-balance` | Lifecycle routes use subscription/payment permissions; member list/detail exclude Trainer via route filter; profile/status require Admin or Receptionist. No POST/DELETE `/api/members` route is mounted. |
+| `/api/subscriptions` | GET base; GET `/:subscriptionId`; PATCH `/:subscriptionId/status`; POST `/:subscriptionId/renew`; POST `/:subscriptionId/change-plan` | Admin/Receptionist/Accountant read; Admin/Receptionist write. Direct change-plan requires full payment when a balance is due. |
+| `/api/payments` | GET base; POST base; POST `/settle`; POST `/:paymentId/settle`; POST `/daily-pass/checkout`; POST `/print-receipt`; POST/PATCH receipt-print routes | Payment read/create roles apply; registration, switching and settlement routes also require subscription creation permission. |
+| `/api/receipts` | GET `/:identifier`; POST `/:identifier/print` | Payment read / payment create roles. |
+| `/api/daily-pass-plans` | GET base and `/:dailyPassId`; POST base; PUT/PATCH `/:dailyPassId`; PATCH `/:dailyPassId/announce` | Read Admin/Receptionist/Accountant; writes Admin. Duplicate tier returns 409. |
+| `/api/daily-passes` | GET base and `/:dailyPassId`; PATCH `/:dailyPassId/status`; POST `/:dailyPassId/check-in` | Reads payment/guest records; check-in uses attendance-create permission and still targets the plan table. Known schema/behavior mismatch. |
+| `/api/promotions` | GET base and `/:promotionId`; POST base; PUT `/:promotionId`; PATCH `/:promotionId/announce` | Read Admin/Receptionist/Accountant (Receptionist filtered to announced, active/available); writes Admin. |
+| `/api/gym-attendance` | GET base and `/:id`; POST `/check-in`; PATCH `/check-out/:memberId` | Admin/Receptionist only. |
+| `/api/staff-attendance` | GET base and `/:id`; POST base; POST `/check-in`; POST `/check-out`; DELETE `/:id` | Admin only in backend constants; frontend permission config is broader (see frontend docs). |
+| `/api/class-schedules` | GET base, `/trainers`, `/:id`; POST base; PUT/DELETE `/:id` | Read route filters Trainer out (current behavior: Admin/Receptionist); writes Admin. |
+| `/api/class-bookings` | GET base and `/:id`; POST base; PATCH `/:id/cancel` | Read Admin/Receptionist/Trainer (Trainer own classes); create/cancel Admin/Receptionist. |
+| `/api/class-attendance` | GET base and `/:id`; POST `/member`; POST `/guest`; PATCH `/:id/status` | Read Admin/Receptionist/Trainer (Trainer own classes); create/update Admin/Receptionist. |
+| `/api/membership-settings` | GET base; PUT/PATCH base | GET Admin/Receptionist; update Admin. |
+| `/api/plans`, `/api/membership-plans` | GET base and `/:planId`; POST base; PUT/PATCH `/:planId`; PATCH `/:planId/announce` | Read Admin/Receptionist/Accountant; writes Admin. No DELETE route mounted. |
 
-Normal numeric wire IDs and amounts are preserved for representable values; lists use existing pagination/filter contracts. Existing routes, validators, controllers and regression tests are the implementation reference for exact payloads. No assumption is made about the unfinished modules' endpoint names.
+The prior 15 December checkpoint for Linlin's 17 endpoints remains documented in [Equipment, expenses and reports API](../api/equipment-expenses-reports.md). Normal numeric wire IDs and amounts are preserved for representable values; lists use existing pagination/filter contracts. Existing routes, validators, controllers and regression tests are the implementation reference for exact payloads. No assumption is made about unmounted or unfinished endpoint names.
 
 ## API documentation and change coordination
 
 The assignment explicitly requires API documentation. This file is the shared module index, not a complete API reference. Maintain the actual endpoint reference as a separate submission deliverable (the [API references](../api/) and any additional collection), covering method/path, auth, parameters/body, response, errors and example. Do not duplicate full schemas into every context file. Confirm with the supervisor whether a collection alone satisfies the submission requirement.
 
+Current standalone references: [Authentication API](../api/authentication.md), [Staff Management API](../api/staff-management.md), [Trainer management API](../api/trainers.md), [Members and lifecycle API](../api/members-and-lifecycle.md), [Membership plans and settings API](../api/membership-plans-and-settings.md), [Subscriptions API](../api/subscriptions.md), [Payments and receipts API](../api/payments-and-receipts.md), [Daily passes API](../api/daily-passes.md), [Promotions API](../api/promotions.md), [Class schedules, bookings and attendance API](../api/class-bookings-attendance.md), [History & Analytics API](../api/history-analytics.md) and [Equipment, expenses and reports API](../api/equipment-expenses-reports.md). Notifications and Dashboard have no mounted backend routes; their API references remain absent until implemented/approved.
+
 Before changing shared models, auth, pricing, payment state, date rules or an API contract, identify downstream modules and coordinate with their owners. Keep original teammate behavior unless a requirement, security or verified defect justifies a change. Review and test integrations on an isolated branch; do not overwrite teammates' work or modify unrelated features.
 
-See [Equipment, expenses and reports API](../api/equipment-expenses-reports.md), [Authentication API](../api/authentication.md), and [Staff Management API](../api/staff-management.md). Plan, daily-pass, promotion and History & Analytics endpoints still need complete standalone API references.
+See [Equipment, expenses and reports API](../api/equipment-expenses-reports.md), [Authentication API](../api/authentication.md), and [Staff Management API](../api/staff-management.md).

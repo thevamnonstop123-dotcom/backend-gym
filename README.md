@@ -1,6 +1,6 @@
 # OTM Gym backend
 
-OTM Gym Backend is an Express API using Sequelize 6, MySQL 8.4, and Node.js 24. It includes authentication, fixed-role authorization, Staff Management, membership and daily-pass plans, promotions, History & Analytics, equipment, expenses and reports, plus 23 migrations and shared Sequelize models. Integrated routes do not by themselves establish completion of every assignment workflow. The React frontend is not included.
+OTM Gym Backend is an Express API using Sequelize 6, MySQL 8.4, and Node.js 24. It includes authentication and fixed-role authorization, Staff Management and trainers, membership plans and membership settings, member registration and lifecycle workflows, subscriptions and plan switching, manual and partial payment settlement, receipts, daily-pass plans and transactions, promotions, member/class/booking/gym/staff attendance, gym classes and bookings, History & Analytics, equipment, expenses and financial reports. The physical baseline is 24 migrations and their shared Sequelize models. Integrated routes do not by themselves establish acceptance of every assignment workflow; see [Project state](docs/context/PROJECT_STATE.md) for current evidence and unresolved items. The React frontend is maintained in a separate repository and is not included here.
 
 ## Prerequisites
 
@@ -163,11 +163,13 @@ Run these from the repository root.
 
 ### Project context
 
-- [Project state](docs/context/PROJECT_STATE.md) — integration snapshot, limitations and next steps.
+- [Project state](docs/context/PROJECT_STATE.md) — integration snapshot, evidence, limitations and next steps.
 - [Product requirements](docs/context/PRD.md) — assignment scope, priorities and deliverables.
 - [Business rules](docs/context/BUSINESS_RULES.md) — official rule IDs, the role-permission matrix and pending choices.
 - [Architecture](docs/context/ARCHITECTURE.md) — system boundaries, security and data.
-- [Modules](docs/context/MODULES.md) — ownership evidence, dependencies and route prefixes.
+- [Modules](docs/context/MODULES.md) — ownership evidence, dependencies and current route prefixes.
+- [Baka integration handover](docs/integration/BAKA_HANDOVER.md) — confirmed defects, corrections, evidence and unresolved lifecycle questions.
+- [Project11 integration handover](docs/integration/PROJECT11_HANDOVER.md) — trainers, bookings, attendance and Project11 source integration.
 
 The original assignment PDF is maintained separately because it contains personal information. Treat it as the requirements authority; verify unclear Burmese wording with a human reader.
 
@@ -180,6 +182,15 @@ The original assignment PDF is maintained separately because it contains persona
 
 - [Authentication and account administration](docs/api/authentication.md)
 - [Staff Management](docs/api/staff-management.md)
+- [Trainer management](docs/api/trainers.md)
+- [Members, registration, renewal, plan switching and settlement](docs/api/members-and-lifecycle.md)
+- [Membership plans, membership settings and aliases](docs/api/membership-plans-and-settings.md)
+- [Subscriptions](docs/api/subscriptions.md)
+- [Payments, settlement and receipts](docs/api/payments-and-receipts.md)
+- [Daily-pass plans and daily-pass transactions](docs/api/daily-passes.md)
+- [Promotions](docs/api/promotions.md)
+- [Class schedules, bookings, gym attendance and class attendance](docs/api/class-bookings-attendance.md)
+- [History & Analytics](docs/api/history-analytics.md)
 - [Equipment, expenses and reports](docs/api/equipment-expenses-reports.md)
 
-Additional API documentation is still needed for the remaining integrated routes and final submission.
+The API references document the current mounted routes and current working-tree behavior as of the documentation checkpoint; they do not replace route, controller, validator and service source. Some documents record response-envelope differences and known limitations rather than presenting a uniform contract. Browser end-to-end acceptance and live MySQL verification after the latest changes remain outstanding; see [Project state](docs/context/PROJECT_STATE.md).
