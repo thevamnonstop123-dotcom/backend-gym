@@ -23,6 +23,7 @@ const subscriptionRoutes = require('./routes/subscription.routes');
 const dailyPassRoutes = require('./routes/dailyPass.routes');
 const receiptRoutes = require('./routes/receipt.routes');
 const stripeRoutes = require('./routes/stripe.routes');
+const reportAnnouncementRoutes = require('./routes/reportAnnouncement.routes');
 const notFound = require('./middleware/error/not-found');
 const errorHandler = require('./middleware/error/error-handler');
 
@@ -61,6 +62,7 @@ function createApp({
   app.use('/api/daily-passes', dailyPassRoutes);
   app.use('/api/receipts', receiptRoutes);
   app.use('/api/stripe', stripeRoutes);
+  app.use('/api', reportAnnouncementRoutes);
   app.use('/api', notFound);
   app.use(errorHandler);
 
@@ -70,3 +72,4 @@ function createApp({
 const app = createApp();
 module.exports = app;
 module.exports.createApp = createApp;
+
