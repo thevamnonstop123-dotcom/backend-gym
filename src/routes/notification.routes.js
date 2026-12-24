@@ -1,0 +1,15 @@
+'use strict';
+const router=require('express').Router();
+const authenticate=require('../middleware/auth/authenticate');
+const authorize=require('../middleware/auth/authorize');
+const P=require('../constants/rbac/permissions');
+const controller=require('../controllers/notification.controller');
+router.use(authenticate);
+router.get('/announcements',authorize(...P.NOTIFICATION_CREATE),controller.announcements);
+router.post('/announcements',authorize(...P.NOTIFICATION_CREATE),controller.createAnnouncement);
+router.patch('/announcements/:id/archive',authorize(...P.NOTIFICATION_UPDATE),controller.archive);
+router.get('/unread-count',authorize(...P.NOTIFICATION_READ),controller.unreadCount);
+router.patch('/read-all',authorize(...P.NOTIFICATION_READ),controller.markAllRead);
+router.patch('/:id/read',authorize(...P.NOTIFICATION_READ),controller.markRead);
+router.get('/',authorize(...P.NOTIFICATION_READ),controller.list);
+module.exports=router;

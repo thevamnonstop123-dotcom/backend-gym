@@ -2,28 +2,27 @@
 
 const app = require('./app');
 const env = require('./config/env');
-const { expireDailyPassGuests } = require('./services/guest-status.service');
+const { sequelize } = require('./models');
+const { createScheduler } = require('./services/notification-scheduler.service');
 
 env.validateStartupConfiguration();
-
-async function expireGuestAccessAndSchedule() {
-  try {
-    await expireDailyPassGuests();
-  } catch (err) {
-    console.error('[guest-status-expiry] Failed to expire guest access:', err);
-  }
-
-  const nextRun = new Date();
-  nextRun.setHours(24, 0, 0, 0);
-  const timer = setTimeout(
-    expireGuestAccessAndSchedule,
-    Math.max(1000, nextRun.getTime() - Date.now())
-  );
-  timer.unref();
-}
-
-expireGuestAccessAndSchedule();
-
-app.listen(env.port, () => {
+const scheduler = createScheduler();
+const server = app.listen(env.port, () => {
   console.log(`OTM Gym backend listening on port ${env.port}....`);
+  scheduler.start();
 });
+let shuttingDown = false;
+async function shutdown() {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  const closed = new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+  try {
+    await Promise.all([scheduler.stop(), closed]);
+    await sequelize.close();
+  } catch {
+    console.error('Backend shutdown failed.');
+    process.exitCode = 1;
+  }
+}
+process.once('SIGINT', shutdown);
+process.once('SIGTERM', shutdown);

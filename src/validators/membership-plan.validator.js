@@ -21,7 +21,6 @@ const CREATE_FIELDS = new Set([
   "duration_months",
   "duration",
   "price",
-  "registrationFee",
   "facilities",
   "stripePriceId",
   "effectiveFrom",

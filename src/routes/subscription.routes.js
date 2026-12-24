@@ -1,18 +1,21 @@
 'use strict';
 
 const express = require('express');
+const incomingError = require('../utils/incoming-error');
 const router = express.Router();
+const authenticate = require('../middleware/auth/authenticate');
+const authorize = require('../middleware/auth/authorize');
+const P = require('../constants/rbac/permissions');
+
+router.use(authenticate);
 const subscriptionController = require('../controllers/subscription.controller');
 const { renewMemberSubscription } = require('../controllers/memberLifecycle.controller');
 
 // List subscriptions (?status=&member_id=&q=)
-router.get('/', subscriptionController.listSubscriptions);
-
-// Sync Stripe invoice / payment intent / subscription status
-router.post('/stripe-sync', subscriptionController.syncStripeBilling);
+router.get('/', authorize(...P.SUBSCRIPTION_READ), subscriptionController.listSubscriptions);
 
 // Renew subscription period by subscriptionId
-router.post('/:subscriptionId/renew', async (req, res) => {
+router.post('/:subscriptionId/renew', authorize(...P.SUBSCRIPTION_CREATE), async (req, res) => {
   try {
     const { Subscription } = require('../models');
     const sub = await Subscription.findByPk(req.params.subscriptionId);
@@ -26,20 +29,21 @@ router.post('/:subscriptionId/renew', async (req, res) => {
     };
     return renewMemberSubscription(req, res);
   } catch (err) {
-    return res.status(err.statusCode || 500).json({
-      message: err.message || 'Failed to renew subscription.',
-      error: err.message,
+    const safe = incomingError(err);
+    return res.status(safe.status).json({
+      message: safe.message,
+      error: safe.message,
     });
   }
 });
 
 // Get subscription details + payments
-router.get('/:subscriptionId', subscriptionController.getSubscriptionById);
+router.get('/:subscriptionId', authorize(...P.SUBSCRIPTION_READ), subscriptionController.getSubscriptionById);
 
 // Update subscription status / expiry
-router.patch('/:subscriptionId/status', subscriptionController.updateSubscriptionStatus);
+router.patch('/:subscriptionId/status', authorize(...P.SUBSCRIPTION_UPDATE), subscriptionController.updateSubscriptionStatus);
 
 // Change subscription plan & create switch payment record
-router.post('/:subscriptionId/change-plan', subscriptionController.changeSubscriptionPlan);
+router.post('/:subscriptionId/change-plan', authorize(...P.SUBSCRIPTION_CREATE), subscriptionController.changeSubscriptionPlan);
 
 module.exports = router;

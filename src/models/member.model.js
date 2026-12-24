@@ -62,5 +62,5 @@ module.exports = (sequelize, DataTypes) =>
       },
     },
     { tableName: "members", timestamps: false },
-    
+
   );

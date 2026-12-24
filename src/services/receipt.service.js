@@ -13,7 +13,7 @@ async function getReceiptDetailService(identifier) {
   }
 
   const isNumericId = /^\d+$/.test(cleanId);
-  const where = isNumericId ? { payment_id: Number(cleanId) } : { receipt_no: cleanId };
+  const where = isNumericId ? { payment_id: cleanId } : { receipt_no: cleanId };
 
   let payment = await Payment.findOne({
     where,

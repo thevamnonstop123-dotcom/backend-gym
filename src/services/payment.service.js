@@ -1,6 +1,7 @@
 'use strict';
 
 const { Op } = require('sequelize');
+const notificationService = require('./notification.service');
 const db = require('../models');
 const {
   generateReceiptNo,
@@ -41,6 +42,56 @@ function normalizeEmptyToNull(val) {
   if (val === undefined || val === null) return null;
   const trimmed = String(val).trim();
   return trimmed === '' ? null : trimmed;
+}
+
+function normalizePaymentText(value, field, maximum) {
+  const normalized = normalizeEmptyToNull(value);
+  if (normalized !== null && Array.from(normalized).length > maximum) {
+    const error = new Error(`${field} must not exceed ${maximum} characters.`);
+    error.statusCode = 400;
+    throw error;
+  }
+  return normalized;
+}
+
+function resolveCreatorAudit(payload = {}, actor = null) {
+  const src = actor && typeof actor === 'object' ? actor : {};
+  const rawUserId =
+    payload.created_by_user_id ??
+    src.user_id ??
+    src.id ??
+    src.admin_id ??
+    null;
+  const parsedUserId =
+    rawUserId != null && /^\d+$/.test(String(rawUserId).trim())
+      ? Number(rawUserId)
+      : null;
+
+  const isStripe =
+    String(payload.payment_method || '').toLowerCase() === 'stripe' ||
+    Boolean(payload.stripe_invoice_id || payload.stripe_payment_intent_id);
+
+  const createdByRole =
+    normalizeEmptyToNull(
+      payload.created_by_role ??
+        src.role ??
+        (isStripe ? 'stripe' : null)
+    )?.toLowerCase() || null;
+
+  const createdByName =
+    normalizeEmptyToNull(
+      payload.created_by_name ??
+        src.full_name ??
+        src.name ??
+        src.username ??
+        (isStripe ? 'Stripe Auto' : null)
+    ) || null;
+
+  return {
+    created_by_user_id: parsedUserId,
+    created_by_name: createdByName,
+    created_by_role: createdByRole,
+  };
 }
 
 function mapToModelAttributes(model, values) {
@@ -268,7 +319,7 @@ async function createPaymentRecord(payload, externalTx = null) {
         settled_from_receipt_no: normalizeEmptyToNull(
           payload.settled_from_receipt_no
         ),
-        item_name_snapshot: normalizeEmptyToNull(payload.item_name_snapshot),
+        item_name_snapshot: normalizePaymentText(payload.item_name_snapshot, 'item_name_snapshot', 255),
         promo_code_snapshot: normalizeEmptyToNull(payload.promo_code_snapshot),
         base_amount_snapshot: baseAmount,
         discount_amount_snapshot: discountAmount,
@@ -279,7 +330,7 @@ async function createPaymentRecord(payload, externalTx = null) {
         mobile_provider: normalizeEmptyToNull(
           payload.mobile_provider ?? payload.mobileProvider
         ),
-        reference_id: normalizeEmptyToNull(payload.reference_id),
+        reference_id: normalizePaymentText(payload.reference_id, 'reference_id', 120),
         payment_proof_url: normalizeEmptyToNull(payload.payment_proof_url),
         stripe_invoice_id: normalizeEmptyToNull(payload.stripe_invoice_id),
         stripe_payment_intent_id: normalizeEmptyToNull(
@@ -293,6 +344,16 @@ async function createPaymentRecord(payload, externalTx = null) {
       { transaction: tx }
     );
 
+    if (effectivePaid > 0 && ['paid', 'partial'].includes(resolvedStatus)) {
+      const paymentId = payment.payment_id ?? payment.paymentId;
+      if (!paymentId) throw new Error('Payment identity is required for notification.');
+      await notificationService.createEvent({
+        category: 'payment', type: 'payment_received', eventKey: `payment:${paymentId}`,
+        roles: ['Admin', 'Receptionist', 'Accountant'],
+        title: 'Payment received', message: `${effectivePaid.toFixed(2)} MMK received.`,
+        memberId: payload.member_id || null, subscriptionId: payload.subscription_id || null
+      }, tx);
+    }
     if (ownTx) {
       await tx.commit();
     }
@@ -837,9 +898,21 @@ async function settlePartialPaymentService(paymentId, input = {}) {
       );
       const totalDays = baseDays + bonusDays;
 
-      const startDate = now;
-      const endDate = new Date(startDate);
-      endDate.setUTCDate(endDate.getUTCDate() + Math.max(0, totalDays - 1));
+      const startDate = registration.start_date
+        ? new Date(registration.start_date)
+        : now;
+      if (Number.isNaN(startDate.getTime())) {
+        throw new Error('Pending registration start_date is invalid.');
+      }
+      const endDate = registration.end_date
+        ? new Date(registration.end_date)
+        : new Date(startDate);
+      if (Number.isNaN(endDate.getTime())) {
+        throw new Error('Pending registration end_date is invalid.');
+      }
+      if (!registration.end_date) {
+        endDate.setUTCDate(endDate.getUTCDate() + Math.max(0, totalDays));
+      }
 
       createdSub = await Subscription.create(
         {
@@ -955,6 +1028,8 @@ async function settlePartialPaymentService(paymentId, input = {}) {
         status: nextRemaining === 0 ? 'paid' : 'partial',
         paid_at:
           nextRemaining === 0 ? original.paid_at || now : original.paid_at,
+        pending_registration_data:
+          nextRemaining === 0 ? null : original.pending_registration_data,
       },
       { transaction: tx }
     );

@@ -46,7 +46,7 @@ module.exports = (sequelize, DataTypes) => {
         allowNull: true,
       },
       bonus_days: {
-        type: DataTypes.INTEGER.UNSIGNED,
+        type: DataTypes.INTEGER,
         allowNull: true,
       },
       stripe_coupon_id: {
@@ -66,7 +66,7 @@ module.exports = (sequelize, DataTypes) => {
         allowNull: true,
       },
       max_uses: {
-        type: DataTypes.INTEGER.UNSIGNED,
+        type: DataTypes.INTEGER,
         allowNull: true,
       },
       used_count: {

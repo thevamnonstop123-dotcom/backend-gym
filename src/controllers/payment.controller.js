@@ -153,7 +153,7 @@ exports.settlePaymentByBody = async (req, res) => {
         const resolvedId = await resolvePaymentId(identifier);
         if (!resolvedId) continue;
         resolvedPayment = /^\d+$/.test(String(resolvedId))
-          ? await db.Payment.findByPk(Number(resolvedId))
+          ? await db.Payment.findByPk(resolvedId)
           : await db.Payment.findOne({ where: { receipt_no: identifier } });
         if (resolvedPayment) break;
       }
@@ -168,7 +168,7 @@ exports.settlePaymentByBody = async (req, res) => {
       const rawMemberId = member_id || resolvedPayment.member_id || null;
       const targetMemberId =
         rawMemberId !== null && /^\d+$/.test(String(rawMemberId).trim())
-          ? Number(rawMemberId)
+          ? String(rawMemberId).trim()
           : null;
 
       // Allow pending registration payments (member_id === null) to reach
@@ -216,7 +216,7 @@ exports.settlePartialPayment = async (req, res) => {
     const resolvedId = await resolvePaymentId(req.params.paymentId);
     const payment = resolvedId
       ? /^\d+$/.test(String(resolvedId))
-        ? await db.Payment.findByPk(Number(resolvedId))
+        ? await db.Payment.findByPk(resolvedId)
         : await db.Payment.findOne({ where: { receipt_no: req.params.paymentId } })
       : null;
 
@@ -227,7 +227,7 @@ exports.settlePartialPayment = async (req, res) => {
       });
     }
 
-    const targetMemberId = payment.member_id ? Number(payment.member_id) : null;
+    const targetMemberId = payment.member_id ? String(payment.member_id) : null;
 
     const result = await settleMemberBalanceService(targetMemberId, {
       ...(req.body || {}),

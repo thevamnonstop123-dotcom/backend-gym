@@ -3,6 +3,7 @@
 const assert = require('node:assert/strict');
 const http = require('node:http');
 const test = require('node:test');
+Object.assign(process.env, { NODE_ENV: 'test', DB_NAME: 'unused', TEST_DB_NAME: 'unused_test', DB_HOST: '127.0.0.1', DB_PORT: '1', DB_USER: 'unused', DB_PASSWORD: '' });
 const app = require('../src/app');
 
 let server;
@@ -27,13 +28,13 @@ test('GET /api/health returns service health', async () => {
 });
 
 test('unknown API routes return the standard JSON error', async () => {
-  const response = await fetch(`${baseUrl}/api/members`);
+  const response = await fetch(`${baseUrl}/api/nonexistent-resource`);
 
   assert.equal(response.status, 404);
   assert.deepEqual(await response.json(), {
     error: {
       code: 'NOT_FOUND',
-      message: 'No API route matches GET /api/members.'
+      message: 'No API route matches GET /api/nonexistent-resource.'
     }
   });
 });

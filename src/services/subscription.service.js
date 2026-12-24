@@ -3,6 +3,7 @@
 const { Op, fn, col, where: sqlWhere } = require('sequelize');
 const db = require('../models');
 const { createPaymentRecord } = require('./payment.service');
+const { markSafeApplicationError } = require('../utils/safe-error-log');
 const {
   generateCode,
   nextSharedSequenceNumber,
@@ -208,6 +209,13 @@ async function updateSubscriptionStatusService(subscriptionId, input = {}) {
 async function changeSubscriptionPlanService(subscriptionId, input = {}) {
   const tx = await sequelize.transaction();
   try {
+    const invalid = (message) => {
+      const err = new Error(message);
+      err.status = 400;
+      err.statusCode = 400;
+      err.code = 'VALIDATION_ERROR';
+      return markSafeApplicationError(err);
+    };
     const {
       new_plan_id,
       promo_code,
@@ -248,9 +256,31 @@ async function changeSubscriptionPlanService(subscriptionId, input = {}) {
       err.statusCode = 404;
       throw err;
     }
+    if (newPlan.status !== 'active') {
+      throw invalid('Target membership plan is not active.');
+    }
 
     const now = new Date();
+    const hasStartDate = start_date !== undefined && start_date !== null;
+    if (hasStartDate && !(
+      (typeof start_date === 'string' && start_date.trim() !== '') ||
+      (typeof start_date === 'number' && Number.isFinite(start_date)) ||
+      start_date instanceof Date
+    )) {
+      throw invalid('start_date must be a valid date.');
+    }
     const startedAt = start_date ? new Date(start_date) : now;
+    const datePrefix = typeof start_date === 'string' && start_date.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:$|T)/);
+    if (Number.isNaN(startedAt.getTime())) {
+      throw invalid('start_date must be a valid date.');
+    }
+    if (datePrefix) {
+      const dateOnly = `${datePrefix[1]}-${datePrefix[2].padStart(2, '0')}-${datePrefix[3].padStart(2, '0')}`;
+      const calendarDate = new Date(`${dateOnly}T00:00:00.000Z`);
+      if (Number.isNaN(calendarDate.getTime()) || calendarDate.toISOString().slice(0, 10) !== dateOnly) {
+        throw invalid('start_date must be a valid date.');
+      }
+    }
     const effectiveDate = getMyanmarDateIso(startedAt);
 
     const cleanCode = normalizeEmptyToNull(promo_code);
@@ -301,10 +331,15 @@ async function changeSubscriptionPlanService(subscriptionId, input = {}) {
       1,
       parseInt(newPlan.duration_days ?? newPlan.days ?? durationMonths * 30, 10)
     );
-    const rawBase =
-      base_amount !== undefined && base_amount !== null
-        ? Math.max(0, roundMoney(base_amount))
-        : Math.max(0, roundMoney(newPlan.price));
+    const rawBase = Math.max(0, roundMoney(newPlan.price));
+    if (base_amount !== undefined && base_amount !== null) {
+      const validType = typeof base_amount === 'number' ||
+        (typeof base_amount === 'string' && base_amount.trim() !== '');
+      const suppliedBase = validType ? Number(base_amount) : NaN;
+      if (!Number.isFinite(suppliedBase) || suppliedBase !== rawBase) {
+        throw invalid('base_amount must match the selected plan price.');
+      }
+    }
 
     let discountAmount = 0;
     let bonusDays = 0;
@@ -327,15 +362,18 @@ async function changeSubscriptionPlanService(subscriptionId, input = {}) {
     const totalDays = Math.max(1, durationDays + bonusDays);
     const expiresAt = addDays(startedAt, totalDays - 1);
 
-    const requestedPaid =
-      paid_amount !== undefined && paid_amount !== null
-        ? Math.max(0, roundMoney(paid_amount))
-        : netTotal;
-
-    if (requestedPaid > netTotal && netTotal > 0) {
-      const err = new Error('paid_amount cannot exceed net total amount.');
-      err.statusCode = 400;
-      throw err;
+    let requestedPaid = netTotal;
+    if (paid_amount !== undefined && paid_amount !== null) {
+      const validType = typeof paid_amount === 'number' ||
+        (typeof paid_amount === 'string' && paid_amount.trim() !== '');
+      const amount = validType ? Number(paid_amount) : NaN;
+      if (!Number.isFinite(amount) || amount < 0 || amount > netTotal) {
+        throw invalid('paid_amount must be a valid amount between zero and the required total.');
+      }
+      if (amount < netTotal) {
+        throw invalid('Full payment is required for a direct plan change.');
+      }
+      requestedPaid = roundMoney(amount);
     }
 
     const effectivePaid = netTotal > 0 ? Math.min(netTotal, requestedPaid) : requestedPaid;

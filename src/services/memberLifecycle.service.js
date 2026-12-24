@@ -3,6 +3,7 @@ const { Op } = require('sequelize');
 const db = require('../models');
 const { createPaymentRecord } = require('./payment.service');
 const membershipSettingsService = require('./membershipSettings.service');
+const { markSafeApplicationError } = require('../utils/safe-error-log');
 const {
   generateCode,
   generateSubscriptionCode,
@@ -84,7 +85,43 @@ function addDays(baseDate, days) {
 }
 function addInclusiveDays(baseDate, totalDays) {
   const safeDays = Math.max(1, parseInt(totalDays || 1, 10));
-  return addDays(baseDate, safeDays - 1);
+  return addDays(baseDate, safeDays);
+}
+function parseRenewalHistory(raw) {
+  if (Array.isArray(raw)) return raw;
+  if (typeof raw === 'string' && raw.trim() !== '') {
+    try {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+function buildRenewalHistoryEntry({
+  previousStartDate,
+  previousEndDate,
+  newStartDate,
+  newEndDate,
+  durationMonths,
+  receiptNo,
+  amount,
+  paymentMethod,
+  now = new Date(),
+}) {
+  return {
+    renewed_at: now.toISOString(),
+    paid_date: toMyanmarDateOnly(now),
+    payment_method: normalizeEmptyToNull(paymentMethod) || 'cash',
+    receipt_no: receiptNo || '',
+    amount: roundMoney(amount),
+    previous_start_date: safeDateOnly(previousStartDate),
+    previous_end_date: safeDateOnly(previousEndDate),
+    new_start_date: safeDateOnly(newStartDate),
+    new_end_date: safeDateOnly(newEndDate),
+    duration_months: Math.max(1, parseInt(durationMonths || 1, 10)),
+  };
 }
 function resolveRenewalDates({
   targetSub,
@@ -112,27 +149,30 @@ function resolveRenewalDates({
   const isAlreadyExpired = currentEndDateOnly
     ? todayDateOnly > currentEndDateOnly
     : true;
+  if (!isAlreadyExpired && hasValidCurrentStart && hasValidCurrentEnd) {
+    const nextStart = addDays(currentEnd, 1);
+    return {
+      isAlreadyExpired: false,
+      startedAt: currentStart,
+      renewalStartDate: nextStart,
+      expiresAt: addInclusiveDays(nextStart, totalDays),
+    };
+  }
   if (inputStartDate) {
     const customStart = new Date(inputStartDate);
     const safeStart = Number.isNaN(customStart.getTime()) ? now : customStart;
     return {
       isAlreadyExpired,
       startedAt: safeStart,
+      renewalStartDate: safeStart,
       expiresAt: addInclusiveDays(safeStart, totalDays),
-    };
-  }
-  if (!isAlreadyExpired && hasValidCurrentStart && hasValidCurrentEnd) {
-    const nextStart = addDays(currentEnd, 1);
-    return {
-      isAlreadyExpired: false,
-      startedAt: currentStart,
-      expiresAt: addInclusiveDays(nextStart, totalDays),
     };
   }
   const nextStart = hasValidCurrentEnd ? addDays(currentEnd, 1) : now;
   return {
     isAlreadyExpired: true,
     startedAt: nextStart,
+    renewalStartDate: nextStart,
     expiresAt: addInclusiveDays(nextStart, totalDays),
   };
 }
@@ -574,6 +614,19 @@ async function registerMemberService(input = {}, actor = null) {
       startDate: registeredAt,
       registerFee: effectiveRegisterFee,
     });
+    if (paid_amount !== undefined && paid_amount !== null) {
+      const isNumericInput =
+        typeof paid_amount === 'number' ||
+        (typeof paid_amount === 'string' && paid_amount.trim() !== '');
+      const amount = isNumericInput ? Number(paid_amount) : NaN;
+      if (!Number.isFinite(amount) || amount < 0 || amount > pricing.netTotal) {
+        const err = new Error('paid_amount must be a valid amount between zero and the required total.');
+        err.status = 400;
+        err.statusCode = 400;
+        err.code = 'VALIDATION_ERROR';
+        throw markSafeApplicationError(err);
+      }
+    }
     const payState = resolvePaymentState({
       netTotal: pricing.netTotal,
       paidAmount: paid_amount,
@@ -790,6 +843,11 @@ async function renewMemberSubscriptionService(memberId, input = {}, actor = null
       throw err;
     }
     const now = new Date();
+    const previousRenewalHistory = parseRenewalHistory(
+      targetSub?.renewal_history
+    );
+    const previousPeriodStart = targetSub?.start_date ?? null;
+    const previousPeriodEnd = targetSub?.end_date ?? null;
     const promotion = await findPromotionForInput(
       input,
       tx,
@@ -840,6 +898,21 @@ async function renewMemberSubscriptionService(memberId, input = {}, actor = null
       plan?.plan_name ||
       targetSub?.plan_name_snapshot ||
       'Membership Renewal';
+    const renewalHistoryEntry =
+      targetSub && isFullPaid
+        ? buildRenewalHistoryEntry({
+            previousStartDate: previousPeriodStart,
+            previousEndDate: previousPeriodEnd,
+            newStartDate:
+              resolvedDates.renewalStartDate || resolvedDates.startedAt,
+            newEndDate: pricing.expiresAt,
+            durationMonths: pricing.durationMonths,
+            receiptNo,
+            amount: payState.effectivePaid,
+            paymentMethod: input.payment_method || 'cash',
+            now,
+          })
+        : null;
     let subscription = null;
     let subscriptionPk = null;
     if (targetSub) {
@@ -861,6 +934,7 @@ async function renewMemberSubscriptionService(memberId, input = {}, actor = null
             end_date: pricing.expiresAt,
             last_paid_date: toMyanmarDateOnly(now),
             last_receipt_no: receiptNo,
+            renewal_history: [renewalHistoryEntry, ...previousRenewalHistory],
             status: 'active',
             updated_at: now,
           },
@@ -1306,6 +1380,11 @@ async function settleMemberBalanceService(memberId, input = {}, actor = null) {
           }
         );
         if (existingSub && isRenewalSettlement) {
+          const previousPeriodStart = existingSub.start_date ?? null;
+          const previousPeriodEnd = existingSub.end_date ?? null;
+          const previousHistory = parseRenewalHistory(
+            existingSub.renewal_history
+          );
           const resolvedDates = resolveRenewalDates({
             targetSub: existingSub,
             inputStartDate: null,
@@ -1313,9 +1392,22 @@ async function settleMemberBalanceService(memberId, input = {}, actor = null) {
             bonusDays: existingSub.bonus_days || 0,
             now,
           });
+          const renewalHistoryEntry = buildRenewalHistoryEntry({
+            previousStartDate: previousPeriodStart,
+            previousEndDate: previousPeriodEnd,
+            newStartDate:
+              resolvedDates.renewalStartDate || resolvedDates.startedAt,
+            newEndDate: resolvedDates.expiresAt,
+            durationMonths,
+            receiptNo,
+            amount: nextOriginalPaid,
+            paymentMethod: payment_method || original.payment_method || 'cash',
+            now,
+          });
           await existingSub.update(
             {
               end_date: resolvedDates.expiresAt,
+              renewal_history: [renewalHistoryEntry, ...previousHistory],
               last_paid_date: toMyanmarDateOnly(now),
               last_receipt_no: receiptNo,
               status: 'active',

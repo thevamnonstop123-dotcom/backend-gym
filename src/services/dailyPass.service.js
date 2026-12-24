@@ -1,6 +1,6 @@
 'use strict';
 
-const { Op } = require('sequelize');
+const { Op, literal } = require('sequelize');
 const db = require('../models');
 const { expireDailyPassGuests } = require('./guest-status.service');
 
@@ -29,7 +29,7 @@ async function listDailyPassesService({ status, visit_date, q } = {}) {
   }
 
   const transactions = await Payment.findAll({
-    attributes: ['payment_id', 'receipt_no', 'payment_type', 'guest_id', 'daily_pass_id', 'item_name_snapshot', 'amount', 'payment_method', 'reference_id', 'paid_at', 'status', 'verification_status', 'verified_by_name', 'verified_at', 'created_by_user_id','created_by_name', 'created_by_role', 'created_at'],
+    attributes: ['payment_id', 'receipt_no', 'payment_type', 'guest_id', 'daily_pass_id', 'item_name_snapshot', 'amount', [literal('NULL'), 'currency'], 'payment_method', 'reference_id', 'paid_at', 'status', 'created_at'],
     include: [
       {
         model: Guest,
@@ -40,7 +40,7 @@ async function listDailyPassesService({ status, visit_date, q } = {}) {
       {
         model: DailyPass,
         as: 'dailyPass',
-        attributes: ['daily_pass_id', 'tier', 'price'],
+        attributes: ['daily_pass_id', 'tier', 'price', [literal('NULL'), 'currency']],
         required: false,
       },
     ],
@@ -51,7 +51,7 @@ async function listDailyPassesService({ status, visit_date, q } = {}) {
         [Op.or]: [
           { receipt_no: { [Op.like]: `%${String(q).trim()}%` } },
           { item_name_snapshot: { [Op.like]: `%${String(q).trim()}%` } },
-          { '$guest.fullName$': { [Op.like]: `%${String(q).trim()}%` } },
+          { '$guest.full_name$': { [Op.like]: `%${String(q).trim()}%` } },
           { '$guest.phone$': { [Op.like]: `%${String(q).trim()}%` } },
         ],
       } : {}),

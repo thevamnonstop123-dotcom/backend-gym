@@ -2,7 +2,10 @@
 
 const assert = require("node:assert/strict");
 const test = require("node:test");
+Object.assign(process.env, { NODE_ENV: 'test', DB_NAME: 'unused', TEST_DB_NAME: 'unused_test', DB_HOST: '127.0.0.1', DB_PORT: '1', DB_USER: 'unused', DB_PASSWORD: '' });
 const models = require("../src/models");
+// Existing payment workflow tests isolate notification delivery.
+require("../src/services/notification.service").createEvent = async () => null;
 const {
   registerMemberService,
   switchMemberPlanService,
@@ -13,7 +16,9 @@ test("registration starts at the registration time and adds 30 days per plan mon
     transaction: models.sequelize.transaction,
     memberMax: models.Member.max,
     memberCreate: models.Member.create,
+    memberFindOne: models.Member.findOne,
     subscriptionMax: models.Subscription.max,
+    subscriptionFindOne: models.Subscription.findOne,
     subscriptionCreate: models.Subscription.create,
     paymentMax: models.Payment.max,
     paymentCreate: models.Payment.create,
@@ -33,8 +38,10 @@ test("registration starts at the registration time and adds 30 days per plan mon
 
   models.sequelize.transaction = async () => transaction;
   models.Member.max = async () => 0;
+  models.Member.findOne = async () => null;
   models.Member.create = async (values) => ({ ...values, member_id: 1 });
   models.Subscription.max = async () => 0;
+  models.Subscription.findOne = async () => null;
   models.Subscription.create = async (values) => {
     createdSubscription = values;
     return { ...values, subscription_id: 1 };
@@ -46,7 +53,7 @@ test("registration starts at the registration time and adds 30 days per plan mon
   };
   models.MembershipPlan.findByPk = async () => ({
     plan_id: 7,
-    name: "Monthly",
+    name: "😀".repeat(100),
     duration_months: 1,
     price: "100.00",
     registration_fee: "0.00",
@@ -110,6 +117,7 @@ test("registration starts at the registration time and adds 30 days per plan mon
     assert.equal(createdSubscription.discount_amount_snapshot, 10);
     assert.equal(createdSubscription.final_amount_snapshot, 110);
     assert.equal(createdSubscription.bonus_days, 0);
+    assert.equal(createdPayment.item_name_snapshot, `${"😀".repeat(100)} (Registration)`);
     assert.equal(createdPayment.amount, 110);
     assert.equal(createdPayment.status, "paid");
     assert.equal(promotionIncremented, true);
@@ -118,7 +126,9 @@ test("registration starts at the registration time and adds 30 days per plan mon
     models.sequelize.transaction = originals.transaction;
     models.Member.max = originals.memberMax;
     models.Member.create = originals.memberCreate;
+    models.Member.findOne = originals.memberFindOne;
     models.Subscription.max = originals.subscriptionMax;
+    models.Subscription.findOne = originals.subscriptionFindOne;
     models.Subscription.create = originals.subscriptionCreate;
     models.Payment.max = originals.paymentMax;
     models.Payment.create = originals.paymentCreate;
@@ -244,7 +254,10 @@ test("plan changes charge no registration fee from the selected plan", async () 
   let createdPayment;
 
   models.sequelize.transaction = async () => transaction;
-  models.Member.findByPk = async () => ({ member_id: 3 });
+  models.Member.findByPk = async () => ({
+    member_id: 3,
+    async update() {},
+  });
   models.Member.max = async () => 0;
   models.Subscription.findOne = async () => null;
   models.Subscription.max = async () => 0;
@@ -295,7 +308,9 @@ test("settling a pending registration copies its saved plan and promotion snapsh
     paymentCreate: models.Payment.create,
     memberCreate: models.Member.create,
     memberMax: models.Member.max,
+    memberFindOne: models.Member.findOne,
     subscriptionCreate: models.Subscription.create,
+    subscriptionFindOne: models.Subscription.findOne,
     subscriptionMax: models.Subscription.max,
     planFindByPk: models.MembershipPlan.findByPk,
   };
@@ -331,6 +346,7 @@ test("settling a pending registration copies its saved plan and promotion snapsh
     payment_id: 1,
     receipt_no: "REG-2026-0001",
     payment_type: "registration",
+    item_name_snapshot: `${"😀".repeat(100)} (Registration)`,
     amount: "50.00",
     paid_amount_snapshot: "50.00",
     remaining_amount: "50.00",
@@ -359,7 +375,9 @@ test("settling a pending registration copies its saved plan and promotion snapsh
     return { ...values, member_id: 3 };
   };
   models.Member.max = async () => 0;
+  models.Member.findOne = async () => null;
   models.Subscription.max = async () => 0;
+  models.Subscription.findOne = async () => null;
   models.Subscription.create = async (values) => {
     subscriptionCreateCount += 1;
     createdSubscription = values;
@@ -377,6 +395,7 @@ test("settling a pending registration copies its saved plan and promotion snapsh
       settle_amount: 20,
     });
 
+    assert.equal(firstSettlement.settlement_payment.item_name_snapshot, `${"😀".repeat(100)} (Registration) (Settlement)`);
     assert.equal(firstSettlement.settlement_payment.status, "partial");
     assert.equal(firstSettlement.settlement_payment.amount, 20);
     assert.match(firstSettlement.settlement_payment.receipt_no, /^REG-/);
@@ -423,6 +442,8 @@ test("settling a pending registration copies its saved plan and promotion snapsh
     models.Payment.create = originals.paymentCreate;
     models.Member.create = originals.memberCreate;
     models.Member.max = originals.memberMax;
+    models.Member.findOne = originals.memberFindOne;
+    models.Subscription.findOne = originals.subscriptionFindOne;
     models.MembershipPlan.findByPk = originals.planFindByPk;
     models.Subscription.max = originals.subscriptionMax;
   }

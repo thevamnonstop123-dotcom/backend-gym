@@ -82,7 +82,7 @@ Place a future feature's route, controller, validator, and service in the matchi
 ## Implementing a module
 
 1. Confirm the feature requirement, role-level policy, record-level restrictions, request fields, responses, and error cases.
-2. Reuse the 23 shared Sequelize models in [database foundation usage](database-foundation-usage.md). Add a migration and model only when an approved schema change needs one.
+2. Reuse the 24 shared Sequelize models in [model and association guidance](database-setup.md#models-and-associations). Add a migration and model only when an approved schema change needs one.
 3. Add a validator with explicit allowed fields, types, lengths, and pagination bounds.
 4. Implement the workflow in a service. Keep transaction boundaries, locking order, and database constraints consistent with related workflows.
 5. Add a controller that maps validated input and service results to the established JSON response shape.
@@ -117,7 +117,7 @@ The centralized error handler preserves the message only when the marked error h
 - Use `safe-error-log` patterns for diagnostics; never log request bodies, headers, passwords, cookies, tokens, hashes, connection strings, or whole error objects.
 - Keep uploads private. Do not expose `uploads/staff` through static-file middleware or accept direct JSON image references.
 - Review dependency changes, run the relevant tests, and do not force audit fixes without compatibility analysis.
-- Review every change for credentials, tokens, generated files, and other sensitive local data before staging. Browser clients must follow the CORS, CSRF, cookie, and Bearer-token contract in the [authentication reference](../project/authentication.md).
+- Review every change for credentials, tokens, generated files, and other sensitive local data before staging. Browser clients must follow the CORS, CSRF, cookie, and Bearer-token contract in the [authentication reference](../api/authentication.md).
 
 ## Git workflow
 
@@ -152,7 +152,7 @@ Run the database-independent suite for application, validation, middleware, and 
 npm test
 ```
 
-Run `npm run test:db` only after preparing the separate guarded test database, and whenever migrations, constraints, transactions, or real MySQL behavior change. Use `git diff --check` for every change. The [testing strategy](../project/testing-strategy.md) explains the isolated database safeguards and recorded local security verification.
+Run `npm run test:db` only after preparing the separate guarded test database, and whenever migrations, constraints, transactions, or real MySQL behavior change. Use `git diff --check` for every change. The [testing strategy](../context/ARCHITECTURE.md#setup-and-verification) explains the isolated database safeguards and recorded local security verification.
 
 `npm run test:db` now uses a Node.js launcher that establishes `NODE_ENV=test` before configuration loads, so it is intended to run from Windows PowerShell as well as Linux and macOS terminals. Linux is the only environment verified in the current documentation review.
 
@@ -163,3 +163,11 @@ Run `npm run test:db` only after preparing the separate guarded test database, a
 - **Database test safety rejection:** correct `NODE_ENV`, `DB_HOST`, `DB_NAME`, or `TEST_DB_NAME`; do not disable the test safeguards.
 - **Authentication request returns `401`:** verify the current account, linked staff status, Bearer access token, and session state before changing code.
 - **Browser request fails CORS or CSRF checks:** use an exact configured origin, credentialed request, and the required CSRF header on login, refresh, and logout.
+
+## Middleware and security checks
+
+For protected routers, run `authenticate` before `authorize`, then route validators and controllers. Use `PERMISSIONS` for role-level policy and enforce Limited ownership/relevance checks in services. Controllers use the safe `req.user` context and return explicit serializers. Staff image authentication and authorization run before multipart parsing. The [authentication API](../api/authentication.md) records Bearer-free login/refresh/logout CSRF, cookie and rate-limit requirements; the [Staff API](../api/staff-management.md) records image and lifecycle contracts.
+
+The shared error handler emits safe `{ "error": { "code": "...", "message": "..." } }` responses: authentication failures use 401, forbidden roles 403, validation 400, oversized JSON 413, and unexpected failures sanitized 500. Image limits and rate limits retain their documented 413 and 429 codes. Never trust client-provided roles, return whole model instances, or log request bodies, credentials or tokens.
+
+Run the optional staged repository check with `hooks/pre-commit` after installing Gitleaks 8.30.1 or newer. The version-controlled hook is not automatically installed and must not replace an existing hook workflow without review. `bash scripts/verify-secret-scanning.sh` runs the isolated control regression suite without scanning local `.env` files. Keep `.env`, uploads, dependencies, private keys, `docsSecure/` and `docs/superpowers/` out of the index. If a real credential was exposed, remove it from the index and rotate it; do not add a broad scanner exception. These scans do not prove all secrets were found.

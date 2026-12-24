@@ -31,6 +31,7 @@ function validateUpdateRegistrationFee(req, _res, next) {
         registration_fee: decimal(
           hasSnakeCase ? body.registration_fee : body.registrationFee,
           "Registration fee",
+          { allowNumber: true },
         ),
       },
     };

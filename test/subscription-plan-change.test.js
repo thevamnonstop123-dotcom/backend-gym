@@ -3,6 +3,8 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const models = require("../src/models");
+// Existing payment workflow tests isolate notification delivery.
+require("../src/services/notification.service").createEvent = async () => null;
 const {
   changeSubscriptionPlanService,
 } = require("../src/services/subscription.service");
@@ -52,6 +54,7 @@ test("subscription plan change excludes the selected plan registration fee", asy
     duration_days: 30,
     price: "100.00",
     registration_fee: "999.00",
+    status: "active",
   });
 
   try {

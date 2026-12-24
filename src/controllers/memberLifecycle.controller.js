@@ -7,6 +7,7 @@ const {
   previewSwitchMemberPlanService,
   settleMemberBalanceService,
 } = require('../services/memberLifecycle.service');
+const { getSafeApplicationError } = require('../utils/safe-error-log');
 
 exports.registerMember = async (req, res) => {
   try {
@@ -16,9 +17,12 @@ exports.registerMember = async (req, res) => {
       ...result,
     });
   } catch (err) {
+    const safeError = getSafeApplicationError(err);
     return res.status(err.statusCode || 500).json({
       message: err.message || 'Failed to register member.',
-      error: err.message,
+      error: safeError
+        ? { code: safeError.code, message: safeError.message }
+        : err.message,
     });
   }
 };

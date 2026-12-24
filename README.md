@@ -1,6 +1,6 @@
 # OTM Gym backend
 
-OTM Gym Backend is an Express API using Sequelize 6, MySQL 8.4, and Node.js 24. It includes authentication, fixed-role authorization, Staff Management, 23 migrations, and 23 shared Sequelize models. The React frontend is not included.
+OTM Gym Backend is an Express API using Sequelize 6, MySQL 8.4, and Node.js 24. It includes authentication and fixed-role authorization, Staff Management and trainers, membership plans and membership settings, member registration and lifecycle workflows, subscriptions and plan switching, manual and partial payment settlement, receipts, daily-pass plans and transactions, promotions, member/class/booking/gym/staff attendance, gym classes and bookings, History & Analytics, equipment, expenses and financial reports. The physical baseline is 24 migrations and their shared Sequelize models. Integrated routes do not by themselves establish acceptance of every assignment workflow; see [Project state](docs/context/PROJECT_STATE.md) for current evidence and unresolved items. The React frontend is maintained in a separate repository and is not included here.
 
 ## Prerequisites
 
@@ -64,6 +64,8 @@ Invoke-RestMethod http://localhost:3000/api/health
      CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
    ```
 
+   `CREATE DATABASE IF NOT EXISTS` does not change an existing database's collation. All application tables and ordinary character columns require `utf8mb4_general_ci`; the two authentication token columns retain `ascii_bin`. The guarded migration command refuses an incompatible database default. Existing databases require a separate backup, collision assessment and conversion plan.
+
 4. Configure `.env` before running database commands. Supply the required database settings, JWT secret, token settings, issuer, audience, and applicable CORS settings. See the [database setup guide](docs/guides/database-setup.md) for safe local MySQL account options and troubleshooting.
 
 5. Generate a private JWT signing secret and place it only in `JWT_SECRET` in `.env`:
@@ -85,12 +87,12 @@ Invoke-RestMethod http://localhost:3000/api/health
 7. Verify configuration and initialize the development database:
 
    ```bash
-   npm run db:check
    npm run db:migrate
    npm run db:seed
+   npm run db:check
    ```
 
-   `npm run db:check` only verifies connectivity and inspects the Staff schema. It succeeds for a newly created empty database and reports that migrations are still required. Run migrations before seeding. Use `npm run db:migrate:status` whenever you need to inspect migration state.
+   `npm run db:migrate` first checks the database default before invoking the migration CLI. `npm run db:check` authenticates and verifies all application table and character-column collations after migration; missing tables or incompatible collations cause a failure. Run migrations before seeding. Use `npm run db:migrate:status` whenever you need to inspect migration state.
 
 8. Create an initial Admin account through the trusted local CLI:
 
@@ -138,9 +140,9 @@ Run these from the repository root.
 | `npm start` | Start the API normally. |
 | `npm test` | Run database-independent application tests. |
 | `npm run test:db` | Run guarded MySQL integration tests against `TEST_DB_NAME`. |
-| `npm run db:check` | Verify database connectivity and inspect the expected Staff schema without writing data. |
+| `npm run db:check` | Verify connectivity, Staff schema and application collations without writing data; mismatches fail. |
 | `npm run db:migrate:status` | Show Sequelize migration status. |
-| `npm run db:migrate` | Apply approved migrations. |
+| `npm run db:migrate` | Check the database default, then apply approved migrations. |
 | `npm run db:seed` | Add missing fixed system roles. |
 | `npm run admin:create` | Interactively create a local-development Admin account. |
 | `npm run admin:deactivate` | Interactively deactivate an Admin account while preserving at least one eligible Admin. |
@@ -148,7 +150,7 @@ Run these from the repository root.
 | `npm run auth:revoke-all:dry-run` | Read-only local report before global session revocation. |
 | `npm run auth:revoke-all` | Interactively revoke all local-development sessions after a reviewed dry run. |
 
-`admin:create`, `admin:deactivate`, `admin:reactivate`, and `auth:revoke-all` are deliberately limited local-development tools. Do not treat them as production administration procedures. The global revocation command requires a stopped backend server, an interactive terminal, and the exact confirmation described in the [authentication documentation](docs/project/authentication.md).
+`admin:create`, `admin:deactivate`, `admin:reactivate`, and `auth:revoke-all` are deliberately limited local-development tools. Do not treat them as production administration procedures. The global revocation command requires a stopped backend server, an interactive terminal, and the exact confirmation described in the [authentication documentation](docs/api/authentication.md).
 
 ## Common setup issues
 
@@ -159,20 +161,36 @@ Run these from the repository root.
 
 ## Documentation
 
+### Project context
+
+- [Project state](docs/context/PROJECT_STATE.md) — integration snapshot, evidence, limitations and next steps.
+- [Product requirements](docs/context/PRD.md) — assignment scope, priorities and deliverables.
+- [Business rules](docs/context/BUSINESS_RULES.md) — official rule IDs, the role-permission matrix and pending choices.
+- [Architecture](docs/context/ARCHITECTURE.md) — system boundaries, security and data.
+- [Modules](docs/context/MODULES.md) — ownership evidence, dependencies and current route prefixes.
+- [Baka integration handover](docs/integration/BAKA_HANDOVER.md) — confirmed defects, corrections, evidence and unresolved lifecycle questions.
+- [Project11 integration handover](docs/integration/PROJECT11_HANDOVER.md) — trainers, bookings, attendance and Project11 source integration.
+
+The original assignment PDF is maintained separately because it contains personal information. Treat it as the requirements authority; verify unclear Burmese wording with a human reader.
+
 ### Guides
 
-- [Database setup](docs/guides/database-setup.md) — MySQL, migrations, seed data, Admin CLI, and safeguards.
-- [Database foundation usage](docs/guides/database-foundation-usage.md) — models, aliases, transactions, and numeric conventions.
-- [Billing snapshot and locking contract](docs/project/billing-snapshot-contract.md) — required future Subscription and Payment snapshot writes.
-- [Development workflow](docs/guides/development-workflow.md) — contribution workflow, architecture, API conventions, and testing expectations.
-- [Middleware guide](docs/guides/middleware-guide.md) — authentication and authorization usage in routes.
+- [Database setup and model associations](docs/guides/database-setup.md)
+- [Development workflow, testing and security checks](docs/guides/development-workflow.md)
 
-### Project reference
+### API reference
 
-- [Architecture](docs/project/architecture.md)
-- [Database design](docs/project/database-design.md)
-- [Authentication and account administration API](docs/project/authentication.md)
-- [Staff Management API](docs/project/staff-management.md)
-- [Role-Permission Matrix](docs/project/role-permission-matrix.md)
-- [Testing strategy](docs/project/testing-strategy.md)
-- [Known limitations](docs/project/known-limitations.md)
+- [Authentication and account administration](docs/api/authentication.md)
+- [Staff Management](docs/api/staff-management.md)
+- [Trainer management](docs/api/trainers.md)
+- [Members, registration, renewal, plan switching and settlement](docs/api/members-and-lifecycle.md)
+- [Membership plans, membership settings and aliases](docs/api/membership-plans-and-settings.md)
+- [Subscriptions](docs/api/subscriptions.md)
+- [Payments, settlement and receipts](docs/api/payments-and-receipts.md)
+- [Daily-pass plans and daily-pass transactions](docs/api/daily-passes.md)
+- [Promotions](docs/api/promotions.md)
+- [Class schedules, bookings, gym attendance and class attendance](docs/api/class-bookings-attendance.md)
+- [History & Analytics](docs/api/history-analytics.md)
+- [Equipment, expenses and reports](docs/api/equipment-expenses-reports.md)
+
+The API references document the current mounted routes and current working-tree behavior as of the documentation checkpoint; they do not replace route, controller, validator and service source. Some documents record response-envelope differences and known limitations rather than presenting a uniform contract. Browser end-to-end acceptance and live MySQL verification after the latest changes remain outstanding; see [Project state](docs/context/PROJECT_STATE.md).

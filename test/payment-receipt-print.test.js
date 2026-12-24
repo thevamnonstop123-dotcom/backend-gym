@@ -2,11 +2,12 @@
 
 const assert = require('node:assert/strict');
 const test = require('node:test');
+Object.assign(process.env, { NODE_ENV: 'test', DB_NAME: 'unused', TEST_DB_NAME: 'unused_test', DB_HOST: '127.0.0.1', DB_PORT: '1', DB_USER: 'unused', DB_PASSWORD: '' });
 const { Op } = require('sequelize');
 const models = require('../src/models');
 const { markReceiptPrintedService } = require('../src/services/payment.service');
 
-test('marking a receipt printed persists the flag and increments print_count', async () => {
+test('marking a receipt printed persists the receipt_printed flag', async () => {
   const originalFindOne = models.Payment.findOne;
   const originalTransaction = models.sequelize.transaction;
   const queries = [];
@@ -20,7 +21,6 @@ test('marking a receipt printed persists the flag and increments print_count', a
     payment_id: '9007199254740993',
     receipt_no: 'RCP-2026-0001',
     receipt_printed: 0,
-    print_count: 2,
     async update(values) {
       updates.push(values);
       Object.assign(this, values);
@@ -30,7 +30,6 @@ test('marking a receipt printed persists the flag and increments print_count', a
         payment_id: this.payment_id,
         receipt_no: this.receipt_no,
         receipt_printed: this.receipt_printed,
-        print_count: this.print_count,
       };
     },
   };
@@ -43,12 +42,10 @@ test('marking a receipt printed persists the flag and increments print_count', a
     const result = await markReceiptPrintedService('RCP-2026-0001');
     const secondResult = await markReceiptPrintedService('9007199254740993');
     assert.deepEqual(updates, [
-      { receipt_printed: 1, print_count: 3 },
-      { receipt_printed: 1, print_count: 4 },
+      { receipt_printed: 1 },
+      { receipt_printed: 1 },
     ]);
     assert.equal(result.receipt_printed, 1);
-    assert.equal(result.print_count, 3);
-    assert.equal(secondResult.print_count, 4);
     assert.deepEqual(queries[0].where[Op.or], [
       { payment_id: -1 },
       { receipt_no: 'RCP-2026-0001' },

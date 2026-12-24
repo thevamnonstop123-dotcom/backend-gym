@@ -2,6 +2,7 @@
 
 const { Op } = require('sequelize');
 const db = require('../models');
+const { markSafeApplicationError } = require('../utils/safe-error-log');
 
 const { sequelize, Member, Subscription, Payment } = db;
 
@@ -15,8 +16,6 @@ const ALLOWED_STATUSES = [
   'active',
   'inactive',
   'blocked',
-  'expired',
-  'suspended',
 ];
 
 async function listMembersService({ status, q, page = 1, limit = 50 } = {}) {
@@ -61,7 +60,40 @@ async function listMembersService({ status, q, page = 1, limit = 50 } = {}) {
   });
 
   return {
-    data: rows,
+    data: rows.map((row) => {
+      const plain =
+        typeof row.get === 'function'
+          ? row.get({ plain: true })
+          : typeof row.toJSON === 'function'
+            ? row.toJSON()
+            : { ...row };
+      const subscriptions = Array.isArray(plain.subscriptions)
+        ? plain.subscriptions.map((subscription) => {
+            const sub =
+              typeof subscription.get === 'function'
+                ? subscription.get({ plain: true })
+                : subscription;
+            return {
+              subscription_id: sub.subscription_id ?? sub.subscriptionId,
+              end_date: sub.end_date ?? sub.endDate,
+            };
+          })
+        : [];
+      const result = {
+        member_id: plain.member_id ?? plain.memberId,
+        member_code: plain.member_code ?? plain.memberCode,
+        full_name: plain.full_name ?? plain.fullName,
+        phone: plain.phone,
+        email: plain.email,
+        image: plain.image,
+        status: plain.status,
+        previous_names: plain.previous_names ?? plain.previousNames,
+        previous_phones: plain.previous_phones ?? plain.previousPhones,
+        credit_balance: plain.credit_balance ?? plain.creditBalance,
+      };
+      if (subscriptions.length > 0) result.subscriptions = subscriptions;
+      return result;
+    }),
     total: count,
     page: safePage,
     limit: safeLimit,
@@ -161,8 +193,10 @@ async function updateMemberProfileService(memberId, input = {}) {
       const nextStatus = String(input.status).toLowerCase();
       if (!ALLOWED_STATUSES.includes(nextStatus)) {
         const err = new Error('Invalid member status.');
+        err.status = 400;
         err.statusCode = 400;
-        throw err;
+        err.code = 'VALIDATION_ERROR';
+        throw markSafeApplicationError(err);
       }
       updates.status = nextStatus;
     }
@@ -182,8 +216,10 @@ async function updateMemberStatusService(memberId, status) {
     const err = new Error(
       `Invalid status. Allowed values: ${ALLOWED_STATUSES.join(', ')}.`
     );
+    err.status = 400;
     err.statusCode = 400;
-    throw err;
+    err.code = 'VALIDATION_ERROR';
+    throw markSafeApplicationError(err);
   }
 
   const member = await Member.findByPk(memberId);

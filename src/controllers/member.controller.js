@@ -6,6 +6,7 @@ const {
   updateMemberProfileService,
   updateMemberStatusService,
 } = require('../services/member.service');
+const { getSafeApplicationError } = require('../utils/safe-error-log');
 
 exports.listMembers = async (req, res) => {
   try {
@@ -39,9 +40,12 @@ exports.updateMemberProfile = async (req, res) => {
       member,
     });
   } catch (err) {
+    const safeError = getSafeApplicationError(err);
     return res.status(err.statusCode || 500).json({
       message: err.message || 'Failed to update member profile.',
-      error: err.message,
+      error: safeError
+        ? { code: safeError.code, message: safeError.message }
+        : err.message,
     });
   }
 };
@@ -54,9 +58,12 @@ exports.updateMemberStatus = async (req, res) => {
       member,
     });
   } catch (err) {
+    const safeError = getSafeApplicationError(err);
     return res.status(err.statusCode || 500).json({
       message: err.message || 'Failed to update member status.',
-      error: err.message,
+      error: safeError
+        ? { code: safeError.code, message: safeError.message }
+        : err.message,
     });
   }
 };

@@ -1,7 +1,10 @@
 'use strict';
+// These unit tests isolate existing payment workflows; notification behavior is tested separately.
+require('../src/services/notification.service').createEvent = async () => null;
 
 const assert = require('node:assert/strict');
 const test = require('node:test');
+Object.assign(process.env, { NODE_ENV: 'test', DB_NAME: 'unused', TEST_DB_NAME: 'unused_test', DB_HOST: '127.0.0.1', DB_PORT: '1', DB_USER: 'unused', DB_PASSWORD: '' });
 const models = require('../src/models');
 const paymentController = require('../src/controllers/payment.controller');
 const paymentRoutes = require('../src/routes/payment.routes');
@@ -18,6 +21,11 @@ test('payment controller saves a payment record', async () => {
     transaction: models.sequelize.transaction,
     paymentMax: models.Payment.max,
     paymentCreate: models.Payment.create,
+    memberFindByPk: models.Member.findByPk,
+    memberMax: models.Member.max,
+    subscriptionMax: models.Subscription.max,
+    subscriptionFindByPk: models.Subscription.findByPk,
+    membershipPlanFindOne: models.MembershipPlan.findOne,
   };
   const transaction = {
     async commit() {},
@@ -213,6 +221,18 @@ test('body settlement falls back to receipt_no when payment_id is stale', async 
   };
   models.Payment.max = async () => 42;
   models.Payment.create = async (values) => ({ ...values, payment_id: 43 });
+  models.Member.max = async () => 3;
+  models.Subscription.max = async () => 7;
+  models.Subscription.findByPk = async () => ({
+    subscription_id: 7,
+    async update() {},
+  });
+  models.MembershipPlan.findOne = async () => null;
+  models.Member.findByPk = async () => ({
+    member_id: 3,
+    credit_balance: '0',
+    async update() {},
+  });
 
   const response = {
     statusCode: null,
@@ -250,5 +270,10 @@ test('body settlement falls back to receipt_no when payment_id is stale', async 
     models.Payment.findByPk = originals.paymentFindByPk;
     models.Payment.max = originals.paymentMax;
     models.Payment.create = originals.paymentCreate;
+    models.Member.findByPk = originals.memberFindByPk;
+    models.Member.max = originals.memberMax;
+    models.Subscription.max = originals.subscriptionMax;
+    models.Subscription.findByPk = originals.subscriptionFindByPk;
+    models.MembershipPlan.findOne = originals.membershipPlanFindOne;
   }
 });

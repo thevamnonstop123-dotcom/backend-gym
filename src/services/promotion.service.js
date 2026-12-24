@@ -33,6 +33,12 @@ function createHttpError(status, message, code) {
   return markSafeApplicationError(err);
 }
 
+function validateTextLength(value, name, maximum) {
+  if (Array.from(value).length > maximum) {
+    throw createHttpError(400, `Promotion ${name} must not exceed ${maximum} characters.`);
+  }
+}
+
 function normalizeApplicableTo(rawApplicableTo, fallback = 'membership') {
   if (rawApplicableTo === undefined || rawApplicableTo === null || rawApplicableTo === '') {
     return fallback;
@@ -265,6 +271,8 @@ async function createPromotion(input = {}) {
     if (!title) {
       throw createHttpError(400, 'Promotion title is required.', 'VALIDATION_ERROR');
     }
+    validateTextLength(code, 'code', 50);
+    validateTextLength(title, 'title', 120);
     if (!BENEFIT_TYPES.has(benefitType)) {
       throw createHttpError(
         400,
@@ -296,7 +304,7 @@ async function createPromotion(input = {}) {
     );
     let bonusDays = sanitizeOptionalNumber(
       input.bonus_days ?? input.bonusDays,
-      { allowDecimal: false, min: 1, max: null, fieldName: 'bonus_days' }
+      { allowDecimal: false, min: 1, max: 2147483647, fieldName: 'bonus_days' }
     );
 
     if (benefitType === 'discount_percent') {
@@ -344,7 +352,7 @@ async function createPromotion(input = {}) {
     const maxUses = sanitizeOptionalNumber(input.max_uses ?? input.maxUses, {
       allowDecimal: false,
       min: 1,
-      max: null,
+      max: 2147483647,
       fieldName: 'max_uses',
     });
     const usedCount = 0;
@@ -421,6 +429,7 @@ async function updatePromotion(id, input = {}) {
           'VALIDATION_ERROR'
         );
       }
+      validateTextLength(cleanCode, 'code', 50);
       if (cleanCode !== promo.code && Number(promo.used_count ?? 0) > 0) {
         throw createHttpError(
           400,
@@ -452,6 +461,7 @@ async function updatePromotion(id, input = {}) {
           'VALIDATION_ERROR'
         );
       }
+      validateTextLength(cleanTitle, 'title', 120);
       updates.title = cleanTitle;
     }
 
@@ -490,7 +500,7 @@ async function updatePromotion(id, input = {}) {
         ? sanitizeOptionalNumber(input.bonus_days ?? input.bonusDays, {
             allowDecimal: false,
             min: 1,
-            max: null,
+            max: 2147483647,
             fieldName: 'bonus_days',
           })
         : undefined;
@@ -561,7 +571,7 @@ async function updatePromotion(id, input = {}) {
         ? sanitizeOptionalNumber(input.max_uses ?? input.maxUses, {
             allowDecimal: false,
             min: 1,
-            max: null,
+            max: 2147483647,
             fieldName: 'max_uses',
           })
         : promo.max_uses;
