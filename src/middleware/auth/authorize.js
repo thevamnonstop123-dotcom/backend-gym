@@ -34,14 +34,27 @@ function authorize(...allowedRoles) {
   const permittedRoles = new Set(allowedRoles);
 
   return function authorizeRequest(req, _res, next) {
-    const currentRole = req.user?.role?.name;
-
-    if (typeof currentRole !== 'string') {
+    if (!req.user) {
       next(new AuthorizationRequiredError());
       return;
     }
 
-    if (!SYSTEM_ROLE_NAMES.has(currentRole) || !permittedRoles.has(currentRole)) {
+    const rawRole = req.user.role;
+    const currentRole =
+      typeof rawRole === 'string'
+        ? rawRole
+        : typeof rawRole?.name === 'string'
+          ? rawRole.name
+          : typeof req.user.role_name === 'string'
+            ? req.user.role_name
+            : null;
+
+    if (!currentRole || !SYSTEM_ROLE_NAMES.has(currentRole)) {
+      next(new AuthorizationRequiredError());
+      return;
+    }
+
+    if (!permittedRoles.has(currentRole)) {
       next(new AuthorizationForbiddenError());
       return;
     }

@@ -40,6 +40,16 @@ function resolveActor(input = {}, actor = null) {
   if (input && typeof input.actor === 'object' && input.actor) {
     return input.actor;
   }
+  if (
+    input &&
+    (input.created_by_user_id || input.created_by_name || input.created_by_role)
+  ) {
+    return {
+      user_id: input.created_by_user_id ?? null,
+      name: input.created_by_name ?? null,
+      role: input.created_by_role ?? null,
+    };
+  }
   return null;
 }
 function parseJsonObjectSafe(raw) {
@@ -332,12 +342,23 @@ function resolvePaymentState({ netTotal, paidAmount, requestedStatus }) {
 }
 // ၃ ပုံ ၁ ပုံ တွက်တဲ့နေရာမှာ registration fee မပါအောင် ဖယ်ပေးတဲ့ helper
 function getSubPlanOnlyPaidAmount({ currentSub, latestSubPayment }) {
-  const rawPaid = toNumber(
-    latestSubPayment?.paid_amount_snapshot ??
-      latestSubPayment?.amount ??
-      currentSub?.final_amount_snapshot,
-    0
-  );
+  const paymentPlanAmount = latestSubPayment?.base_amount_snapshot;
+  const paymentDiscount = latestSubPayment?.discount_amount_snapshot;
+  const hasPaymentPlanAmount =
+    paymentPlanAmount !== undefined && paymentPlanAmount !== null;
+  const rawPaid = hasPaymentPlanAmount
+    ? Math.max(
+        0,
+        roundMoney(
+          toNumber(paymentPlanAmount, 0) - toNumber(paymentDiscount, 0)
+        )
+      )
+    : toNumber(
+        latestSubPayment?.paid_amount_snapshot ??
+          latestSubPayment?.amount ??
+          currentSub?.final_amount_snapshot,
+        0
+      );
   const regFee = Math.max(
     0,
     roundMoney(
@@ -457,6 +478,10 @@ async function computeSwitchPreviewData(memberId, input = {}, tx = null) {
       where: {
         member_id: memberPk,
         subscription_id: currentSubPk,
+        // Settlement rows contain only the installment amount. For a plan
+        // switch, use the subscription's original payment receipt as the
+        // credit basis instead of treating its latest settlement as the plan.
+        settled_from_payment_id: null,
         status: { [Op.in]: ['paid', 'partial'] },
       },
       order: [['payment_id', 'DESC']],
@@ -473,16 +498,26 @@ async function computeSwitchPreviewData(memberId, input = {}, tx = null) {
     existingCreditBalance: existingCredit,
     now,
   });
-  const appliedCredit = Math.min(creditCalc.availableCredit, pricing.netTotal);
+  // Plan switches use 100 MMK cash increments. Round available switch credit
+  // first, then derive payable from the same applied amount so both figures
+  // reconcile with the plan price.
+  const availableCredit = roundUpTo100(creditCalc.availableCredit);
+  const appliedCredit = Math.min(availableCredit, pricing.netTotal);
   const remainingCredit = Math.max(
     0,
-    roundMoney(creditCalc.availableCredit - appliedCredit)
+    roundMoney(availableCredit - appliedCredit)
   );
   const rawPayableAfterCredit = Math.max(
     0,
+    roundMoney(
+      pricing.netTotal -
+        Math.min(creditCalc.availableCredit, pricing.netTotal)
+    )
+  );
+  const payableAfterCredit = Math.max(
+    0,
     roundMoney(pricing.netTotal - appliedCredit)
   );
-  const payableAfterCredit = roundUpTo100(rawPayableAfterCredit);
   return {
     member,
     newPlan,
@@ -497,7 +532,7 @@ async function computeSwitchPreviewData(memberId, input = {}, tx = null) {
       total_days: creditCalc.totalDays,
       existing_credit: existingCredit,
       earned_credit: creditCalc.earnedCredit,
-      available_credit: creditCalc.availableCredit,
+      available_credit: availableCredit,
       applied_credit: appliedCredit,
       remaining_credit: remainingCredit,
     },

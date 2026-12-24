@@ -12,53 +12,6 @@ const {
   settleMemberBalanceService,
 } = require('../services/memberLifecycle.service');
 
-function getRequestActor(req) {
-  const user = req?.user;
-  if (!user || typeof user !== 'object') return null;
-
-  const userId =
-    user.user_id ?? user.userId ?? user.id ?? user.admin_id ?? null;
-  const fullName =
-    user.full_name ??
-    user.fullName ??
-    user.name ??
-    user.username ??
-    user.email ??
-    null;
-
-  const rawRole =
-    typeof user.role === 'string'
-      ? user.role
-      : user.role?.name ?? user.role?.role_name ?? user.roleName ?? null;
-  const role = rawRole ? String(rawRole).trim().toLowerCase() : null;
-
-  if (userId == null && !fullName && !role) return null;
-
-  return {
-    id: userId,
-    user_id: userId,
-    full_name: fullName,
-    role,
-  };
-}
-
-function stripCreatorAuditForNonAdmin(value, viewerRole) {
-  if (String(viewerRole || '').toLowerCase() === 'admin') return value;
-  if (!value || typeof value !== 'object') return value;
-
-  if (Array.isArray(value)) {
-    return value.map((item) => stripCreatorAuditForNonAdmin(item, viewerRole));
-  }
-
-  const plain =
-    typeof value.toJSON === 'function' ? value.toJSON() : { ...value };
-  const copy = { ...plain };
-  delete copy.created_by_user_id;
-  delete copy.created_by_name;
-  delete copy.created_by_role;
-  return copy;
-}
-
 async function resolvePaymentId(identifier) {
   const cleanIdentifier = String(identifier ?? '').trim();
   if (!cleanIdentifier) return null;
@@ -76,11 +29,7 @@ async function resolvePaymentId(identifier) {
 
 exports.listPayments = async (req, res) => {
   try {
-    const actor = getRequestActor(req);
-    const payments = await listPaymentsService({
-      ...req.query,
-      viewerRole: actor?.role,
-    });
+    const payments = await listPaymentsService(req.query);
     return res.status(200).json({
       data: payments,
       payments,
@@ -96,7 +45,6 @@ exports.listPayments = async (req, res) => {
 
 exports.createPayment = async (req, res) => {
   try {
-    const actor = getRequestActor(req);
     const input = req.body || {};
     const paymentType = String(input.payment_type || 'membership').toLowerCase();
 
@@ -104,11 +52,10 @@ exports.createPayment = async (req, res) => {
       paymentType === 'registration' ||
       (input.full_name && input.phone && input.plan_id)
     ) {
-      const result = await registerMemberService({ ...input, actor }, actor);
+      const result = await registerMemberService(input);
       return res.status(201).json({
         message: 'Registration and payment saved successfully.',
         ...result,
-        payment: stripCreatorAuditForNonAdmin(result?.payment, actor?.role),
       });
     }
 
@@ -121,31 +68,24 @@ exports.createPayment = async (req, res) => {
         input.action === 'plan_change' ||
         input.action === 'plan_switch')
     ) {
-      const result = await switchMemberPlanService(
-        input.member_id,
-        { ...input, actor },
-        actor
-      );
+      const result = await switchMemberPlanService(input.member_id, input);
       return res.status(201).json({
         message: 'Plan change payment saved successfully.',
         ...result,
-        payment: stripCreatorAuditForNonAdmin(result?.payment, actor?.role),
       });
     }
 
     if (paymentType === 'daily') {
-      const result = await checkoutDailyPassService(input, actor);
+      const result = await checkoutDailyPassService(input);
       return res.status(201).json({
         message: 'Daily pass checkout completed.',
         ...result,
-        payment: stripCreatorAuditForNonAdmin(result?.payment, actor?.role),
       });
     }
 
     if (!['membership', 'class'].includes(paymentType)) {
       return res.status(400).json({
-        message:
-          'payment_type must be membership, registration, daily, or class.',
+        message: 'payment_type must be membership, registration, daily, or class.',
       });
     }
     if (input.amount === undefined && input.paid_amount_snapshot === undefined) {
@@ -165,12 +105,10 @@ exports.createPayment = async (req, res) => {
       });
     }
 
-    const payment = await createPaymentRecord(input, null, actor);
-    const safePayment = stripCreatorAuditForNonAdmin(payment, actor?.role);
-
+    const payment = await createPaymentRecord(input);
     return res.status(201).json({
       message: 'Payment saved successfully.',
-      payment: safePayment,
+      payment,
     });
   } catch (err) {
     return res.status(err.statusCode || 500).json({
@@ -182,12 +120,10 @@ exports.createPayment = async (req, res) => {
 
 exports.checkoutDailyPass = async (req, res) => {
   try {
-    const actor = getRequestActor(req);
-    const result = await checkoutDailyPassService(req.body, actor);
+    const result = await checkoutDailyPassService(req.body);
     return res.status(201).json({
       message: 'Daily pass checkout completed.',
       ...result,
-      payment: stripCreatorAuditForNonAdmin(result?.payment, actor?.role),
     });
   } catch (err) {
     return res.status(err.statusCode || 500).json({
@@ -199,7 +135,6 @@ exports.checkoutDailyPass = async (req, res) => {
 
 exports.settlePaymentByBody = async (req, res) => {
   try {
-    const actor = getRequestActor(req);
     const body = req.body || {};
     const { payment_id, receipt_no, member_id } = body;
     const paymentIdentifiers = [
@@ -236,55 +171,29 @@ exports.settlePaymentByBody = async (req, res) => {
           ? String(rawMemberId).trim()
           : null;
 
-      const result = await settleMemberBalanceService(
-        targetMemberId,
-        {
-          ...body,
-          payment_id: resolvedPayment.payment_id ?? resolvedPayment.id,
-          actor,
-        },
-        actor
-      );
-
-      const safeOriginal = stripCreatorAuditForNonAdmin(
-        result?.original_payment,
-        actor?.role
-      );
-      const safeSettlement = stripCreatorAuditForNonAdmin(
-        result?.settlement_payment,
-        actor?.role
-      );
+      // Allow pending registration payments (member_id === null) to reach
+      // settleMemberBalanceService so pending_registration_data can be finalized.
+      const result = await settleMemberBalanceService(targetMemberId, {
+        ...body,
+        payment_id: resolvedPayment.payment_id ?? resolvedPayment.id,
+      });
 
       return res.status(200).json({
         message: 'Payment balance settled.',
+        payment: result.settlement_payment,
         ...result,
-        original_payment: safeOriginal,
-        settlement_payment: safeSettlement,
-        payment: safeSettlement,
       });
     }
 
     if (member_id && /^\d+$/.test(String(member_id).trim())) {
       const result = await settleMemberBalanceService(
         Number(member_id),
-        { ...body, actor },
-        actor
+        body
       );
-      const safeOriginal = stripCreatorAuditForNonAdmin(
-        result?.original_payment,
-        actor?.role
-      );
-      const safeSettlement = stripCreatorAuditForNonAdmin(
-        result?.settlement_payment,
-        actor?.role
-      );
-
       return res.status(200).json({
         message: 'Member balance settled.',
+        payment: result.settlement_payment,
         ...result,
-        original_payment: safeOriginal,
-        settlement_payment: safeSettlement,
-        payment: safeSettlement,
       });
     }
 
@@ -294,8 +203,7 @@ exports.settlePaymentByBody = async (req, res) => {
   } catch (err) {
     console.error('[settlePaymentByBody] error:', err);
     return res.status(err.statusCode || 500).json({
-      message:
-        err.original?.sqlMessage || err.message || 'Failed to settle payment.',
+      message: err.original?.sqlMessage || err.message || 'Failed to settle payment.',
       remaining_amount: err.remaining_amount,
       error: err.original?.sqlMessage || err.message,
     });
@@ -304,7 +212,6 @@ exports.settlePaymentByBody = async (req, res) => {
 
 exports.settlePartialPayment = async (req, res) => {
   try {
-    const actor = getRequestActor(req);
     const db = require('../models');
     const resolvedId = await resolvePaymentId(req.params.paymentId);
     const payment = resolvedId
@@ -322,31 +229,15 @@ exports.settlePartialPayment = async (req, res) => {
 
     const targetMemberId = payment.member_id ? String(payment.member_id) : null;
 
-    const result = await settleMemberBalanceService(
-      targetMemberId,
-      {
-        ...(req.body || {}),
-        payment_id: payment.payment_id ?? payment.id,
-        actor,
-      },
-      actor
-    );
-
-    const safeOriginal = stripCreatorAuditForNonAdmin(
-      result?.original_payment,
-      actor?.role
-    );
-    const safeSettlement = stripCreatorAuditForNonAdmin(
-      result?.settlement_payment,
-      actor?.role
-    );
+    const result = await settleMemberBalanceService(targetMemberId, {
+      ...(req.body || {}),
+      payment_id: payment.payment_id ?? payment.id,
+    });
 
     return res.status(200).json({
       message: 'Partial payment settled.',
+      payment: result.settlement_payment,
       ...result,
-      original_payment: safeOriginal,
-      settlement_payment: safeSettlement,
-      payment: safeSettlement,
     });
   } catch (err) {
     return res.status(err.statusCode || 500).json({
@@ -359,7 +250,6 @@ exports.settlePartialPayment = async (req, res) => {
 
 exports.markReceiptPrinted = async (req, res) => {
   try {
-    const actor = getRequestActor(req);
     const identifier =
       req.params.identifier ||
       req.body?.identifier ||
@@ -367,13 +257,10 @@ exports.markReceiptPrinted = async (req, res) => {
       req.body?.receipt_no;
     if (!identifier) {
       return res.status(400).json({
-        message:
-          'payment_id or receipt_no is required to record receipt printing.',
+        message: 'payment_id or receipt_no is required to record receipt printing.',
       });
     }
-    const payment = await markReceiptPrintedService(identifier, {
-      viewerRole: actor?.role,
-    });
+    const payment = await markReceiptPrintedService(identifier);
     return res.status(200).json({
       message: 'Receipt print recorded.',
       receipt: payment,
@@ -386,3 +273,16 @@ exports.markReceiptPrinted = async (req, res) => {
     });
   }
 };
+function buildActorFromReq(req) {
+  const user = req?.user;
+  if (!user) return null;
+  return {
+    user_id: user.user_id ?? user.userId ?? user.id ?? null,
+    name: user.name ?? user.full_name ?? user.email ?? null,
+    email: user.email ?? null,
+    role:
+      typeof user.role === 'string'
+        ? user.role
+        : user.role?.name ?? user.role_name ?? null,
+  };
+}

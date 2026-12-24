@@ -21,11 +21,15 @@ const entries = [
   ["StaffWorkAttendance", "staff-work-attendance"],
   ["Expense", "expense"],
   ["Payment", "payment"],
+  ["PaymentVerificationLog", "paymentVerificationLog"],
   ["ClassBooking", "class-booking"],
-  ["StaffReport", "staff-report"],
+  ["StaffReport", "staffReport"],
   ["ClassAttendance", "class-attendance"],
   ["Notification", "notification"],
   ["NotificationRecipient", "notification-recipient"],
+  ["Announcement", "announcement"],
+  ["AnnouncementAcknowledgement", "anouncementAcknowledgement"],
+  ["StaffReportReply", "StaffReportReply"],
 ];
 const models = Object.fromEntries(
   entries.map(([name, file]) => [
@@ -51,11 +55,15 @@ const {
   StaffWorkAttendance,
   Expense,
   Payment,
+  PaymentVerificationLog,
   ClassBooking,
   StaffReport,
   ClassAttendance,
   Notification,
   NotificationRecipient,
+  Announcement,
+  AnnouncementAcknowledgement,
+  StaffReportReply,
 } = models;
 const restrict = { onDelete: "RESTRICT", onUpdate: "RESTRICT" };
 const bt = (a, b, f, as, t, options = restrict) =>
@@ -150,6 +158,18 @@ bt(StaffReport, User, "submittedByUserId", "submittedByUser", "userId");
 hm(User, StaffReport, "submittedByUserId", "submittedReports", "userId");
 bt(StaffReport, User, "reviewedByUserId", "reviewedByUser", "userId");
 hm(User, StaffReport, "reviewedByUserId", "reviewedReports", "userId");
+bt(StaffReportReply, StaffReport, "reportId", "report", "reportId", { onDelete: "CASCADE", onUpdate: "CASCADE" });
+hm(StaffReport, StaffReportReply, "reportId", "replies", "reportId", { onDelete: "CASCADE", onUpdate: "CASCADE" });
+bt(StaffReportReply, User, "senderId", "sender", "userId");
+hm(User, StaffReportReply, "senderId", "reportReplies", "userId");
+bt(Announcement, Announcement, "parentId", "parent", "announcementId", { onDelete: "RESTRICT", onUpdate: "CASCADE" });
+hm(Announcement, Announcement, "parentId", "versions", "announcementId", { onDelete: "RESTRICT", onUpdate: "CASCADE" });
+bt(Announcement, User, "createdBy", "createdByUser", "userId");
+hm(User, Announcement, "createdBy", "announcements", "userId");
+bt(AnnouncementAcknowledgement, Announcement, "announcementId", "announcement", "announcementId", { onDelete: "CASCADE", onUpdate: "CASCADE" });
+hm(Announcement, AnnouncementAcknowledgement, "announcementId", "acknowledgements", "announcementId", { onDelete: "CASCADE", onUpdate: "CASCADE" });
+bt(AnnouncementAcknowledgement, User, "userId", "user", "userId", { onDelete: "CASCADE", onUpdate: "CASCADE" });
+hm(User, AnnouncementAcknowledgement, "userId", "announcementAcknowledgements", "userId", { onDelete: "CASCADE", onUpdate: "CASCADE" });
 bt(StaffReport, GymClass, "relatedClassId", "relatedGymClass", "classId");
 hm(GymClass, StaffReport, "relatedClassId", "staffReports", "classId");
 bt(ClassAttendance, GymClass, "classId", "gymClass", "classId");
@@ -205,3 +225,5 @@ hm(
   "userId",
 );
 module.exports = { sequelize, ...models };
+
+

@@ -63,6 +63,7 @@ async function listDailyPassesService({ status, visit_date, q } = {}) {
     const row = payment.get({ plain: true });
     return {
       ...row,
+      created_by: row.created_by_name || row.created_by_role || null,
       id: row.payment_id,
       daily_pass_id: row.payment_id,
       payment_id: row.payment_id,
@@ -101,6 +102,7 @@ async function getDailyPassByIdService(dailyPassId) {
   const row = pass.get({ plain: true });
   return {
     ...row,
+    created_by: row.created_by_name || row.created_by_role || null,
     id: row.payment_id,
     daily_pass_id: row.payment_id,
     payment_id: row.payment_id,
