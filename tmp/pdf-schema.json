@@ -1,0 +1,3377 @@
+[
+  {
+    "name": "Role",
+    "table": "roles",
+    "fields": [
+      {
+        "name": "role_id",
+        "type": "INTEGER UNSIGNED",
+        "required": true,
+        "primary": true,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "name",
+        "type": "VARCHAR(50)",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      }
+    ],
+    "relations": [
+      {
+        "kind": "HasMany",
+        "as": "users",
+        "target": "User",
+        "foreignKey": "roleId",
+        "onDelete": "RESTRICT"
+      }
+    ]
+  },
+  {
+    "name": "User",
+    "table": "users",
+    "fields": [
+      {
+        "name": "user_id",
+        "type": "INTEGER UNSIGNED",
+        "required": true,
+        "primary": true,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "role_id",
+        "type": "INTEGER UNSIGNED",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": "roles"
+      },
+      {
+        "name": "email",
+        "type": "VARCHAR(254)",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "password_hash",
+        "type": "VARCHAR(255)",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "status",
+        "type": "VARCHAR(20)",
+        "required": true,
+        "primary": false,
+        "default": "Active",
+        "references": null
+      },
+      {
+        "name": "auth_version",
+        "type": "INTEGER UNSIGNED",
+        "required": true,
+        "primary": false,
+        "default": "0",
+        "references": null
+      },
+      {
+        "name": "created_at",
+        "type": "DATETIME(3)",
+        "required": true,
+        "primary": false,
+        "default": "[object Object]",
+        "references": null
+      },
+      {
+        "name": "updated_at",
+        "type": "DATETIME(3)",
+        "required": true,
+        "primary": false,
+        "default": "[object Object]",
+        "references": null
+      }
+    ],
+    "relations": [
+      {
+        "kind": "BelongsTo",
+        "as": "role",
+        "target": "Role",
+        "foreignKey": "roleId",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "HasOne",
+        "as": "staff",
+        "target": "Staff",
+        "foreignKey": "userId",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "HasMany",
+        "as": "authSessions",
+        "target": "AuthSession",
+        "foreignKey": "userId",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "HasMany",
+        "as": "createdGymClasses",
+        "target": "GymClass",
+        "foreignKey": "createdBy",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "HasMany",
+        "as": "gymAttendancesCheckedIn",
+        "target": "GymMemberAttendance",
+        "foreignKey": "checkedInBy",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "HasMany",
+        "as": "gymAttendancesCheckedOut",
+        "target": "GymMemberAttendance",
+        "foreignKey": "checkedOutBy",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "HasMany",
+        "as": "recordedStaffWorkAttendances",
+        "target": "StaffWorkAttendance",
+        "foreignKey": "recordedBy",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "HasMany",
+        "as": "recordedExpenses",
+        "target": "Expense",
+        "foreignKey": "recordedBy",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "HasMany",
+        "as": "classBookingsCreated",
+        "target": "ClassBooking",
+        "foreignKey": "bookedBy",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "HasMany",
+        "as": "classBookingsCancelled",
+        "target": "ClassBooking",
+        "foreignKey": "cancelledBy",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "HasMany",
+        "as": "submittedReports",
+        "target": "StaffReport",
+        "foreignKey": "submittedByUserId",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "HasMany",
+        "as": "reviewedReports",
+        "target": "StaffReport",
+        "foreignKey": "reviewedByUserId",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "HasMany",
+        "as": "reportReplies",
+        "target": "StaffReportReply",
+        "foreignKey": "senderId",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "HasMany",
+        "as": "announcements",
+        "target": "Announcement",
+        "foreignKey": "createdBy",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "HasMany",
+        "as": "announcementAcknowledgements",
+        "target": "AnnouncementAcknowledgement",
+        "foreignKey": "userId",
+        "onDelete": "CASCADE"
+      },
+      {
+        "kind": "HasMany",
+        "as": "recordedClassAttendances",
+        "target": "ClassAttendance",
+        "foreignKey": "recordedBy",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "HasMany",
+        "as": "createdNotifications",
+        "target": "Notification",
+        "foreignKey": "createdByUserId",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "HasMany",
+        "as": "notificationRecipients",
+        "target": "NotificationRecipient",
+        "foreignKey": "recipientUserId",
+        "onDelete": "RESTRICT"
+      }
+    ]
+  },
+  {
+    "name": "Staff",
+    "table": "staff",
+    "fields": [
+      {
+        "name": "staff_id",
+        "type": "INTEGER UNSIGNED",
+        "required": true,
+        "primary": true,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "user_id",
+        "type": "INTEGER UNSIGNED",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": "users"
+      },
+      {
+        "name": "full_name",
+        "type": "VARCHAR(150)",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "phone",
+        "type": "VARCHAR(30)",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "contact_email",
+        "type": "VARCHAR(254)",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "position",
+        "type": "VARCHAR(100)",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "hire_date",
+        "type": "DATE",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "salary_type",
+        "type": "ENUM(monthly|daily|hourly)",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "base_salary",
+        "type": "DECIMAL(12,2)",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "image",
+        "type": "VARCHAR(255)",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "status",
+        "type": "VARCHAR(20)",
+        "required": true,
+        "primary": false,
+        "default": "Active",
+        "references": null
+      },
+      {
+        "name": "created_at",
+        "type": "DATETIME(3)",
+        "required": true,
+        "primary": false,
+        "default": "[object Object]",
+        "references": null
+      },
+      {
+        "name": "updated_at",
+        "type": "DATETIME(3)",
+        "required": true,
+        "primary": false,
+        "default": "[object Object]",
+        "references": null
+      }
+    ],
+    "relations": [
+      {
+        "kind": "BelongsTo",
+        "as": "user",
+        "target": "User",
+        "foreignKey": "userId",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "HasOne",
+        "as": "trainer",
+        "target": "Trainer",
+        "foreignKey": "staffId",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "HasMany",
+        "as": "workAttendances",
+        "target": "StaffWorkAttendance",
+        "foreignKey": "staffId",
+        "onDelete": "RESTRICT"
+      }
+    ]
+  },
+  {
+    "name": "AuthSession",
+    "table": "auth_sessions",
+    "fields": [
+      {
+        "name": "session_id",
+        "type": "BIGINT UNSIGNED",
+        "required": true,
+        "primary": true,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "user_id",
+        "type": "INTEGER UNSIGNED",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": "users"
+      },
+      {
+        "name": "token_hash",
+        "type": "CHAR(64)",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "token_family",
+        "type": "CHAR(36)",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "expires_at",
+        "type": "DATETIME(3)",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "revoked_at",
+        "type": "DATETIME(3)",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "replaced_by_session_id",
+        "type": "BIGINT UNSIGNED",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": "auth_sessions"
+      },
+      {
+        "name": "created_at",
+        "type": "DATETIME(3)",
+        "required": true,
+        "primary": false,
+        "default": "[object Object]",
+        "references": null
+      }
+    ],
+    "relations": [
+      {
+        "kind": "BelongsTo",
+        "as": "user",
+        "target": "User",
+        "foreignKey": "userId",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "BelongsTo",
+        "as": "replacedBySession",
+        "target": "AuthSession",
+        "foreignKey": "replacedBySessionId",
+        "onDelete": "SET NULL"
+      }
+    ]
+  },
+  {
+    "name": "Member",
+    "table": "members",
+    "fields": [
+      {
+        "name": "member_id",
+        "type": "BIGINT UNSIGNED",
+        "required": true,
+        "primary": true,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "member_code",
+        "type": "VARCHAR(30)",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "full_name",
+        "type": "VARCHAR(120)",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "image",
+        "type": "LONGTEXT",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "email",
+        "type": "VARCHAR(150)",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "phone",
+        "type": "VARCHAR(30)",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "stripe_customer_id",
+        "type": "VARCHAR(100)",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "status",
+        "type": "ENUM(active|inactive|blocked)",
+        "required": true,
+        "primary": false,
+        "default": "active",
+        "references": null
+      },
+      {
+        "name": "created_at",
+        "type": "DATETIME",
+        "required": false,
+        "primary": false,
+        "default": "[object Object]",
+        "references": null
+      },
+      {
+        "name": "updated_at",
+        "type": "DATETIME",
+        "required": false,
+        "primary": false,
+        "default": "[object Object]",
+        "references": null
+      },
+      {
+        "name": "previous_names",
+        "type": "JSON",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "previous_phones",
+        "type": "JSON",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "updated_by",
+        "type": "VARCHAR(50)",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "credit_balance",
+        "type": "DECIMAL(12,2)",
+        "required": true,
+        "primary": false,
+        "default": "0",
+        "references": null
+      }
+    ],
+    "relations": [
+      {
+        "kind": "HasMany",
+        "as": "subscriptions",
+        "target": "Subscription",
+        "foreignKey": "member_id",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "HasMany",
+        "as": "gymMemberAttendances",
+        "target": "GymMemberAttendance",
+        "foreignKey": "memberId",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "HasMany",
+        "as": "payments",
+        "target": "Payment",
+        "foreignKey": "member_id",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "HasMany",
+        "as": "classBookings",
+        "target": "ClassBooking",
+        "foreignKey": "memberId",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "HasMany",
+        "as": "classAttendances",
+        "target": "ClassAttendance",
+        "foreignKey": "memberId",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "HasMany",
+        "as": "notifications",
+        "target": "Notification",
+        "foreignKey": "memberId",
+        "onDelete": "RESTRICT"
+      }
+    ]
+  },
+  {
+    "name": "Guest",
+    "table": "guests",
+    "fields": [
+      {
+        "name": "guest_id",
+        "type": "BIGINT UNSIGNED",
+        "required": true,
+        "primary": true,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "full_name",
+        "type": "VARCHAR(120)",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "phone",
+        "type": "VARCHAR(40)",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "guest_type",
+        "type": "ENUM(daily_pass|class|both)",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "status",
+        "type": "ENUM(active|inactive|blocked)",
+        "required": true,
+        "primary": false,
+        "default": "active",
+        "references": null
+      },
+      {
+        "name": "active_until",
+        "type": "DATE",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "visit_count",
+        "type": "INTEGER UNSIGNED",
+        "required": true,
+        "primary": false,
+        "default": "0",
+        "references": null
+      },
+      {
+        "name": "last_visited_at",
+        "type": "DATETIME",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "created_at",
+        "type": "DATETIME",
+        "required": false,
+        "primary": false,
+        "default": "[object Object]",
+        "references": null
+      },
+      {
+        "name": "updated_at",
+        "type": "DATETIME",
+        "required": false,
+        "primary": false,
+        "default": "[object Object]",
+        "references": null
+      }
+    ],
+    "relations": [
+      {
+        "kind": "HasMany",
+        "as": "payments",
+        "target": "Payment",
+        "foreignKey": "guest_id",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "HasMany",
+        "as": "classAttendances",
+        "target": "ClassAttendance",
+        "foreignKey": "guestId",
+        "onDelete": "RESTRICT"
+      }
+    ]
+  },
+  {
+    "name": "MembershipPlan",
+    "table": "membership_plans",
+    "fields": [
+      {
+        "name": "plan_id",
+        "type": "BIGINT UNSIGNED",
+        "required": true,
+        "primary": true,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "name",
+        "type": "VARCHAR(100)",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "tier",
+        "type": "VARCHAR(50)",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "duration_months",
+        "type": "INTEGER UNSIGNED",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "price",
+        "type": "DECIMAL(12,2)",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "facilities",
+        "type": "JSON",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "stripe_price_id",
+        "type": "VARCHAR(100)",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "announced",
+        "type": "TINYINT(1)",
+        "required": true,
+        "primary": false,
+        "default": "0",
+        "references": null
+      },
+      {
+        "name": "announced_at",
+        "type": "DATETIME",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "history",
+        "type": "JSON",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "status",
+        "type": "ENUM(active|inactive)",
+        "required": true,
+        "primary": false,
+        "default": "inactive",
+        "references": null
+      },
+      {
+        "name": "created_at",
+        "type": "DATETIME",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      }
+    ],
+    "relations": [
+      {
+        "kind": "HasMany",
+        "as": "subscriptions",
+        "target": "Subscription",
+        "foreignKey": "plan_id",
+        "onDelete": "RESTRICT"
+      }
+    ]
+  },
+  {
+    "name": "MembershipSettings",
+    "table": "membership_settings",
+    "fields": [
+      {
+        "name": "id",
+        "type": "TINYINT UNSIGNED",
+        "required": true,
+        "primary": true,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "registration_fee",
+        "type": "DECIMAL(12,2)",
+        "required": true,
+        "primary": false,
+        "default": "30000.00",
+        "references": null
+      }
+    ],
+    "relations": []
+  },
+  {
+    "name": "DailyPass",
+    "table": "daily_passes",
+    "fields": [
+      {
+        "name": "daily_pass_id",
+        "type": "BIGINT UNSIGNED",
+        "required": true,
+        "primary": true,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "tier",
+        "type": "ENUM(express|standard|premium)",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "price",
+        "type": "DECIMAL(12,2)",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "facilities",
+        "type": "JSON",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "announced",
+        "type": "TINYINT(1)",
+        "required": true,
+        "primary": false,
+        "default": "0",
+        "references": null
+      },
+      {
+        "name": "announced_at",
+        "type": "DATETIME",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "history",
+        "type": "JSON",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "status",
+        "type": "ENUM(active|inactive)",
+        "required": true,
+        "primary": false,
+        "default": "inactive",
+        "references": null
+      },
+      {
+        "name": "created_at",
+        "type": "DATETIME",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      }
+    ],
+    "relations": [
+      {
+        "kind": "HasMany",
+        "as": "payments",
+        "target": "Payment",
+        "foreignKey": "daily_pass_id",
+        "onDelete": "RESTRICT"
+      }
+    ]
+  },
+  {
+    "name": "Promotion",
+    "table": "promotions",
+    "fields": [
+      {
+        "name": "promotion_id",
+        "type": "BIGINT UNSIGNED",
+        "required": true,
+        "primary": true,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "code",
+        "type": "VARCHAR(50)",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "applicable_to",
+        "type": "VARCHAR(20)",
+        "required": true,
+        "primary": false,
+        "default": "membership",
+        "references": null
+      },
+      {
+        "name": "title",
+        "type": "VARCHAR(120)",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "description",
+        "type": "JSON",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "plan_benefits",
+        "type": "JSON",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "benefit_type",
+        "type": "VARCHAR(30)",
+        "required": true,
+        "primary": false,
+        "default": "discount_percent",
+        "references": null
+      },
+      {
+        "name": "discount_percent",
+        "type": "DECIMAL(5,2)",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "discount_amount",
+        "type": "DECIMAL(12,2)",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "bonus_days",
+        "type": "INTEGER UNSIGNED",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "stripe_coupon_id",
+        "type": "VARCHAR(100)",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "stripe_promo_code_id",
+        "type": "VARCHAR(100)",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "start_date",
+        "type": "DATE",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "end_date",
+        "type": "DATE",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "max_uses",
+        "type": "INTEGER UNSIGNED",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "used_count",
+        "type": "INTEGER UNSIGNED",
+        "required": true,
+        "primary": false,
+        "default": "0",
+        "references": null
+      },
+      {
+        "name": "status",
+        "type": "VARCHAR(20)",
+        "required": true,
+        "primary": false,
+        "default": "active",
+        "references": null
+      },
+      {
+        "name": "announced",
+        "type": "TINYINT(1)",
+        "required": true,
+        "primary": false,
+        "default": "false",
+        "references": null
+      },
+      {
+        "name": "announced_at",
+        "type": "DATETIME",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "history",
+        "type": "JSON",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "created_at",
+        "type": "DATETIME",
+        "required": true,
+        "primary": false,
+        "default": "NOW",
+        "references": null
+      }
+    ],
+    "relations": [
+      {
+        "kind": "HasMany",
+        "as": "subscriptions",
+        "target": "Subscription",
+        "foreignKey": "promotion_id",
+        "onDelete": "RESTRICT"
+      }
+    ]
+  },
+  {
+    "name": "Equipment",
+    "table": "equipment",
+    "fields": [
+      {
+        "name": "equipment_id",
+        "type": "BIGINT UNSIGNED",
+        "required": true,
+        "primary": true,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "name",
+        "type": "VARCHAR(120)",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "quantity",
+        "type": "INTEGER UNSIGNED",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "condition_status",
+        "type": "ENUM(Good|NeedsRepair|OutOfService)",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "last_maintenance_on",
+        "type": "DATE",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "next_maintenance_on",
+        "type": "DATE",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "notes",
+        "type": "TEXT",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "created_at",
+        "type": "DATETIME",
+        "required": true,
+        "primary": false,
+        "default": "[object Object]",
+        "references": null
+      },
+      {
+        "name": "updated_at",
+        "type": "DATETIME",
+        "required": true,
+        "primary": false,
+        "default": "[object Object]",
+        "references": null
+      }
+    ],
+    "relations": []
+  },
+  {
+    "name": "ExpenseCategory",
+    "table": "expense_categories",
+    "fields": [
+      {
+        "name": "category_id",
+        "type": "BIGINT UNSIGNED",
+        "required": true,
+        "primary": true,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "name",
+        "type": "VARCHAR(80)",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "status",
+        "type": "ENUM(Active|Inactive)",
+        "required": true,
+        "primary": false,
+        "default": "Active",
+        "references": null
+      }
+    ],
+    "relations": [
+      {
+        "kind": "HasMany",
+        "as": "expenses",
+        "target": "Expense",
+        "foreignKey": "categoryId",
+        "onDelete": "RESTRICT"
+      }
+    ]
+  },
+  {
+    "name": "Trainer",
+    "table": "trainers",
+    "fields": [
+      {
+        "name": "trainer_id",
+        "type": "INTEGER UNSIGNED",
+        "required": true,
+        "primary": true,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "staff_id",
+        "type": "INTEGER UNSIGNED",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": "staff"
+      },
+      {
+        "name": "specialty",
+        "type": "VARCHAR(255)",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "session_rate",
+        "type": "DECIMAL(12,2)",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "bio",
+        "type": "TEXT",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "status",
+        "type": "VARCHAR(20)",
+        "required": true,
+        "primary": false,
+        "default": "Active",
+        "references": null
+      },
+      {
+        "name": "created_at",
+        "type": "DATETIME(3)",
+        "required": true,
+        "primary": false,
+        "default": "[object Object]",
+        "references": null
+      },
+      {
+        "name": "updated_at",
+        "type": "DATETIME(3)",
+        "required": true,
+        "primary": false,
+        "default": "[object Object]",
+        "references": null
+      }
+    ],
+    "relations": [
+      {
+        "kind": "BelongsTo",
+        "as": "staff",
+        "target": "Staff",
+        "foreignKey": "staffId",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "HasMany",
+        "as": "gymClasses",
+        "target": "GymClass",
+        "foreignKey": "trainerId",
+        "onDelete": "RESTRICT"
+      }
+    ]
+  },
+  {
+    "name": "Subscription",
+    "table": "subscriptions",
+    "fields": [
+      {
+        "name": "subscription_id",
+        "type": "BIGINT UNSIGNED",
+        "required": true,
+        "primary": true,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "subscription_code",
+        "type": "VARCHAR(30)",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "member_id",
+        "type": "BIGINT UNSIGNED",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": "members"
+      },
+      {
+        "name": "plan_id",
+        "type": "BIGINT UNSIGNED",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": "membership_plans"
+      },
+      {
+        "name": "promotion_id",
+        "type": "BIGINT UNSIGNED",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": "promotions"
+      },
+      {
+        "name": "plan_name_snapshot",
+        "type": "VARCHAR(100)",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "duration_months_snapshot",
+        "type": "INTEGER UNSIGNED",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "base_price_snapshot",
+        "type": "DECIMAL(12,2)",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "registration_fee_snapshot",
+        "type": "DECIMAL(12,2)",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "promo_code_snapshot",
+        "type": "VARCHAR(50)",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "discount_amount_snapshot",
+        "type": "DECIMAL(12,2)",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "final_amount_snapshot",
+        "type": "DECIMAL(12,2)",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "billing_provider",
+        "type": "ENUM(stripe|manual)",
+        "required": true,
+        "primary": false,
+        "default": "stripe",
+        "references": null
+      },
+      {
+        "name": "stripe_subscription_id",
+        "type": "VARCHAR(100)",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "stripe_customer_id",
+        "type": "VARCHAR(100)",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "switched_to_subscription_id",
+        "type": "BIGINT UNSIGNED",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "bonus_days",
+        "type": "INTEGER UNSIGNED",
+        "required": true,
+        "primary": false,
+        "default": "0",
+        "references": null
+      },
+      {
+        "name": "start_date",
+        "type": "DATETIME",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "end_date",
+        "type": "DATETIME",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "trial_ends_at",
+        "type": "DATETIME",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "canceled_at",
+        "type": "DATETIME",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "last_paid_date",
+        "type": "DATE",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "last_receipt_no",
+        "type": "VARCHAR(50)",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "renewal_history",
+        "type": "JSON",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "status",
+        "type": "ENUM(active|inactive|cancel|switched)",
+        "required": true,
+        "primary": false,
+        "default": "active",
+        "references": null
+      },
+      {
+        "name": "created_at",
+        "type": "DATETIME",
+        "required": false,
+        "primary": false,
+        "default": "[object Object]",
+        "references": null
+      },
+      {
+        "name": "updated_at",
+        "type": "DATETIME",
+        "required": false,
+        "primary": false,
+        "default": "[object Object]",
+        "references": null
+      }
+    ],
+    "relations": [
+      {
+        "kind": "BelongsTo",
+        "as": "member",
+        "target": "Member",
+        "foreignKey": "member_id",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "BelongsTo",
+        "as": "membershipPlan",
+        "target": "MembershipPlan",
+        "foreignKey": "plan_id",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "BelongsTo",
+        "as": "promotion",
+        "target": "Promotion",
+        "foreignKey": "promotion_id",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "HasMany",
+        "as": "payments",
+        "target": "Payment",
+        "foreignKey": "subscription_id",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "HasMany",
+        "as": "notifications",
+        "target": "Notification",
+        "foreignKey": "subscriptionId",
+        "onDelete": "RESTRICT"
+      }
+    ]
+  },
+  {
+    "name": "GymClass",
+    "table": "gym_classes",
+    "fields": [
+      {
+        "name": "class_id",
+        "type": "INTEGER UNSIGNED",
+        "required": true,
+        "primary": true,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "trainer_id",
+        "type": "INTEGER UNSIGNED",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": "trainers"
+      },
+      {
+        "name": "created_by",
+        "type": "INTEGER UNSIGNED",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": "users"
+      },
+      {
+        "name": "name",
+        "type": "VARCHAR(120)",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "starts_at",
+        "type": "DATETIME(3)",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "ends_at",
+        "type": "DATETIME(3)",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "capacity",
+        "type": "INTEGER UNSIGNED",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "status",
+        "type": "ENUM(scheduled|active|completed|cancelled)",
+        "required": true,
+        "primary": false,
+        "default": "scheduled",
+        "references": null
+      },
+      {
+        "name": "location",
+        "type": "VARCHAR(100)",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "created_at",
+        "type": "DATETIME(3)",
+        "required": true,
+        "primary": false,
+        "default": "[object Object]",
+        "references": null
+      },
+      {
+        "name": "updated_at",
+        "type": "DATETIME(3)",
+        "required": true,
+        "primary": false,
+        "default": "[object Object]",
+        "references": null
+      }
+    ],
+    "relations": [
+      {
+        "kind": "BelongsTo",
+        "as": "trainer",
+        "target": "Trainer",
+        "foreignKey": "trainerId",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "BelongsTo",
+        "as": "createdByUser",
+        "target": "User",
+        "foreignKey": "createdBy",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "HasMany",
+        "as": "classBookings",
+        "target": "ClassBooking",
+        "foreignKey": "classId",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "HasMany",
+        "as": "staffReports",
+        "target": "StaffReport",
+        "foreignKey": "relatedClassId",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "HasMany",
+        "as": "classAttendances",
+        "target": "ClassAttendance",
+        "foreignKey": "classId",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "HasMany",
+        "as": "notifications",
+        "target": "Notification",
+        "foreignKey": "relatedClassId",
+        "onDelete": "RESTRICT"
+      }
+    ]
+  },
+  {
+    "name": "GymMemberAttendance",
+    "table": "gym_member_attendances",
+    "fields": [
+      {
+        "name": "attendance_id",
+        "type": "BIGINT UNSIGNED",
+        "required": true,
+        "primary": true,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "member_id",
+        "type": "BIGINT UNSIGNED",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": "members"
+      },
+      {
+        "name": "checked_in_by",
+        "type": "INTEGER UNSIGNED",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": "users"
+      },
+      {
+        "name": "checked_out_by",
+        "type": "INTEGER UNSIGNED",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": "users"
+      },
+      {
+        "name": "check_in_at",
+        "type": "DATETIME(3)",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "check_out_at",
+        "type": "DATETIME(3)",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      }
+    ],
+    "relations": [
+      {
+        "kind": "BelongsTo",
+        "as": "member",
+        "target": "Member",
+        "foreignKey": "memberId",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "BelongsTo",
+        "as": "checkedInByUser",
+        "target": "User",
+        "foreignKey": "checkedInBy",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "BelongsTo",
+        "as": "checkedOutByUser",
+        "target": "User",
+        "foreignKey": "checkedOutBy",
+        "onDelete": "RESTRICT"
+      }
+    ]
+  },
+  {
+    "name": "StaffWorkAttendance",
+    "table": "staff_work_attendance",
+    "fields": [
+      {
+        "name": "staff_work_attendance_id",
+        "type": "BIGINT UNSIGNED",
+        "required": true,
+        "primary": true,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "staff_id",
+        "type": "INTEGER UNSIGNED",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": "staff"
+      },
+      {
+        "name": "date",
+        "type": "DATE",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "scheduled_in",
+        "type": "TIME",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "scheduled_out",
+        "type": "TIME",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "actual_in",
+        "type": "DATETIME(3)",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "actual_out",
+        "type": "DATETIME(3)",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "status",
+        "type": "ENUM(present|late|absent)",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "notes",
+        "type": "TEXT",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "recorded_by",
+        "type": "INTEGER UNSIGNED",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": "users"
+      }
+    ],
+    "relations": [
+      {
+        "kind": "BelongsTo",
+        "as": "staff",
+        "target": "Staff",
+        "foreignKey": "staffId",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "BelongsTo",
+        "as": "recordedByUser",
+        "target": "User",
+        "foreignKey": "recordedBy",
+        "onDelete": "RESTRICT"
+      }
+    ]
+  },
+  {
+    "name": "Expense",
+    "table": "expenses",
+    "fields": [
+      {
+        "name": "expense_id",
+        "type": "BIGINT UNSIGNED",
+        "required": true,
+        "primary": true,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "category_id",
+        "type": "BIGINT UNSIGNED",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": "expense_categories"
+      },
+      {
+        "name": "recorded_by",
+        "type": "INTEGER UNSIGNED",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": "users"
+      },
+      {
+        "name": "expense_date",
+        "type": "DATE",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "amount",
+        "type": "DECIMAL(12,2)",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "description",
+        "type": "VARCHAR(255)",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "created_at",
+        "type": "DATETIME",
+        "required": true,
+        "primary": false,
+        "default": "[object Object]",
+        "references": null
+      },
+      {
+        "name": "updated_at",
+        "type": "DATETIME",
+        "required": true,
+        "primary": false,
+        "default": "[object Object]",
+        "references": null
+      }
+    ],
+    "relations": [
+      {
+        "kind": "BelongsTo",
+        "as": "expenseCategory",
+        "target": "ExpenseCategory",
+        "foreignKey": "categoryId",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "BelongsTo",
+        "as": "recordedByUser",
+        "target": "User",
+        "foreignKey": "recordedBy",
+        "onDelete": "RESTRICT"
+      }
+    ]
+  },
+  {
+    "name": "Payment",
+    "table": "payments",
+    "fields": [
+      {
+        "name": "payment_id",
+        "type": "BIGINT UNSIGNED",
+        "required": true,
+        "primary": true,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "receipt_no",
+        "type": "VARCHAR(50)",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "payment_type",
+        "type": "ENUM(membership|registration|daily|class)",
+        "required": true,
+        "primary": false,
+        "default": "membership",
+        "references": null
+      },
+      {
+        "name": "member_id",
+        "type": "BIGINT UNSIGNED",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": "members"
+      },
+      {
+        "name": "guest_id",
+        "type": "BIGINT UNSIGNED",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": "guests"
+      },
+      {
+        "name": "subscription_id",
+        "type": "BIGINT UNSIGNED",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": "subscriptions"
+      },
+      {
+        "name": "daily_pass_id",
+        "type": "BIGINT UNSIGNED",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": "daily_passes"
+      },
+      {
+        "name": "item_name_snapshot",
+        "type": "VARCHAR(150)",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "base_amount_snapshot",
+        "type": "DECIMAL(12,2)",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "promo_code_snapshot",
+        "type": "VARCHAR(50)",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "discount_amount_snapshot",
+        "type": "DECIMAL(12,2)",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "paid_amount_snapshot",
+        "type": "DECIMAL(12,2)",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "payment_method",
+        "type": "VARCHAR(40)",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "amount",
+        "type": "DECIMAL(12,2)",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "reference_id",
+        "type": "VARCHAR(100)",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "stripe_invoice_id",
+        "type": "VARCHAR(120)",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "stripe_payment_intent_id",
+        "type": "VARCHAR(120)",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "receipt_printed",
+        "type": "TINYINT(1)",
+        "required": true,
+        "primary": false,
+        "default": "0",
+        "references": null
+      },
+      {
+        "name": "paid_at",
+        "type": "DATETIME",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "status",
+        "type": "ENUM(pending|partial|paid|failed|refunded)",
+        "required": true,
+        "primary": false,
+        "default": "pending",
+        "references": null
+      },
+      {
+        "name": "created_by_user_id",
+        "type": "INTEGER UNSIGNED",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "created_by_name",
+        "type": "VARCHAR(150)",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "created_by_role",
+        "type": "VARCHAR(40)",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "verification_status",
+        "type": "ENUM(pending|verified|rejected|flagged)",
+        "required": true,
+        "primary": false,
+        "default": "pending",
+        "references": null
+      },
+      {
+        "name": "verified_by_user_id",
+        "type": "INTEGER UNSIGNED",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "verified_by_name",
+        "type": "VARCHAR(150)",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "verified_at",
+        "type": "DATETIME",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "rejected_by_user_id",
+        "type": "INTEGER UNSIGNED",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "rejected_at",
+        "type": "DATETIME",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "verification_note",
+        "type": "TEXT",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "created_at",
+        "type": "DATETIME",
+        "required": false,
+        "primary": false,
+        "default": "[object Object]",
+        "references": null
+      },
+      {
+        "name": "updated_at",
+        "type": "DATETIME",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "remaining_amount",
+        "type": "DECIMAL(12,2)",
+        "required": true,
+        "primary": false,
+        "default": "0",
+        "references": null
+      },
+      {
+        "name": "payment_proof_url",
+        "type": "LONGTEXT",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "settled_from_payment_id",
+        "type": "BIGINT UNSIGNED",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": "payments"
+      },
+      {
+        "name": "settled_from_receipt_no",
+        "type": "VARCHAR(50)",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "mobile_provider",
+        "type": "VARCHAR(30)",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "pending_registration_data",
+        "type": "JSON",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      }
+    ],
+    "relations": [
+      {
+        "kind": "BelongsTo",
+        "as": "member",
+        "target": "Member",
+        "foreignKey": "member_id",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "BelongsTo",
+        "as": "guest",
+        "target": "Guest",
+        "foreignKey": "guest_id",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "BelongsTo",
+        "as": "subscription",
+        "target": "Subscription",
+        "foreignKey": "subscription_id",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "BelongsTo",
+        "as": "dailyPass",
+        "target": "DailyPass",
+        "foreignKey": "daily_pass_id",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "HasMany",
+        "as": "verificationLogs",
+        "target": "PaymentVerificationLog",
+        "foreignKey": "payment_id",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "BelongsTo",
+        "as": "settledFromPayment",
+        "target": "Payment",
+        "foreignKey": "settled_from_payment_id",
+        "onDelete": "SET NULL"
+      },
+      {
+        "kind": "HasMany",
+        "as": "settlementPayments",
+        "target": "Payment",
+        "foreignKey": "settled_from_payment_id",
+        "onDelete": "SET NULL"
+      }
+    ]
+  },
+  {
+    "name": "PaymentVerificationLog",
+    "table": "payment_verification_logs",
+    "fields": [
+      {
+        "name": "log_id",
+        "type": "BIGINT UNSIGNED",
+        "required": true,
+        "primary": true,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "payment_id",
+        "type": "BIGINT UNSIGNED",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": "payments"
+      },
+      {
+        "name": "action",
+        "type": "ENUM(verify|reject|flag|bulk_verify|recheck_on_settle)",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "from_status",
+        "type": "ENUM(pending|verified|rejected|flagged)",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "to_status",
+        "type": "ENUM(pending|verified|rejected|flagged)",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "note",
+        "type": "TEXT",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "actor_user_id",
+        "type": "INTEGER UNSIGNED",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "actor_name",
+        "type": "VARCHAR(150)",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "actor_role",
+        "type": "VARCHAR(40)",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "created_at",
+        "type": "DATETIME",
+        "required": true,
+        "primary": false,
+        "default": "[object Object]",
+        "references": null
+      }
+    ],
+    "relations": [
+      {
+        "kind": "BelongsTo",
+        "as": "payment",
+        "target": "Payment",
+        "foreignKey": "payment_id",
+        "onDelete": "RESTRICT"
+      }
+    ]
+  },
+  {
+    "name": "ClassBooking",
+    "table": "class_bookings",
+    "fields": [
+      {
+        "name": "booking_id",
+        "type": "BIGINT UNSIGNED",
+        "required": true,
+        "primary": true,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "class_id",
+        "type": "INTEGER UNSIGNED",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": "gym_classes"
+      },
+      {
+        "name": "member_id",
+        "type": "BIGINT UNSIGNED",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": "members"
+      },
+      {
+        "name": "booked_by",
+        "type": "INTEGER UNSIGNED",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": "users"
+      },
+      {
+        "name": "status",
+        "type": "ENUM(booked|cancelled|no_show)",
+        "required": true,
+        "primary": false,
+        "default": "booked",
+        "references": null
+      },
+      {
+        "name": "booked_at",
+        "type": "DATETIME(3)",
+        "required": true,
+        "primary": false,
+        "default": "[object Object]",
+        "references": null
+      },
+      {
+        "name": "cancelled_at",
+        "type": "DATETIME(3)",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "cancelled_by",
+        "type": "INTEGER UNSIGNED",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": "users"
+      }
+    ],
+    "relations": [
+      {
+        "kind": "BelongsTo",
+        "as": "gymClass",
+        "target": "GymClass",
+        "foreignKey": "classId",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "BelongsTo",
+        "as": "member",
+        "target": "Member",
+        "foreignKey": "memberId",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "BelongsTo",
+        "as": "bookedByUser",
+        "target": "User",
+        "foreignKey": "bookedBy",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "BelongsTo",
+        "as": "cancelledByUser",
+        "target": "User",
+        "foreignKey": "cancelledBy",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "HasOne",
+        "as": "classAttendance",
+        "target": "ClassAttendance",
+        "foreignKey": "bookingId",
+        "onDelete": "RESTRICT"
+      }
+    ]
+  },
+  {
+    "name": "StaffReport",
+    "table": "staff_reports",
+    "fields": [
+      {
+        "name": "report_id",
+        "type": "BIGINT UNSIGNED",
+        "required": true,
+        "primary": true,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "submitted_by_user_id",
+        "type": "INTEGER UNSIGNED",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": "users"
+      },
+      {
+        "name": "report_type",
+        "type": "VARCHAR(80)",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "related_class_id",
+        "type": "INTEGER UNSIGNED",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": "gym_classes"
+      },
+      {
+        "name": "title",
+        "type": "VARCHAR(160)",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "content",
+        "type": "TEXT",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "status",
+        "type": "ENUM(submitted|reviewed|confirmed|rejected|pending|needs_info|approved)",
+        "required": true,
+        "primary": false,
+        "default": "submitted",
+        "references": null
+      },
+      {
+        "name": "reviewed_by_user_id",
+        "type": "INTEGER UNSIGNED",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": "users"
+      },
+      {
+        "name": "reviewed_at",
+        "type": "DATETIME(3)",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "code",
+        "type": "VARCHAR(20)",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "submitted_role",
+        "type": "VARCHAR(40)",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "attachments",
+        "type": "JSON",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "created_at",
+        "type": "DATETIME(3)",
+        "required": true,
+        "primary": false,
+        "default": "[object Object]",
+        "references": null
+      },
+      {
+        "name": "updated_at",
+        "type": "DATETIME(3)",
+        "required": true,
+        "primary": false,
+        "default": "[object Object]",
+        "references": null
+      }
+    ],
+    "relations": [
+      {
+        "kind": "BelongsTo",
+        "as": "submittedByUser",
+        "target": "User",
+        "foreignKey": "submittedByUserId",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "BelongsTo",
+        "as": "reviewedByUser",
+        "target": "User",
+        "foreignKey": "reviewedByUserId",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "HasMany",
+        "as": "replies",
+        "target": "StaffReportReply",
+        "foreignKey": "reportId",
+        "onDelete": "CASCADE"
+      },
+      {
+        "kind": "BelongsTo",
+        "as": "relatedGymClass",
+        "target": "GymClass",
+        "foreignKey": "relatedClassId",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "HasMany",
+        "as": "notifications",
+        "target": "Notification",
+        "foreignKey": "reportId",
+        "onDelete": "RESTRICT"
+      }
+    ]
+  },
+  {
+    "name": "ClassAttendance",
+    "table": "class_attendance",
+    "fields": [
+      {
+        "name": "class_attendance_id",
+        "type": "BIGINT UNSIGNED",
+        "required": true,
+        "primary": true,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "attendance_date",
+        "type": "DATE",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "class_id",
+        "type": "INTEGER UNSIGNED",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": "gym_classes"
+      },
+      {
+        "name": "member_id",
+        "type": "BIGINT UNSIGNED",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": "members"
+      },
+      {
+        "name": "guest_id",
+        "type": "BIGINT UNSIGNED",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": "guests"
+      },
+      {
+        "name": "booking_id",
+        "type": "BIGINT UNSIGNED",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": "class_bookings"
+      },
+      {
+        "name": "checked_in_at",
+        "type": "DATETIME(3)",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "status",
+        "type": "ENUM(attended|missed|cancelled)",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "recorded_by",
+        "type": "INTEGER UNSIGNED",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": "users"
+      }
+    ],
+    "relations": [
+      {
+        "kind": "BelongsTo",
+        "as": "gymClass",
+        "target": "GymClass",
+        "foreignKey": "classId",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "BelongsTo",
+        "as": "member",
+        "target": "Member",
+        "foreignKey": "memberId",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "BelongsTo",
+        "as": "guest",
+        "target": "Guest",
+        "foreignKey": "guestId",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "BelongsTo",
+        "as": "classBooking",
+        "target": "ClassBooking",
+        "foreignKey": "bookingId",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "BelongsTo",
+        "as": "recordedByUser",
+        "target": "User",
+        "foreignKey": "recordedBy",
+        "onDelete": "RESTRICT"
+      }
+    ]
+  },
+  {
+    "name": "Notification",
+    "table": "notifications",
+    "fields": [
+      {
+        "name": "notification_id",
+        "type": "BIGINT UNSIGNED",
+        "required": true,
+        "primary": true,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "category",
+        "type": "ENUM(stripe|announcement|report|class_timetable)",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "source_module",
+        "type": "VARCHAR(50)",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "target_role",
+        "type": "VARCHAR(40)",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "created_by_user_id",
+        "type": "INTEGER UNSIGNED",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": "users"
+      },
+      {
+        "name": "member_id",
+        "type": "BIGINT UNSIGNED",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": "members"
+      },
+      {
+        "name": "subscription_id",
+        "type": "BIGINT UNSIGNED",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": "subscriptions"
+      },
+      {
+        "name": "report_id",
+        "type": "BIGINT UNSIGNED",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": "staff_reports"
+      },
+      {
+        "name": "related_class_id",
+        "type": "INTEGER UNSIGNED",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": "gym_classes"
+      },
+      {
+        "name": "type",
+        "type": "VARCHAR(60)",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "title",
+        "type": "VARCHAR(150)",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "message",
+        "type": "TEXT",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "status",
+        "type": "ENUM(unread|read)",
+        "required": true,
+        "primary": false,
+        "default": "unread",
+        "references": null
+      },
+      {
+        "name": "created_at",
+        "type": "DATETIME",
+        "required": false,
+        "primary": false,
+        "default": "[object Object]",
+        "references": null
+      }
+    ],
+    "relations": [
+      {
+        "kind": "BelongsTo",
+        "as": "createdByUser",
+        "target": "User",
+        "foreignKey": "createdByUserId",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "BelongsTo",
+        "as": "member",
+        "target": "Member",
+        "foreignKey": "memberId",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "BelongsTo",
+        "as": "subscription",
+        "target": "Subscription",
+        "foreignKey": "subscriptionId",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "BelongsTo",
+        "as": "staffReport",
+        "target": "StaffReport",
+        "foreignKey": "reportId",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "BelongsTo",
+        "as": "relatedGymClass",
+        "target": "GymClass",
+        "foreignKey": "relatedClassId",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "HasMany",
+        "as": "recipients",
+        "target": "NotificationRecipient",
+        "foreignKey": "notificationId",
+        "onDelete": "RESTRICT"
+      }
+    ]
+  },
+  {
+    "name": "NotificationRecipient",
+    "table": "notification_recipients",
+    "fields": [
+      {
+        "name": "notification_recipient_id",
+        "type": "BIGINT UNSIGNED",
+        "required": true,
+        "primary": true,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "notification_id",
+        "type": "BIGINT UNSIGNED",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": "notifications"
+      },
+      {
+        "name": "recipient_user_id",
+        "type": "INTEGER UNSIGNED",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": "users"
+      },
+      {
+        "name": "status",
+        "type": "ENUM(unread|read)",
+        "required": true,
+        "primary": false,
+        "default": "unread",
+        "references": null
+      },
+      {
+        "name": "read_at",
+        "type": "DATETIME(3)",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": null
+      }
+    ],
+    "relations": [
+      {
+        "kind": "BelongsTo",
+        "as": "notification",
+        "target": "Notification",
+        "foreignKey": "notificationId",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "BelongsTo",
+        "as": "recipientUser",
+        "target": "User",
+        "foreignKey": "recipientUserId",
+        "onDelete": "RESTRICT"
+      }
+    ]
+  },
+  {
+    "name": "Announcement",
+    "table": "announcements",
+    "fields": [
+      {
+        "name": "announcement_id",
+        "type": "BIGINT UNSIGNED",
+        "required": true,
+        "primary": true,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "code",
+        "type": "VARCHAR(20)",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "parent_id",
+        "type": "BIGINT UNSIGNED",
+        "required": false,
+        "primary": false,
+        "default": null,
+        "references": "announcements"
+      },
+      {
+        "name": "version_no",
+        "type": "INTEGER UNSIGNED",
+        "required": true,
+        "primary": false,
+        "default": "1",
+        "references": null
+      },
+      {
+        "name": "is_current",
+        "type": "TINYINT(1)",
+        "required": true,
+        "primary": false,
+        "default": "true",
+        "references": null
+      },
+      {
+        "name": "title",
+        "type": "VARCHAR(200)",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "category",
+        "type": "VARCHAR(80)",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "audiences",
+        "type": "JSON",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "body",
+        "type": "TEXT",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "effective_from",
+        "type": "DATE",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "published_at",
+        "type": "DATETIME(3)",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "restored_from_version",
+        "type": "INTEGER UNSIGNED",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "status",
+        "type": "ENUM(active|archived)",
+        "required": true,
+        "primary": false,
+        "default": "active",
+        "references": null
+      },
+      {
+        "name": "created_by",
+        "type": "INTEGER UNSIGNED",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": "users"
+      },
+      {
+        "name": "created_at",
+        "type": "DATETIME(3)",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "updated_at",
+        "type": "DATETIME(3)",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      }
+    ],
+    "relations": [
+      {
+        "kind": "BelongsTo",
+        "as": "parent",
+        "target": "Announcement",
+        "foreignKey": "parentId",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "HasMany",
+        "as": "versions",
+        "target": "Announcement",
+        "foreignKey": "parentId",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "BelongsTo",
+        "as": "createdByUser",
+        "target": "User",
+        "foreignKey": "createdBy",
+        "onDelete": "RESTRICT"
+      },
+      {
+        "kind": "HasMany",
+        "as": "acknowledgements",
+        "target": "AnnouncementAcknowledgement",
+        "foreignKey": "announcementId",
+        "onDelete": "CASCADE"
+      }
+    ]
+  },
+  {
+    "name": "AnnouncementAcknowledgement",
+    "table": "announcement_acknowledgements",
+    "fields": [
+      {
+        "name": "acknowledgement_id",
+        "type": "BIGINT UNSIGNED",
+        "required": true,
+        "primary": true,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "announcement_id",
+        "type": "BIGINT UNSIGNED",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": "announcements"
+      },
+      {
+        "name": "user_id",
+        "type": "INTEGER UNSIGNED",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": "users"
+      },
+      {
+        "name": "role_snapshot",
+        "type": "VARCHAR(40)",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "seen_at",
+        "type": "DATETIME(3)",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "acknowledged_at",
+        "type": "DATETIME(3)",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "ack_note",
+        "type": "VARCHAR(500)",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "created_at",
+        "type": "DATETIME(3)",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "updated_at",
+        "type": "DATETIME(3)",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      }
+    ],
+    "relations": [
+      {
+        "kind": "BelongsTo",
+        "as": "announcement",
+        "target": "Announcement",
+        "foreignKey": "announcementId",
+        "onDelete": "CASCADE"
+      },
+      {
+        "kind": "BelongsTo",
+        "as": "user",
+        "target": "User",
+        "foreignKey": "userId",
+        "onDelete": "CASCADE"
+      }
+    ]
+  },
+  {
+    "name": "StaffReportReply",
+    "table": "staff_report_replies",
+    "fields": [
+      {
+        "name": "reply_id",
+        "type": "BIGINT UNSIGNED",
+        "required": true,
+        "primary": true,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "report_id",
+        "type": "BIGINT UNSIGNED",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": "staff_reports"
+      },
+      {
+        "name": "sender_id",
+        "type": "INTEGER UNSIGNED",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": "users"
+      },
+      {
+        "name": "sender_role",
+        "type": "VARCHAR(40)",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "message",
+        "type": "TEXT",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "status_changed_to",
+        "type": "VARCHAR(30)",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      },
+      {
+        "name": "created_at",
+        "type": "DATETIME(3)",
+        "required": true,
+        "primary": false,
+        "default": null,
+        "references": null
+      }
+    ],
+    "relations": [
+      {
+        "kind": "BelongsTo",
+        "as": "report",
+        "target": "StaffReport",
+        "foreignKey": "reportId",
+        "onDelete": "CASCADE"
+      },
+      {
+        "kind": "BelongsTo",
+        "as": "sender",
+        "target": "User",
+        "foreignKey": "senderId",
+        "onDelete": "RESTRICT"
+      }
+    ]
+  }
+]
