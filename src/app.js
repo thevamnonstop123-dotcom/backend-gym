@@ -15,18 +15,18 @@ const userRoutes = require('./routes/user.routes');
 const membershipPlanRoutes = require('./routes/membershipPlan.routes');
 const membershipSettingsRoutes = require('./routes/membershipSettings.routes');
 const dailyPassPlanRoutes = require('./routes/dailyPassPlan.routes');
-const promotionRoutes = require('./routes/promotion.routes');
+
 const historyAnalyticsRoutes = require('./routes/historyAnalytics.routes');
 const incomeAnalyticsRoutes = require('./routes/incomeAnalytics.routes');
 const paymentRoutes = require('./routes/payment.routes');
 const accountantVerificationRoutes = require('./routes/accountantVerification.routes');
 const memberRoutes = require('./routes/member.routes');
 const memberLifecycleRoutes = require('./routes/memberLifecycle.routes');
-const paymentRoutes = require('./routes/payment.routes');
+
 const subscriptionRoutes = require('./routes/subscription.routes');
 const dailyPassTransactionRoutes = require('./routes/dailyPass.routes');
 const receiptRoutes = require('./routes/receipt.routes');
-const stripeRoutes = require('./routes/stripe.routes');
+// const stripeRoutes = require('./routes/stripe.routes');
 const reportAnnouncementRoutes = require('./routes/reportAnnouncement.routes');
 const gymAttendanceRoutes = require('./routes/gym-attendance.routes');
 const staffAttendanceRoutes = require('./routes/staff-attendance.routes');
@@ -35,7 +35,7 @@ const classBookingRoutes = require('./routes/class-booking.routes');
 const classAttendanceRoutes = require('./routes/class-attendance.routes');
 const dailyPassRoutes = require('./routes/dailyPassPlan.routes');
 const promotionRoutes = require('./routes/promotion.routes');
-const historyAnalyticsRoutes = require('./routes/historyAnalytics.routes');
+
 const equipmentRoutes = require('./routes/equipment.routes');
 const expenseCategoryRoutes = require('./routes/expense-category.routes');
 const expenseRoutes = require('./routes/expense.routes');
@@ -72,7 +72,7 @@ function createApp({
   app.use('/api/members', sanitizeErrorResponses, memberLifecycleRoutes);
   app.use('/api/members', sanitizeErrorResponses, memberRoutes);
   app.use('/api/daily-pass-plans', dailyPassRoutes);
-  app.use('/api/promotions', sanitizeErrorResponses, promotionRoutes);
+
   app.use('/api/payments', sanitizeErrorResponses, paymentRoutes);
   app.use('/api/subscriptions', sanitizeErrorResponses, subscriptionRoutes);
   app.use('/api/daily-passes', sanitizeErrorResponses, dailyPassTransactionRoutes);
@@ -92,12 +92,13 @@ function createApp({
   app.use('/api/subscriptions', subscriptionRoutes);
   app.use('/api/daily-passes', dailyPassRoutes);
   app.use('/api/receipts', receiptRoutes);
-  app.use('/api/stripe', stripeRoutes);
+  // app.use('/api/stripe', stripeRoutes);
   app.use('/api', reportAnnouncementRoutes);
   app.use('/api/equipment', equipmentRoutes);
   app.use('/api/expense-categories', expenseCategoryRoutes);
   app.use('/api/expenses', expenseRoutes);
   app.use('/api/reports', reportRoutes);
+  //app.use('/api/', )
   app.use('/api', notFound);
   app.use(errorHandler);
 
